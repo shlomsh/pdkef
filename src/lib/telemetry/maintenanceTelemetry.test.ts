@@ -141,15 +141,15 @@ describe('anonymous maintenance telemetry', () => {
     expect(new Set(codes).size).toBe(3);
   });
 
-  it('does not invoke the transport while offline', () => {
+  it('hands the event on while offline too: the sink keeps it until the connection is back', () => {
     const transport = vi.fn();
     const originalOnline = Object.getOwnPropertyDescriptor(navigator, 'onLine');
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
 
     try {
-      expect(reportMaintenanceEvent(signExportSucceeded(10), transport)).toBe(false);
-      expect(transport).not.toHaveBeenCalled();
+      expect(reportMaintenanceEvent(signExportSucceeded(10), transport)).toBe(true);
+      expect(transport).toHaveBeenCalledTimes(1);
     } finally {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: puts back the real answer, or the rest of the file stays offline
       if (originalOnline) Object.defineProperty(navigator, 'onLine', originalOnline);

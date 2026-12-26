@@ -49,7 +49,7 @@ afterEach(() => {
   comeOnline();
 });
 
-// The browser is offline: reportMaintenanceEvent makes no attempt and says so.
+// The browser is offline: the record stays where it is.
 function goOffline() {
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no way to take the browser offline.
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });

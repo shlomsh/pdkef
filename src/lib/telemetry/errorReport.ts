@@ -360,7 +360,7 @@ function handOver(area: ErrorArea, error: unknown, step: string, extra: Extra | 
 
 function send(area: ErrorArea, error: unknown, step: string, extra: Extra | undefined, caller: string[]): void {
   try {
-    if (!enabled || typeof navigator.sendBeacon !== 'function') return;
+    if (!reportingOn()) return;
     const report = toErrorReport(area, error, step, {
       ...readPageContext(),
       ...(extra?.open ? { open: extra.open } : {}),
@@ -379,11 +379,11 @@ function send(area: ErrorArea, error: unknown, step: string, extra: Extra | unde
     if (report.area === 'uncaught' && sentSites.has(site) && times === 1) return;
     sent.set(key, times);
     if (times > 1) {
-      if (REPEATS_TOLD.has(times)) out(toRepeatCount(report, times));
+      if (REPEATS_TOLD.has(times)) sendToSink(toRepeatCount(report, times));
       return;
     }
     sentSites.add(site);
-    out(toErrorCount(report));
+    sendToSink(toErrorCount(report));
     // Past the cap the count still says which error it was.
     if (sent.size <= MAX_REPORTS_PER_PAGE) sendException(report, error, extra?.island);
   } catch {
@@ -398,21 +398,10 @@ const toRepeatCount = (report: ErrorReport, times: number) => {
   return { name: 'error_repeated', properties: { ...properties, times } };
 };
 
-type SinkEvent = Parameters<typeof sendToSink>[0];
-const MAX_WAITING = 20;
-const waiting: [SinkEvent, Date][] = [];
-
-/** To the sink now, or once the page is online again, stamped with when it happened. Kept in memory only. */
-function out(event: SinkEvent): void {
-  if (navigator.onLine !== false) return void sendToSink(event);
-  if (waiting.length === 0) window.addEventListener('online', () => { for (const [late, at] of waiting.splice(0)) sendToSink(late, at); }, { once: true });
-  if (waiting.length < MAX_WAITING) waiting.push([event, new Date()]);
-}
-
 /** The same report as a `$exception` for the analytics host's error tracking, so it groups it and resolves its frames. Never throws. */
 function sendException(report: ErrorReport, error: unknown, island?: string): void {
   try {
-    out(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), {
+    sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), {
       diagnosis: diagnosisOf(error),
       facts: { ...pageFacts(), ...(island ? { island } : {}), stack_from: stackFrom(error as Error), timeline: timeline() },
       causes: causesOf(error as Error),
@@ -440,12 +429,12 @@ function sendDrop(record: DropRecord | null): void {
   const key = dropRecordField(record, '');
   if (drops.has(key)) return;
   drops.add(key);
-  out(toDropCount(record));
+  sendToSink(toDropCount(record));
 }
 
-/** Whether a beacon may go out now: production build, online, and the browser has `sendBeacon`. */
-export function canSend(): boolean {
-  return enabled && navigator.onLine !== false && typeof navigator.sendBeacon === 'function';
+/** Whether this page reports at all: a production build in a browser that has `sendBeacon`. */
+export function reportingOn(): boolean {
+  return enabled && typeof navigator.sendBeacon === 'function';
 }
 
 /**
@@ -456,7 +445,7 @@ export function canSend(): boolean {
  */
 export function sendBeacon(payload: object): boolean {
   try {
-    if (!canSend()) return false;
+    if (!reportingOn() || navigator.onLine === false) return false;
     return navigator.sendBeacon(
       ERROR_REPORT_PATH,
       new Blob([JSON.stringify(payload)], { type: 'application/json' }),
@@ -494,7 +483,6 @@ export function resetErrorReportingForTests(): void {
   sentSites.clear();
   drops.clear();
   earlier.length = 0;
-  waiting.length = 0;
 }
 
 let installed = false;

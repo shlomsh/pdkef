@@ -25,6 +25,7 @@ interface Deps {
 const inList = (list: readonly string[], v: unknown): v is string => typeof v === 'string' && list.includes(v);
 
 export async function reportSwInstallFailures({ caches, send }: Deps): Promise<void> {
+  if (navigator.onLine === false) return; // the worker's record is already on the device and waits there
   try {
     if (!(await caches.has(CACHE))) return; // never creates the cache on a healthy device
     const cache = await caches.open(CACHE);

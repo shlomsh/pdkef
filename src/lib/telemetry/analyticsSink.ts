@@ -5,10 +5,14 @@
  * files, the scrubbed message, the error's pillar and facts); a dropped report as a count only. Ratings never do. The capture carries the event, a random id that lives only in this page
  * load's memory, the page's origin and path, and four coarse buckets (device class, browser family,
  * operating system, kind of referrer): no query, fragment, referrer address or user agent string.
+ * An event made offline waits on the device for up to a day (`unsentEvents.ts`) and goes out when the page is
+ * back online, or with the first event of a later visit. Our own test traffic sends and keeps nothing.
  */
 
 import { type ClientBuckets, clientBuckets } from './clientBuckets.ts';
-import { canSend } from './errorReport.ts';
+import { reportingOn } from './errorReport.ts';
+import { isTestTraffic } from './testTraffic.ts';
+import { keepUnsent, takeUnsent } from './unsentEvents.ts';
 
 interface SinkEvent {
   name: string;
@@ -46,7 +50,7 @@ export function readSinkConfig(
  * The capture body for one event. Pure.
  * @testSeam
  */
-export function toCapture(event: SinkEvent, ctx: SinkContext): object {
+export function toCapture(event: SinkEvent, ctx: SinkContext) {
   return {
     api_key: ctx.key,
     event: event.name,
@@ -62,7 +66,7 @@ export function toCapture(event: SinkEvent, ctx: SinkContext): object {
   };
 }
 
-// One id per page load, in memory only: never written to any storage.
+// One id per page load. It reaches storage only inside an event kept while offline, and no later page load reads it as its own.
 let pageLoadId: string | null | undefined;
 let buckets: ClientBuckets | undefined;
 
@@ -80,11 +84,30 @@ export function resetSinkForTests(): void {
   buckets = undefined;
 }
 
-/** Hands one event to the analytics host by beacon, stamped `at` when given, else now. False when unconfigured or not sendable; never throws. */
+function beacon(host: string, capture: object): boolean {
+  return navigator.sendBeacon(`${host}/i/v0/e/`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
+}
+
+/** Sends what was kept while offline. What the browser refuses goes back, for the next try. */
+function sendKept(): void {
+  try {
+    const config = readSinkConfig();
+    if (!config || !reportingOn() || navigator.onLine === false) return;
+    for (const kept of takeUnsent(new Date())) if (!beacon(config.host, kept)) keepUnsent(kept);
+  } catch {
+    // expected: telemetry never throws and never blocks a tool
+  }
+}
+
+/**
+ * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
+ * for later instead. False when unconfigured or neither sent nor kept; never throws.
+ */
 export function sendToSink(event: SinkEvent, at?: Date): boolean {
   try {
     const config = readSinkConfig();
-    if (!config || !canSend()) return false;
+    if (!config || !reportingOn()) return false;
+    if (import.meta.env?.PROD && isTestTraffic({ hostname: location.hostname, webdriver: navigator.webdriver })) return false;
     pageLoadId ??= makeId();
     if (!pageLoadId) return false;
     buckets ??= clientBuckets({
@@ -102,7 +125,13 @@ export function sendToSink(event: SinkEvent, at?: Date): boolean {
       pathname: location.pathname,
       client: buckets,
     });
-    return navigator.sendBeacon(`${config.host}/i/v0/e/`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
+    if (navigator.onLine === false) {
+      window.addEventListener('online', sendKept); // the same function, so however often it is added it runs once
+      // Its own id lets the host count it once if two tabs send the list at the same moment.
+      return keepUnsent({ ...capture, uuid: makeId() });
+    }
+    sendKept();
+    return beacon(config.host, capture);
   } catch {
     // expected: telemetry never throws and never blocks a tool
     return false;

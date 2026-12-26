@@ -78,7 +78,7 @@ If PostHog did not map a frame, `npm run errors:resolve -- <frames> --build <sha
 - **Reproduce it with a file built to match the report**: same size band, pages, marks and kinds of mark, same browser family, same order
   of steps. What you could not reproduce stays "unknown" in the ticket, even when the rest is fixed.
 - Look for the same mistake elsewhere: search for the pattern, not only the line.
-- One report can be the only one that got through: repeats, offline pages and closed tabs all send less than happened.
+- One report can be the only one that got through: repeats, a device offline for more than a day and closed tabs all send less than happened. One made offline arrives late, stamped with when it happened.
 
 ## 5. Slow, but it worked
 

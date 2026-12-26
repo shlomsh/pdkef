@@ -151,13 +151,9 @@ export function highlightScanCheck(outcome: ScanCheckOutcome): MaintenanceEvent 
   return Object.freeze({ name: 'highlight_scan_check', properties: Object.freeze({ outcome }) });
 }
 
-function browserIsOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
 /**
- * Records an already-sanitized event. It never uses fetch, queues nothing on
- * disk, and deliberately swallows transport failures. Returning false only
+ * Records an already-sanitized event. It never uses fetch and deliberately
+ * swallows transport failures; an event made offline is the transport's to keep. Returning false only
  * communicates that no attempt was made or the attempt failed; callers must
  * not change their product flow based on it.
  */
@@ -165,7 +161,7 @@ export function reportMaintenanceEvent(
   event: MaintenanceEvent,
   transport: MaintenanceTransport | undefined,
 ): boolean {
-  if (!transport || browserIsOffline()) return false;
+  if (!transport) return false;
   try {
     transport(event);
     return true;

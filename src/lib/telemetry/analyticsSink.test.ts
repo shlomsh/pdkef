@@ -142,4 +142,76 @@ describe('sendToSink', () => {
     expect(sendToSink(EVENT)).toBe(true);
     expect(ua).toHaveBeenCalled();
   });
+
+  describe('offline', () => {
+    beforeEach(() => localStorage.clear());
+    const goOffline = () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
+      const spy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      return () => spy.mockRestore();
+    };
+    const names = async () => (await recorder.bodies()).map((sent: any) => [sent.event, sent.timestamp]);
+    const THEN = new Date(Date.now() - 60_000);
+
+    it('keeps the event and sends it, with the time it happened, when the connection is back', async () => {
+      configure();
+      const comeOnline = goOffline();
+      expect(sendToSink(EVENT, THEN)).toBe(true);
+      expect(recorder.calls).toHaveLength(0);
+      comeOnline();
+      window.dispatchEvent(new Event('online'));
+      expect(await names()).toEqual([['tool_page_viewed', THEN.toISOString()]]);
+      window.dispatchEvent(new Event('online'));
+      expect(recorder.calls).toHaveLength(1);
+    });
+
+    it('sends what an earlier, closed page kept ahead of the next page\'s own first event', async () => {
+      configure();
+      const comeOnline = goOffline();
+      sendToSink({ name: 'tool_result_ready', properties: { tool: 'merge' } }, THEN);
+      expect(localStorage).toHaveLength(1);
+      resetSinkForTests();
+      comeOnline();
+      sendToSink(EVENT);
+      expect((await names()).map(([name]) => name)).toEqual(['tool_result_ready', 'tool_page_viewed']);
+      expect((await body(0)).distinct_id).not.toBe((await body(1)).distinct_id);
+    });
+
+    it('gives each kept event its own id, so two tabs sending it at once count it once', async () => {
+      configure();
+      const comeOnline = goOffline();
+      sendToSink(EVENT, THEN);
+      sendToSink(EVENT, THEN);
+      comeOnline();
+      window.dispatchEvent(new Event('online'));
+      const [a, b] = [await body(0), await body(1)];
+      expect(a.uuid).toBeTruthy();
+      expect(a.uuid).not.toBe(b.uuid);
+    });
+
+    it('keeps what the browser refuses to take, for the next try', async () => {
+      configure();
+      const comeOnline = goOffline();
+      sendToSink(EVENT, THEN);
+      comeOnline();
+      recorder.restore();
+      const refusing = installBeaconRecorder({ returns: false });
+      window.dispatchEvent(new Event('online'));
+      expect(refusing.calls).toHaveLength(1);
+      refusing.restore();
+      recorder = installBeaconRecorder();
+      window.dispatchEvent(new Event('online'));
+      expect(await names()).toEqual([['tool_page_viewed', THEN.toISOString()]]);
+    });
+
+    it('keeps nothing while unconfigured or disabled', () => {
+      const comeOnline = goOffline();
+      expect(sendToSink(EVENT)).toBe(false);
+      configure();
+      setReportingEnabledForTests(false);
+      expect(sendToSink(EVENT)).toBe(false);
+      expect(localStorage).toHaveLength(0);
+      comeOnline();
+    });
+  });
 });

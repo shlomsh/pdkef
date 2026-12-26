@@ -1,6 +1,6 @@
 # PDkef analytics approach
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Purpose
 
@@ -38,8 +38,11 @@ blocked, offline, or unavailable.
   there only, by beacon; with no address configured none is sent. Usage is read there.
 - **Performance:** Vercel Speed Insights. It is enabled in the base layout and
   reports real-user Core Web Vitals; it does not change PDF processing.
-- **Collection:** production only, best effort, no client-side queue, no
-  sampling at current traffic. Revisit sampling only after volume makes the
+- **Collection:** production only, best effort, no
+  sampling at current traffic. Our own test traffic sends nothing: a build opened at its
+  `vercel.app` address, or a browser driven by automation (`testTraffic.ts`). An event made offline
+  waits on the device for up to 24 hours and is sent, with the time it happened, when the connection
+  is back or on the next visit (`unsentEvents.ts`). Revisit sampling only after volume makes the
   dashboard materially noisier or creates cost pressure.
 
 The six tool lifecycle events (see the vocabulary below, each with `{tool}` and the few closed
@@ -53,7 +56,7 @@ Events sent to the analytics address (`analyticsSink`) also carry four coarse
 buckets: `device` (phone, tablet, desktop), `browser` (chrome, edge, firefox, safari, samsung, other),
 `os` (ios, android, windows, mac, linux, other) and `ref` (direct, internal, search, ai, social, other).
 Only the bucket is sent, never the user agent string or the referrer address. Each event also carries
-a random id that lives only in that page load's memory, and the page's origin and path. The address also receives a count
+a random id made for that page load and never reused by another, and the page's origin and path. The address also receives a count
 for each error report and each dropped report, carrying only area, step, the error's type name, the drop reason, what
 kind of thing was thrown and the build. Each error report also arrives as its full exception event (frames in our own
 built files, a scrubbed message); a dropped report is a count only.
@@ -208,3 +211,5 @@ additions if their question remains unanswered:
 | 2026-12-18 | The 10-50 MB size band splits into 10-25 MB and 25-50 MB. | Slow saves of 10-50 MB files on a person's device were reported; one band was too coarse to tell a large file from a very large one. |
 | 2026-12-24 | `tool_result_ready` is sent only when a run that was reported as started ends, in every tool that reports a status (PDK-232). | After one Download, each rebuild that followed a failed build was counted as a finished result with nothing delivered (one Merge page load sent 16 for 2 real ones). Ready counts before this date can be too high in Merge, Split, Edit PDF, PDF to Image, Image to PDF and Scan to PDF, on page loads that also have failures; started and failed counts are unchanged. |
 | 2026-12-25 | Usage and maintenance events go only to the analytics address, by beacon (PDK-150). `/api/report` stores star ratings and their comments only, and `errors:read` is removed. | One destination for events. The old daily counts expire on their own within 90 days. |
+| 2026-12-26 | Events made offline are kept on the device for up to 24 hours and sent when the connection is back; before, all but errors were dropped, and errors were lost with the tab. | PDkef works offline, so that use was invisible. A day covers a flight or a commute and stops short of a store of old activity. The list holds only what would have been sent, and is emptied as it is sent. |
+| 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |
