@@ -1,0 +1,73 @@
+---
+// A tool page's questions, under a sky that is day or night by the visitor's clock. Every answer
+// starts folded, because a page of open ones was a wall of text; they are native <details>, so the
+// words are in the static HTML for search engines and folding needs no script. A long list folds its
+// tail too. `faq` is the array SeoSchema gets, so the FAQPage JSON-LD and the page cannot drift.
+import { formatMessage } from '#lib/text/formatMessage.ts';
+import { stars } from '../../site-lib/nightSky';
+import { toolQuestionsStyle } from '../inlineStyles';
+import Question from './Question.astro';
+
+interface Props {
+  faq: { question: string; answer: string }[];
+  heading: string;
+  /** The label of the fold over a long list's tail; {count} is how many it holds. */
+  moreLabel: string;
+  /** The big line is English, so other editions let their heading be the big line. */
+  locale: string;
+}
+const { faq, heading, moreLabel, locale } = Astro.props;
+const LONG = 12;
+const FIRST = 8;
+const shown = faq.length > LONG ? faq.slice(0, FIRST) : faq;
+const folded = faq.slice(shown.length);
+// Kept off the words: beside the moon on a phone, around the heading and the moon on a wide screen.
+const skies = [
+  { name: 'narrow', width: 390, height: 150, paths: stars(390, 150, 34, [[0, 24, 280, 150], [270, 0, 375, 78]]) },
+  { name: 'wide', width: 2000, height: 1100, paths: stars(2000, 1100, 190, [[410, 60, 860, 290], [900, 60, 1600, 1100]]) },
+];
+---
+
+{/* The CSP hash for this style is registered by ToolPageLayout, which owns the <head>. */}
+<style is:inline set:html={toolQuestionsStyle}></style>
+<section class="rq" aria-labelledby="questions">
+  <div class="rs-cap" aria-hidden="true"></div>
+  <div class="rq-night">
+    {skies.map((sky) => (
+      <svg class={`rs-sky rs-stars rq-sky rq-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} width={sky.width} height={sky.height} aria-hidden="true">
+        {sky.paths.map((d, i) => <path d={d} stroke-width={2 + i * 1.2} stroke-opacity={0.5 + i * 0.15} />)}
+      </svg>
+    ))}
+    <svg class="rq-moon" viewBox="-100 -98 184 184" aria-hidden="true">
+      <circle class="rs-moon" cx="-8" cy="-6" r="92" />
+      <g class="rs-crater"><circle cx="47" cy="-34" r="10" /><circle cx="62" cy="-14" r="4.5" /><circle cx="36" cy="46" r="7.5" /><circle cx="56" cy="34" r="3.2" /><circle cx="30" cy="-73" r="4" /><circle cx="-42" cy="-38" r="13" /><circle cx="-12" cy="-58" r="5" /></g>
+    </svg>
+    <svg class="rq-shapes" width="0" height="0" aria-hidden="true"><symbol id="rq-cloud" viewBox="0 0 64 28"><circle cx="18" cy="17" r="9" /><circle cx="33" cy="12" r="12" /><circle cx="48" cy="17" r="8" /><rect x="4" y="16" width="56" height="12" rx="6" /></symbol></svg>
+    <svg class="rs-cloud rs-c1" viewBox="0 0 64 28" aria-hidden="true"><use href="#rq-cloud" /></svg>
+    <svg class="rs-cloud rs-c3" viewBox="0 0 64 28" aria-hidden="true"><use href="#rq-cloud" /></svg>
+    <svg class="rs-cloud rs-c4" viewBox="0 0 64 28" aria-hidden="true"><use href="#rq-cloud" /></svg>
+    <div class="rq-lay">
+      <div class="rq-head">
+        <h2 id="questions">{heading}</h2>
+        {locale === 'en' && <p class="rq-words"><span>Offline. </span><span>Safe. </span><span>Fast. </span><span>Private.</span></p>}
+      </div>
+      <div class="rq-list">
+        {shown.map((item) => <Question {...item} />)}
+        {folded.length > 0 && (
+          <details class="rq-more">
+            <summary><span class="rq-more-label">{formatMessage(moreLabel, { count: folded.length })}</span><i aria-hidden="true"></i></summary>
+            {folded.map((item) => <Question {...item} />)}
+          </details>
+        )}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { skyAt } from '../../site-lib/theOSky';
+
+  // Sun and clouds or moon and stars, by the visitor's clock, here and in the Redact page's story.
+  const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('sky');
+  document.documentElement.dataset.sky = preview || (skyAt(new Date()) === 'night' ? 'night' : 'day');
+</script>
