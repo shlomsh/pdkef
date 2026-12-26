@@ -12,8 +12,9 @@ import { WorkError } from '../telemetry/diagnosedError.ts';
 import { known } from '../telemetry/failed.ts';
 import { DRAFT_CHANGE_PREFIX, getTabWriterId, notifyDraftChange } from './draftChanges.ts';
 import type { DraftChange } from './draftChanges.ts';
-import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, recentFileKey, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
+import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
 import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
+import { reportDraftGone } from './draftGone.ts';
 import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
 import type { WorkRecord } from './draftWork.ts';
 import { clearOldDrafts } from './oldDrafts.ts';
@@ -28,37 +29,6 @@ export { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords
 export { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 export { MAX_RECENT_FILES, clearCurrentEntry, readCurrentEntryId, setCurrentEntry } from './draftRecentIndex.ts';
 export { removeRecentEntry } from './draftRemoval.ts';
-
-/** The recents list still names an entry the store no longer holds. */
-class SavedDraftGone extends WorkError {
-  constructor(tool: string) {
-    super('SavedDraftGone', 'saved work is gone', { op: 'read', bytes: 'unknown', tool });
-  }
-}
-
-/**
- * Reports a listed entry the store no longer holds, with what tells the causes apart: `others_stored` (the other listed
- * files: `none` of them points at the browser clearing the store), `work_left` (our own deletes take both records) and
- * how long ago the entry was saved.
- */
-async function reportDraftGone(tool: string, id: string, step: string) {
-  const error = new SavedDraftGone(tool);
-  try {
-    const rows = readIndexEntries();
-    const keys = await withStore('readonly', (store) => reqToPromise(store.getAllKeys()));
-    const others = rows.filter((row) => row.id !== id);
-    const stored = others.filter((row) => keys.includes(recentFileKey(row.id))).length;
-    const days = (Date.now() - (rows.find((row) => row.id === id)?.savedAt ?? NaN)) / 86_400_000;
-    error.add({
-      others_stored: !others.length ? 'no_others' : stored === others.length ? 'all' : stored ? 'some' : 'none',
-      work_left: keys.includes(workRecordKey(id)),
-      saved_age: days < 1 / 24 ? 'under_1h' : days < 1 ? 'under_1d' : days < 7 ? 'under_7d' : 'older',
-    });
-  } catch {
-    // expected: a store that cannot be read again leaves the report without these facts
-  }
-  reportError('drafts', error, step);
-}
 
 /** The entry is there, but its file is missing or empty, or the record will not parse. */
 class SavedFileUnreadable extends WorkError {
