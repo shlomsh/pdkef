@@ -188,7 +188,7 @@ export function redactStoryCss(): string {
 ${names.map((name) => keyframes(name, tracks[name])).join('\n')}
 @keyframes rs-cues { 0% { --rs-works: 0; --rs-ask: 0; --rs-keep: 0; } ${share(M.works)} { --rs-works: 1; } ${share(M.ask)} { --rs-ask: 1; } ${share(M.keep)} { --rs-keep: 1; } 100% { --rs-works: 1; --rs-ask: 1; --rs-keep: 1; } }
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) and (orientation: portrait), (prefers-reduced-motion: no-preference) and (min-height: 500px) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 540px) {
     .rs-track { height: calc(${M.end * TICK}svh + 100svh - var(--rs-nav)); }
     :is(.rs-stage, ${names.map((name) => `.rs-${name}`).join(', ')}) { animation-duration: auto; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --redact-story; animation-range: contain 0% contain 100%; }
     .rs-stage { animation-name: rs-cues; animation-timing-function: step-end; }

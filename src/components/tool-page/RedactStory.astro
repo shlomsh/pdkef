@@ -244,6 +244,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const progress = find<HTMLElement>('.rs-bar i');
     const from = Number(watch.dataset.from);
     const to = Number(watch.dataset.to);
+    const watchLabel = watch.getAttribute('aria-label')!;
+    const offlineLabel = find('.rs-press .rs-offline').textContent!;
     const pinned = () => getComputedStyle(stage).position === 'sticky';
 
     // Really offline: the switch stays on and the line says so. "It still works" is true only
@@ -253,6 +255,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       story.toggleAttribute('data-offline', offline);
       story.toggleAttribute('data-works-offline', offline && !!navigator.serviceWorker?.controller);
       watch.setAttribute('aria-disabled', String(offline));
+      watch.setAttribute('aria-label', offline ? offlineLabel : watchLabel);
     };
     window.addEventListener('online', showNetwork);
     window.addEventListener('offline', showNetwork);
@@ -298,22 +301,23 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     window.addEventListener('scroll', queue, { passive: true });
     document.addEventListener('visibilitychange', queue);
     window.addEventListener('online', queue);
-    clip.addEventListener('playing', () => story.toggleAttribute('data-playing', true));
     clip.addEventListener('timeupdate', () => { progress.style.scale = `${clip.currentTime / (clip.duration || 1)} 1`; });
 
     new ResizeObserver(() => { fit(); restart(); queue(); }).observe(stage);
 
-    // Someone on a keyboard reaches the button while the night still covers it: go to its scene.
-    watch.addEventListener('focus', () => {
-      if (!watch.matches(':focus-visible') || !pinned()) return;
+    // The night can still cover the button when a keyboard or a screen reader gets to it: go to its scene.
+    const showScreen = () => {
+      if (!pinned()) return;
       const at = scrolled();
       if (at >= from && at < to) return;
       const top = track.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(stage).top);
       window.scrollTo({ top: top + (track.offsetHeight - stage.offsetHeight) * (from + 0.01), behavior: 'instant' });
-    });
+    };
+    watch.addEventListener('focus', () => { if (watch.matches(':focus-visible')) showScreen(); });
 
     watch.addEventListener('click', () => {
       if (!navigator.onLine) return;
+      showScreen();
       const frame = document.createElement('iframe');
       frame.src = watch.dataset.embed ?? '';
       frame.title = watch.dataset.title ?? '';

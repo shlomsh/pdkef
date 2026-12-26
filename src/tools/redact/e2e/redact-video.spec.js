@@ -48,8 +48,17 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await expect.poll(() => screen.locator('video').evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true);
   expect(playerRequests).toEqual([]);
 
+  // Offline, the button says why it does nothing.
+  await page.context().setOffline(true);
+  await expect(screen.getByRole('button', { name: /^This one needs Wi-Fi/ })).toBeVisible();
+  await page.context().setOffline(false);
+
+  // Pressed from the night, where it still has the keyboard, it never plays unseen.
+  await watch.focus();
+  await toShare(0.1);
   const playerResponded = page.waitForResponse('https://www.youtube-nocookie.com/**');
-  await watch.click();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.rs-film')).toHaveCSS('opacity', '0');
   await expect(screen.locator('iframe')).toBeVisible();
   await expect(screen.locator('iframe')).toHaveCSS('border-top-width', '0px');
   await expect(screen.locator('video')).toHaveCount(0);

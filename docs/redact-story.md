@@ -38,7 +38,7 @@ hoopoe is the logo's own file, read at build time.
 ## Two layouts and a still one
 
 Tall and wide layouts, both in `--u`, one design pixel at 390 and at 1440 wide; text stops shrinking at
-15px. With reduced motion, without scroll timelines, or on a phone held sideways the scenes stand one
+15px. With reduced motion, without scroll timelines, or in a window under 540px tall (a phone held sideways) the scenes stand one
 under the other, finished, with the brush halfway along the word.
 
 ## Offline

@@ -191,9 +191,9 @@
 .rs[data-watching] :is(.rs-below) { visibility: hidden; }
 
 /* Motion: the stage pins and the scenes lie on top of each other. The query is repeated in
-   redactStoryTimeline.ts. A phone on its side is too short for the scene, so it stays still. */
+   redactStoryTimeline.ts. A phone on its side is too short for the scenes, so it stays still. */
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) and (orientation: portrait), (prefers-reduced-motion: no-preference) and (min-height: 500px) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 540px) {
     .rs-track { view-timeline: --redact-story block; view-timeline-inset: var(--rs-nav) 0px; }
     .rs-stage { position: sticky; top: var(--rs-nav); height: calc(100dvh - var(--rs-nav)); container-type: size; }
     .rs-set {
@@ -231,6 +231,17 @@
     @container not style(--rs-works: 1) { .rs-line-works { opacity: 0; } }
     @container not style(--rs-ask: 1) { .rs-line-ask { opacity: 0; } }
     @container not style(--rs-keep: 1) { .rs-line-keep { opacity: 0; } }
+
+    /* A short phone: the text keeps its size, so the picture gets every other pixel. */
+    @media not ((min-aspect-ratio: 9/8) and (min-width: 900px)) {
+      @container (max-height: 570px) {
+        .rs-set { --tray-y: 0px; }
+        .rs-lay { padding-top: calc(var(--u) * 12); padding-bottom: calc(var(--u) * 14); }
+        .rs-tools { margin-top: calc(var(--u) * 6); gap: calc(var(--u) * 3); }
+        .rs-words { margin-top: calc(var(--u) * 5); }
+        .rs .rs-words p { margin-top: calc(var(--u) * 6); line-height: 1.36; }
+      }
+    }
 
     @media (min-aspect-ratio: 9/8) and (min-width: 900px) {
       .rs-set {
