@@ -100,13 +100,13 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   below 1024px the row takes its content's height and the first screen grows, at 1024px and up the cell
   scrolls. Read this as "the row never shrinks to its content", not "the row is always exactly one
   viewport's share".
-- **`--home-nav-height` is measured at runtime.** `AppBar.astro` is `h-14` plus a `border-b-[0.5px]`
-  hairline, so it is 56.5px, not 56px, and `.home-header`'s `padding-top` and the card stack's sticky
-  band derive from it. The CSS default `calc(3.5rem + 0.5px)` is exact in real browsers (CLS 0); the
-  one-element measurement in `homeWorkspace.ts` only corrects headless Chromium, which rounds the
-  hairline up. Hard-coding it left `e2e/card-reveal.spec.js` 0.063px from failing in CI. The bar's inner row stays in rem
-  at every width: a phone rule in px moved the first screen 14px after load for anyone whose browser text is set
-  larger (PDK-205). Guard: `e2e/home/nav-height.spec.js`, and the 20px case in `launcher-picker-pinned.spec.js`.
+- **`--home-nav-height` is set, never measured.** It is `calc(3.5rem + 0.5px)`, `AppBar.astro`'s `h-14`
+  row plus its hairline, and `HomePageLayout.astro` gives `[data-home-bar]` that height, so `.home-header`'s
+  `padding-top` and the card stack's sticky band match the bar on every screen. Do not write it from
+  script: a measured value written on `body` restyled the whole page and roughly doubled startup blocking
+  on a slow phone. The bar's inner row stays in rem at every width: a phone rule in px moved the first
+  screen 14px after load for anyone whose browser text is set larger (PDK-205). Guard:
+  `e2e/home/nav-height.spec.js`, and the 20px case in `launcher-picker-pinned.spec.js`.
 - **The first screen is one composed unit; insert nothing into it.** `HomePageLayout.astro`'s
   `.home-hero` grid (see "One canonical DOM" above) holds header, launcher, demo and dock as named
   areas of one 100svh grid, not a wrapper `index.astro` composes; the dock sits in its own `dock` row

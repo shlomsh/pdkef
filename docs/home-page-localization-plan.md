@@ -201,7 +201,9 @@ fractions must not be touched by a copy change; per-field fixed-width constraint
 form must be measured and respected per locale; and (per ยง4) the direction-of-motion question needs an
 explicit answer before any Hebrew HeroDemo copy ships, not an implicit "just translate the strings and see."
 
-### `--home-nav-height` (runtime measurement)
+### `--home-nav-height` (was a runtime measurement)
+
+Since December 2026 the bar is given this height in CSS and nothing measures it (see `.claude/rules/home-page.md`).
 
 **What the invariant protects:** `AppBar.astro`'s bar renders at 56.5px in a real browser (56px content +
 0.5px hairline border), not the 56px the `h-14` utility implies; `homeWorkspace.ts` measures it at runtime

@@ -185,23 +185,17 @@ Astro.csp?.insertScriptHash(cspSha256(savedFilesHintScript));
 <style>
   :global(html) { scroll-padding-top: 0; }
   :global(body) {
-    /* AppBar.astro's [data-home-bar] is border-box with no explicit height:
-       its inner row is the h-14 utility (3.5rem = 56px), but the bar element
-       itself also carries border-b-[0.5px], so its rendered height is 56.5px,
-       not 56px, in a real GPU-rendered browser. This is the first-paint
-       default, not the only source of truth: homeWorkspace.ts measures
-       [data-home-bar] at runtime and writes the same value back onto
-       document.body, so a real browser sees no post-paint shift (the write is
-       a no-op there) while an environment whose rendering disagrees with this
-       constant - headless Chromium rounds the sub-device-pixel border up and
-       renders the bar at 57px - gets corrected instead of staying wrong. See
-       e2e/home/nav-height.spec.js, which asserts the resolved variable
-       matches the bar's actual measured height. */
+    /* The home bar's height: AppBar.astro's h-14 row plus its hairline. The bar
+       is given this height below, so the value is true on every device without
+       measuring it: a hairline renders at a different width per screen, and
+       writing a measured height back here made the browser restyle the whole
+       page during startup. Guard: e2e/home/nav-height.spec.js. */
     --home-nav-height: calc(3.5rem + 0.5px);
     --home-footer-height: 0px;
     background: var(--color-bg);
     /* The first screen and The O span the screen themselves; #home-information takes the camera's edge instead. */
     padding-inline: 0;
   }
+  :global([data-home-bar]) { height: var(--home-nav-height); }
   #home-content { padding: 0; }
 </style>

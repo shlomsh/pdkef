@@ -19,24 +19,7 @@ const homeFooter = cardStack?.querySelector<HTMLElement>('footer');
 // Keep this in lockstep with the home page and demo responsive media queries.
 const mobile = matchMedia('(max-width: 1023px)');
 
-// index.astro's --home-nav-height default (calc(3.5rem + 0.5px)) is already
-// correct for a real, GPU-rendered browser: AppBar.astro's h-14 row plus its
-// border-b-[0.5px] hairline does render at 56.5px there, so this write lands
-// the identical value and costs no post-paint shift for real visitors. It
-// only actually corrects anything in an environment whose rendering
-// disagrees with that constant - namely headless Chromium, which rounds the
-// sub-device-pixel border up and renders the bar at 57px (see the comment on
-// the CSS default in index.astro, and e2e/home/nav-height.spec.js). Kept to
-// this one element only: read the bar's rendered height, then write it, so
-// this never reads back a value it just wrote.
 const homeBar = document.querySelector<HTMLElement>('[data-home-bar]');
-function measureNavHeight() {
-  if (!homeBar) return;
-  const height = homeBar.getBoundingClientRect().height;
-  document.body.style.setProperty('--home-nav-height', `${height}px`);
-}
-window.addEventListener('resize', measureNavHeight);
-measureNavHeight();
 
 // Native scrollIntoView aligns #home-files flush with the viewport top, but
 // [data-home-bar] is position: fixed (see index.astro), so it then renders
