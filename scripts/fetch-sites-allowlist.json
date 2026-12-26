@@ -1,5 +1,10 @@
 [
   {
+    "file": "src/components/tool-page/RedactStory.astro",
+    "includes": "await fetch(clip.dataset.clip!)",
+    "reason": "GET of the site's own short clip, so it plays from memory once the visitor goes offline. No request body; nothing leaves the device."
+  },
+  {
     "file": "src/tools/sign/lib/sign.js",
     "includes": "withDeadline(fetch(`/fonts/",
     "reason": "GET of a same-origin font file to embed in the exported PDF. No request body; nothing leaves the device."

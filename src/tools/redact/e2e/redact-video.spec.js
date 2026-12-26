@@ -57,7 +57,7 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await expect(signal).toHaveCSS('opacity', '1');
   await expect(switchOn).toHaveCSS('opacity', '1');
   await page.context().setOffline(true);
-  await expect(screen.getByRole('button', { name: /^This one needs Wi-Fi/ })).toBeVisible();
+  await expect(screen.getByRole('button', { name: /^The demo video needs Wi-Fi/ })).toBeVisible();
   await expect(signal).toHaveCSS('opacity', '0.2');
   await expect(switchOn).toHaveCSS('opacity', '0');
   await page.context().setOffline(false);
@@ -91,6 +91,21 @@ test('the night answers a press on the switch, and its button opens the file pic
   await page.locator('.rs-go').click();
   await chooser;
   await expect(page.locator('#app')).toBeInViewport();
+});
+
+// The short clip is the site's own, so it plays with the Wi-Fi off, as the night just asked for.
+test('the clip on the seat plays offline once the night has been seen', async ({ page }) => {
+  await page.goto('/redact/');
+  await toShare(page, 0.1);
+  const clip = page.locator('.rs-clip');
+  await expect.poll(() => clip.evaluate((v) => v.readyState)).toBeGreaterThan(0);
+  await page.context().setOffline(true);
+  await toShare(page, WHILE_IT_PLAYS);
+  await expect(clip).toBeVisible();
+  await expect.poll(() => clip.evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true);
+  // Round the loop: nothing is asked of the network again.
+  await clip.evaluate((v) => { v.currentTime = v.duration - 0.2; });
+  await expect.poll(() => clip.evaluate((v) => !v.paused && v.currentTime > 0.1 && v.currentTime < v.duration / 2)).toBe(true);
 });
 
 test('the home video is a card after The O, and plays in place', async ({ page }) => {

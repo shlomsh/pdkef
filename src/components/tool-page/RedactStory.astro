@@ -11,7 +11,7 @@
 // - The bird is the logo's own file, so the two never drift apart.
 // - The envelope steps are what the tool does: Whiteout's box starts on Auto, the brush paints
 //   white, and Auto on the finished stroke takes the color around it.
-// - The clip is ours, silent, and asked for only near the scene; the full video comes from its
+// - The clip is ours, silent, and plays offline once the night has been seen; the full video comes from its
 //   host only on a press, like every video on this site.
 import logo from '../../assets/logo/logo.svg';
 import logoSource from '../../assets/logo/logo.svg?raw';
@@ -132,7 +132,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                   <span class="rs-press">
                     <svg class="rs-online" viewBox="0 0 24 24"><path d={play} /></svg>
                     <span class="rs-online">Watch how it works</span>
-                    <span class="rs-offline">This one needs Wi-Fi. <span>Your PDF doesn't.</span></span>
+                    <span class="rs-offline">The demo video needs Wi-Fi. <span>Your PDF doesn't.</span></span>
                   </span>
                   <span class="rs-length">{video.length}</span>
                 </div>
@@ -257,7 +257,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const pinned = () => getComputedStyle(stage).position === 'sticky';
 
     // The switch and the Wi-Fi follow the real connection. Offline, the line sends people to the tool only when a
-    // worker controls the page (MEM-39), or on the dev server, which has none. The video needs a connection either way.
+    // worker controls the page (MEM-39), or on the dev server, which has none. The full video needs a connection either way.
     const showNetwork = () => {
       const offline = !navigator.onLine;
       story.toggleAttribute('data-offline', offline);
@@ -302,16 +302,25 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       story.removeAttribute('data-restart');
     };
 
-    // The clip plays while the screen is the scene, and is asked for a screen before that.
+    // The clip plays while the screen is the scene. It is asked for as the night arrives, whole and once, and played
+    // from memory: the night asks people to go offline, and it has to play for them too.
     const lessData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const scrolled = () => (stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / (track.offsetHeight - stage.offsetHeight);
+    let asked = false;
+    const load = async () => {
+      asked = true;
+      try {
+        const response = await fetch(clip.dataset.clip!);
+        if (!response.ok) return;
+        clip.src = URL.createObjectURL(await response.blob());
+        clip.preload = 'auto';
+        run();
+      } catch { /* expected offline: the poster stays, and it is asked for again once back online */ }
+    };
     const run = () => {
       if (!clip.isConnected || lessData || !pinned()) return clip.pause();
       const at = scrolled();
-      if (at > from - 0.12 && at < to && !clip.src && navigator.onLine) {
-        clip.src = clip.dataset.clip!;
-        clip.preload = 'auto';
-      }
+      if (!asked && at < to && track.getBoundingClientRect().top < window.innerHeight / 2) void load();
       const showing = at >= from && at < to && !document.hidden;
       story.toggleAttribute('data-showing', showing);
       if (showing && clip.src && clip.paused) clip.play().catch(() => { /* expected: the poster stays */ });
@@ -326,7 +335,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     };
     window.addEventListener('scroll', queue, { passive: true });
     document.addEventListener('visibilitychange', queue);
-    window.addEventListener('online', queue);
+    window.addEventListener('online', () => { asked = clip.src !== ''; queue(); });
     clip.addEventListener('timeupdate', () => { progress.style.scale = `${clip.currentTime / (clip.duration || 1)} 1`; });
 
     new ResizeObserver(() => { fit(); restart(); queue(); }).observe(stage);

@@ -215,7 +215,8 @@
 .rs[data-offline] .rs-below .rs-online, .rs[data-works-offline] .rs-night-line .rs-online { display: none; }
 .rs[data-offline] .rs-below .rs-offline, .rs[data-works-offline] .rs-night-line .rs-offline { display: inline; }
 .rs[data-offline] .rs-press { background: var(--color-muted); color: var(--color-bg); font-size: max(0.8em, 14px); line-height: 1.2; }
-.rs[data-offline] :is(.rs-length, .rs-clip, .rs-bar) { display: none; }
+.rs[data-offline] .rs-length { display: none; }
+.rs-press .rs-offline span { display: inline-block; }
 .rs[data-offline] .rs-watch { cursor: default; }
 /* On a computer the words say Wi-Fi, so it is a Wi-Fi switch: on, at the right, until the Wi-Fi goes. */
 @media (hover: hover) and (pointer: fine) {

@@ -49,7 +49,8 @@ under the other, finished, with the brush halfway along the word.
 
 The scroll never turns the switch: the first build did, so the scene looked the same with Wi-Fi on or off.
 When the connection drops, the switch turns, the Wi-Fi goes out arc by arc, and coming back online
-reverses it, wherever the scroll stands. Offline the screen says the video needs Wi-Fi and the PDF does not.
+reverses it, wherever the scroll stands. Offline the short clip still plays, and the
+button under it says the demo video needs Wi-Fi and the PDF does not.
 
 Few people turn their connection off because a page asks, so the scene helps:
 
@@ -71,5 +72,7 @@ also render `OfflineProof`, nor the small airplane line above it.
   perspective right, so judge the tray in the Simulator.
 - The button lies behind the night for a third of the story. It takes no presses there
   (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
-- The clip is asked for only near its scene, never with data saving on, and stays out of the precache
+- The clip is fetched whole as the night arrives and played from memory, because the night asks people to go
+  offline before they reach it, and a video tag's own requests come in pieces the worker cannot keep. Never
+  with data saving on, never at page load, and it stays out of the precache
   (`/images/redaction-guide/` is a runtime-only folder).
