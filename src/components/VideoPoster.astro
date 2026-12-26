@@ -1,7 +1,8 @@
 ---
 // The video's poster and play button. Until someone presses play this is all there is:
 // the page loads nothing from the player's host. Pressing play makes the frame, the one
-// thing the CSP of a page with the video allows from there. `lazy` is for a page where
+// thing the CSP of a page with the video allows from there. The Redact page draws its own
+// (tool-page/RedactStory.astro). `lazy` is for a page where
 // the poster sits far below the first screen; the mint backing covers it until it loads.
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 const { video, lazy = false } = Astro.props;
 ---
 
-<div class="relative rounded-[var(--radius-lg)] bg-[var(--color-surface-sunken)]">
+<div class="video-poster relative rounded-[var(--radius-lg)]">
   <img
     class="block h-auto w-full rounded-[var(--radius-lg)]"
     src={video.poster}
@@ -30,11 +31,24 @@ const { video, lazy = false } = Astro.props;
     data-embed={video.embed}
     data-title={video.label}
   >
-    <span class="flex aspect-square w-[clamp(2.75rem,9%,5rem)] items-center justify-center rounded-full bg-[var(--color-text)] text-[var(--color-bg)]">
+    <span class="video-disc flex items-center justify-center rounded-full">
       <svg width="55%" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
     </span>
   </button>
 </div>
+
+<style>
+  .video-poster {
+    background: var(--color-surface-sunken);
+  }
+
+  .video-disc {
+    aspect-ratio: 1;
+    width: clamp(2.75rem, 9%, 5rem);
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+</style>
 
 <script>
   const button = document.querySelector<HTMLButtonElement>('[data-video-play]');

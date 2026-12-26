@@ -1,0 +1,57 @@
+# The Redact page's scroll story
+
+**Status:** built on the English `/redact/` page, 2026-12-26 (PDK-266). It replaced the video poster, the
+birthday-cake brush picture and their two rows of text.
+**Source:** [`RedactStory.astro`](../src/components/tool-page/RedactStory.astro) (markup and the one small
+script), [`redactStory.css`](../src/components/tool-page/redactStory.css) (shapes, colours, layout) and
+[`redactStoryTimeline.ts`](../src/site-lib/redactStoryTimeline.ts) (when each thing happens).
+
+## The story
+
+1. **Night.** The hoopoe's crest opens feather by feather, his bill pushes the airplane mode switch, the
+   Wi-Fi goes off, "It still works." lights, and his sunglasses drop.
+2. **The seat in front.** The night shrinks and turns out to be a film on an airplane seat. The cabin
+   dims, a ten-second silent cut of the video plays, and "Watch how it works" plays the full one in place.
+3. **The tray.** It folds down with a document on it: a boarding pass in an open envelope, DRAFT stamped
+   across it. "Hide the watermark. Keep the document."
+
+One thing moves at a time, and every line of text sits in a pause. Scroll is the only clock, as in
+[The O](./home-the-o.md), whose hazards section applies here too.
+
+## Why an envelope
+
+The brush earns its place only where a box fails. The watermark sits so close to the boarding pass that
+a box over it covers the pass as well, while the brush follows the word. (A signature or a note fits a
+box, so they did not make the case.)
+
+## It shows what the tool does
+
+The steps were run in the real tool on the same picture before they were drawn: Whiteout's box starts on
+Auto; Brush has a Size; the brush paints white; and Auto on the finished stroke takes the colour around
+it. If the tool changes, change the story. The page's words are in the same order.
+
+## Colours
+
+Theme tokens only. The envelope is citron, the Redact tile's colour, with the primary-tint lining. The
+hoopoe is the logo's own file, read at build time.
+
+## Two layouts and a still one
+
+Tall and wide layouts, both in `--u`, one design pixel at 390 and at 1440 wide; text stops shrinking at
+15px. With reduced motion, without scroll timelines, or on a phone held sideways the scenes stand one
+under the other, finished, with the brush halfway along the word.
+
+## Offline
+
+Really offline, the switch stays on and the screen says the video needs Wi-Fi and the PDF does not. The
+heading says "You're offline right now. It still works." only when a worker controls the page (MEM-39),
+so this page does not also render `OfflineProof`, nor the small airplane line above it.
+
+## Hazards met here
+
+- Safari draws a sliver of a panel turned exactly 90 degrees, so the latch and the tray are also hidden
+  while edge-on.
+- The button lies behind the night for a third of the story. It takes no presses there
+  (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
+- The clip is asked for only near its scene, never with data saving on, and stays out of the precache
+  (`/images/redaction-guide/` is a runtime-only folder).

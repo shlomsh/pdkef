@@ -8,8 +8,10 @@ interface Props {
   isEditor: unknown;
   toolControlsEnglish: boolean;
   handoffHrefs?: Record<string, string>;
+  /** A scroll story follows (RedactStory.astro): it opens with the airplane line and in the stage's mint. */
+  hasStory?: boolean;
 }
-const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs } = Astro.props;
+const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = false } = Astro.props;
 ---
 {/* The hero and the tool card flow at their own height. This wrapper used
     to carry `min-h-[calc(100svh-3.5rem)]` and #app below used to centre
@@ -24,7 +26,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs } = Astro.pr
     after this wrapper closes. e2e/tool-layout.spec.js guards both. */}
 {/* MEM-43: `data-tool-page` is what the worker's registration reads (engagement.ts): a page that
     shows a tool, and says the airplane-mode line, installs on its first visit. */}
-<div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
+<div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
   <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={messages.heroPhoneLine} condenseOnLoad />
 
   {/* !max-w-[1280px] overrides global.css's bare `main { max-width: 1400px }`
@@ -56,10 +58,13 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs } = Astro.pr
       grid places it by its `data-airplane-note` marker; the editors also carry
       `data-tool-restore-followup`, which hides it while a restore is pending.
       It stays a bare <p>: e2e/tool-layout.spec.js's `body > div > div` locator
-      must keep resolving to the app bar only. */}
-  <p data-tool-restore-followup={isEditor ? '' : undefined} data-airplane-note class="type-body mx-auto w-full max-w-[1280px] px-4 pb-1 text-center text-[var(--color-muted)] min-[560px]:px-6">
-    {messages.airplaneModeNotice}
-  </p>
+      must keep resolving to the app bar only. A page with a story leaves it out: the
+      story's first line is the same sentence. */}
+  {!hasStory && (
+    <p data-tool-restore-followup={isEditor ? '' : undefined} data-airplane-note class="type-body mx-auto w-full max-w-[1280px] px-4 pb-1 text-center text-[var(--color-muted)] min-[560px]:px-6">
+      {messages.airplaneModeNotice}
+    </p>
+  )}
   <a data-how-link href="#how-it-works" class="text-[var(--color-primary-text)]">
     {messages.howItWorks}
     <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg>
@@ -76,6 +81,11 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs } = Astro.pr
   .tool-stage {
     background-color: var(--color-primary-tint);
     background-image: linear-gradient(180deg, var(--color-bg) 0, color-mix(in srgb, var(--color-bg) 60%, var(--color-primary-tint)) 260px, var(--color-primary-tint) 480px);
+  }
+
+  /* The story below starts in mint, so the stage must not fade back to the page colour. */
+  .tool-stage[data-story] {
+    --stage-end: var(--color-primary-tint);
   }
 
   /* HERO-01: the one-screen page-grid first screen (data-layout='hero') is
@@ -229,7 +239,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs } = Astro.pr
     :global(html:not([data-draft-hint], [data-merge-restore], [data-handoff-pending])) .tool-stage[data-editor]:not(:has([data-tool-loaded], [data-tool-shell])) {
       --stage-mint: color-mix(in srgb, var(--color-primary-tint) 70%, var(--color-bg));
       background-color: var(--color-bg);
-      background-image: linear-gradient(180deg, var(--color-bg) 0, var(--stage-mint) 40%, var(--stage-mint) 70%, var(--color-bg) 100%);
+      background-image: linear-gradient(180deg, var(--color-bg) 0, var(--stage-mint) 40%, var(--stage-mint) 70%, var(--stage-end, var(--color-bg)) 100%);
     }
 
     :global(html:not([data-draft-hint], [data-merge-restore], [data-handoff-pending])) .tool-stage[data-editor]:not(:has([data-tool-loaded], [data-tool-shell])):has([data-dragging]) {

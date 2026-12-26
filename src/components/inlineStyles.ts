@@ -1,5 +1,5 @@
-// Build-time only. The two components that emit their CSS as
-// `<style is:inline set:html>` (CompareFigure.astro and TheO.astro, so only the
+// Build-time only. The components that emit their CSS as
+// `<style is:inline set:html>` (CompareFigure.astro, TheO.astro and others, so only the
 // pages that render them carry it) and the CSP hash each page needs for it.
 //
 // Astro hashes only the styles it bundles itself, so these are registered by
@@ -13,8 +13,10 @@ import compareFigureCss from './compareFigure.css?inline';
 import toolExamplesCss from './toolExamples.css?inline';
 import theOCss from './theO.css?inline';
 import comparisonCss from './comparison.css?inline';
+import redactStoryBase from './tool-page/redactStory.css?inline';
 import { cspSha256 } from '../site-lib/cspHash.js';
 import { theOTimelineCss } from '../site-lib/theOTimeline';
+import { redactStoryCss } from '../site-lib/redactStoryTimeline';
 
 /** What CompareFigure.astro emits: ?inline, so the build minifies it and the hash covers the shipped text. */
 export const compareFigureStyle = compareFigureCss;
@@ -27,6 +29,9 @@ export const toolExamplesStyle = toolExamplesCss;
 
 /** What TheO.astro emits: the static rules plus the pacing-derived keyframes. */
 export const theOStyle = theOCss + theOTimelineCss();
+
+/** What RedactStory.astro emits: the static rules plus the scroll-timed ones. */
+export const redactStoryStyle = redactStoryBase + redactStoryCss();
 
 // The slice of `Astro.csp` this needs; it is undefined without the CSP feature on.
 type StyleHashSink = { insertStyleHash: (hash: `sha256-${string}`) => void } | undefined;

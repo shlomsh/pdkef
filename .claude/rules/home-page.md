@@ -1,5 +1,6 @@
 ---
 paths:
+  - "src/components/tool-page/*Story*"
   - "src/pages/index.astro"
   - "src/pages/*/index.astro"
   - "src/layouts/HomePageLayout.astro"
@@ -202,6 +203,9 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   pseudo-element** when an animation changes the property it asks about. Draw flips in 2D (squash
   edge-on, swap faces), and query the real element, handing values to `::before` through inherited
   custom properties.
+- **The Redact page has its own scroll story**, built the same way (`src/components/tool-page/RedactStory.astro`,
+  `src/site-lib/redactStoryTimeline.ts`, design record `docs/redact-story.md`). It draws the tool's real steps, so a
+  change to Whiteout's Box, Brush, Size or Auto changes the story too.
 - **Do not trust `tan(atan2(a, b))` for a length ratio on iOS.** Real iOS WebKit returned ~5x The O's
   `--k4` (desktop WebKit and Chromium were right), printing the O at the zero's size. Measure the
   ratio from layout in the component's script and pass it in as a custom property, keeping the trig

@@ -8,9 +8,12 @@ async function expectPoster(cover) {
   await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 }
 
-// SEO-59: the video plays in place. Nothing reaches the player's host before a press, and
-// the frame passes this page's CSP after one, which astro dev cannot show.
-test('the Redact video reaches its host only on press, and its frame passes the CSP', async ({ page }) => {
+const WHILE_IT_PLAYS = 33 / 74; // redactStoryTimeline.ts: between `play` and `back`
+
+// SEO-59, PDK-266: the video plays on the seat screen of the scroll story. Nothing reaches the
+// player's host before a press, and the frame passes this page's CSP after one, which astro dev
+// cannot show. The story's own style and script pass it too, or the stage would not pin.
+test('the Redact story plays its video on press only, inside the CSP', async ({ page }) => {
   const playerRequests = [];
   await page.route('https://www.youtube-nocookie.com/**', (route) => {
     playerRequests.push(route.request().url());
@@ -22,18 +25,34 @@ test('the Redact video reaches its host only on press, and its frame passes the 
   });
 
   await page.goto('/redact/');
-  const video = page.locator('[data-tool-video]');
-  await video.scrollIntoViewIfNeeded();
-  await expectPoster(video);
+  const screen = page.locator('[data-tool-video]');
+  const watch = screen.getByRole('button', { name: /^Watch how it works/ });
+  const toShare = (share) => page.evaluate((at) => {
+    const track = document.querySelector('.rs-track');
+    const stage = document.querySelector('.rs-stage');
+    window.scrollTo({ top: track.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top) + (track.offsetHeight - stage.offsetHeight) * at, behavior: 'instant' });
+  }, share);
+
+  // In the night the button is behind the picture and takes no press.
+  await toShare(0.1);
+  await expect(watch).toHaveCSS('pointer-events', 'none');
+  await expect(page.locator('.rs-stage')).toHaveCSS('position', 'sticky');
+
+  // From the keyboard, reaching the button brings its scene.
+  await watch.focus();
+  await expect(watch).toHaveCSS('pointer-events', 'auto');
+  await expect(watch).toBeInViewport();
+
+  await toShare(WHILE_IT_PLAYS);
+  await expectPoster(screen);
+  await expect.poll(() => screen.locator('video').evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true);
   expect(playerRequests).toEqual([]);
-  // The button lies over the whole poster, so any background of its own hides the picture.
-  await expect(video.getByRole('button', { name: /^Play/ })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
   const playerResponded = page.waitForResponse('https://www.youtube-nocookie.com/**');
-  await video.getByRole('button', { name: /^Play/ }).click();
-  await expect(video.locator('iframe')).toBeVisible();
-  // A browser draws a border on every iframe, and this site has no reset to take it off.
-  await expect(video.locator('iframe')).toHaveCSS('border-top-width', '0px');
+  await watch.click();
+  await expect(screen.locator('iframe')).toBeVisible();
+  await expect(screen.locator('iframe')).toHaveCSS('border-top-width', '0px');
+  await expect(screen.locator('video')).toHaveCount(0);
   await playerResponded;
   expect(playerRequests).toHaveLength(1);
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);

@@ -9,8 +9,7 @@
 import BaseLayout from './BaseLayout.astro';
 import SeoSchema from '../components/SeoSchema.astro';
 import ToolStage from '../components/tool-page/ToolStage.astro';
-import ToolVideo from '../components/tool-page/ToolVideo.astro';
-import RedactBrush from '../components/tool-page/RedactBrush.astro';
+import RedactStory from '../components/tool-page/RedactStory.astro';
 import { toolVideos } from '../data/toolVideos.js';
 import AppBar from '../components/AppBar.astro';
 import TrustChips from '../components/TrustChips.astro';
@@ -27,7 +26,7 @@ import { documentationShellMessages, type DocumentationShellMessages } from '../
 import { getLocalizedToolContext, getPublishedEditionPaths } from '../i18n/localizedTools';
 import { toolFaqHeading } from '../i18n/faqHeading';
 import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
-import { registerToolPageStyles } from '../components/inlineStyles';
+import { redactStoryStyle, registerInlineStyle, registerToolPageStyles } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
 import '../styles/toolPage.css';
 
@@ -135,7 +134,10 @@ const prePaintScript = `
 const editionPaths = locale === 'en' ? [] : await getPublishedEditionPaths(locale as any);
 const video = locale === 'en' ? toolVideos[tool.slug] : undefined;
 // The one page-level exception for the player: a frame, made only when a person presses play.
-if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`);
+if (video) {
+  Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`);
+  registerInlineStyle(Astro.csp, redactStoryStyle);
+}
 ---
 
 <BaseLayout pageView={false}
@@ -207,14 +209,13 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
     </aside>
   )}
 
-  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs}>
+  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs} hasStory={Boolean(video)}>
     <slot />
   </ToolStage>
   <div id="tool-stage-end" hidden></div>
 
   <div data-tool-followups>
-  {video && <ToolVideo video={video} />}
-  {tool.slug === 'redact' && locale === 'en' && <RedactBrush />}
+  {video && <RedactStory video={video} />}
 
   {/* SEO-10: the no-limit fact, stated where a visitor scanning the SERP
       result actually lands, not buried in the FAQ below the tool. Kept to
@@ -232,8 +233,9 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
 
   {/* OfflineProof (DEMO-04): only Sign and Redact, the live status line
       only - see the component's own header comment for why the claim
-      sentence is not rendered here anymore. */}
-  {isEditor && <OfflineProof live={messages.offlineLive} />}
+      sentence is not rendered here anymore. The Redact story says the same line in
+      its own night, so a page with it does not repeat it. */}
+  {isEditor && !video && <OfflineProof live={messages.offlineLive} />}
 
   {/* Only Sign declares `languages` today; every other tool renders nothing
       here. It goes above "How it works" because "will my language come out

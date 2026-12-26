@@ -233,7 +233,7 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
 // HERO-05: Sign and Redact carry the desktop first screen's markup at every width (the static HTML is
 // one document), so below 1024px each of its rules must be off: the stage stays a stack, the hero is
 // the row it always was (name and rest read as one inline line), the airplane line sits below the
-// card as on every other tool (HERO-08, SNG-24), and the How it works link is hidden.
+// card as on every other tool (HERO-08, SNG-24; on /redact/ the story below opens with it instead), and the How it works link is hidden.
 for (const route of ['/sign/', '/redact/']) {
   for (const [width, height] of [[390, 844], [768, 1024], [1023, 768]]) {
     test(`${route} below the desktop first screen is unchanged at ${width}x${height}`, async ({ page }) => {
@@ -251,8 +251,9 @@ for (const route of ['/sign/', '/redact/']) {
           stacked: hero.hasAttribute('data-hero-stacked'),
           name: getComputedStyle(hero.querySelector('[data-hero-name]')).display,
           rest: getComputedStyle(hero.querySelector('[data-hero-rest]')).display,
-          domOrder: following(hero, main) && following(main, note),
-          visualOrder: R(hero).bottom <= R(main).top + 0.5 && R(main).bottom <= R(note).top + 0.5,
+          note: !!note,
+          domOrder: following(hero, main) && (!note || following(main, note)),
+          visualOrder: R(hero).bottom <= R(main).top + 0.5 && (!note || R(main).bottom <= R(note).top + 0.5),
           how: getComputedStyle(document.querySelector('[data-how-link]')).display,
         };
       });
@@ -260,6 +261,7 @@ for (const route of ['/sign/', '/redact/']) {
       expect(probe.stacked, 'data-hero-stacked stays off').toBe(false);
       expect(probe.name, 'name span').toBe('inline');
       expect(probe.rest, 'rest span').toBe('inline');
+      expect(probe.note, 'the airplane line under the card').toBe(route !== '/redact/');
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
       expect(probe.how, 'How it works link').toBe('none');

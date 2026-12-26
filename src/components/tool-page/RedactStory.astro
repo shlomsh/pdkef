@@ -1,0 +1,330 @@
+---
+// The scroll story under the Redact tool (docs/redact-story.md): the hoopoe turns on airplane
+// mode, the night turns out to be a film on the seat in front, that screen plays the tool's
+// video, and the tray under it folds down with a document whose watermark the brush takes off.
+//
+// - When things happen is one table, src/site-lib/redactStoryTimeline.ts; shapes and layout are
+//   redactStory.css. Scroll is the only clock, one thing moves at a time.
+// - Two layouts, tall and wide, both counted in --u, one design pixel at 390 and at 1440 wide.
+// - Still version (reduced motion, no scroll timelines, a phone on its side): the same night,
+//   seat and tray, one under the other, with the brush halfway along the watermark.
+// - The bird is the logo's own file, so the two never drift apart.
+// - The envelope steps are what the tool does: Whiteout's box starts on Auto, the brush paints
+//   white, and Auto on the finished stroke takes the color around it.
+// - The clip is ours, silent, and asked for only near the scene; the full video comes from its
+//   host only on a press, like every video on this site.
+import logo from '../../assets/logo/logo.svg';
+import logoSource from '../../assets/logo/logo.svg?raw';
+import { FILM_SHARE } from '../../site-lib/redactStoryTimeline';
+import { redactStoryStyle } from '../inlineStyles';
+
+interface Props {
+  video: { label: string; embed: string; poster: string; clip: string; length: string };
+}
+const { video } = Astro.props;
+// The CSP hash for this style is registered by ToolPageLayout, which owns the <head>.
+const css = redactStoryStyle;
+
+// The logo without its coin (the moon stands behind him instead): each feather gets a class.
+let feather = 0;
+const bird = logoSource
+  .slice(logoSource.indexOf('<defs>'), logoSource.lastIndexOf('</svg>'))
+  .replace(/<!--.*?-->/g, '')
+  .replace(/<circle r="66" fill="[^"]*"\/>/, '')
+  .replace('<circle r="66"/>', '<circle r="200"/>')
+  .replace(/id="(coin|bird)"/g, 'id="rs-$1"')
+  .replace(/url\(#(coin|bird)\)/g, 'url(#rs-$1)')
+  .replace(/<g transform="rotate\(/g, () => `<g class="rs-f${feather++}" transform="rotate(`)
+  .replace(/>\s+</g, '><');
+
+const plane = 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z';
+const play = 'M8 5v14l11-7z';
+const cursor = 'M2 1l15 12-7 .8 4 7-3 1.5-3.8-7L2 20z';
+
+// Stars as round dots, one path per brightness, kept off the words and the switch.
+type Box = [left: number, top: number, right: number, bottom: number];
+function stars(width: number, height: number, count: number, keepOff: Box[]): string[] {
+  const paths = ['', '', ''];
+  let seed = 7;
+  const next = (below: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % below;
+  for (let i = 0; i < count; i++) {
+    const [x, y] = [next(width), next(height)];
+    if (keepOff.some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b)) continue;
+    paths[i % 3] += `M${x} ${y}h0`;
+  }
+  return paths;
+}
+const skies = [
+  { name: 'tall', width: 390, height: 844, paths: stars(390, 844, 70, [[0, 90, 390, 400], [290, 560, 390, 844]]) },
+  { name: 'wide', width: 1440, height: 900, paths: stars(1440, 900, 130, [[880, 110, 1420, 470], [860, 580, 1320, 800]]) },
+];
+
+
+const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196, 201, 210, 219].map((x) => `M${x} 122V206`).join('');
+---
+
+<section class="rs" data-redact-story>
+  <div class="rs-cap" aria-hidden="true"></div>
+  <div class="rs-track">
+    <div class="rs-stage">
+      <div class="rs-set">
+        <div class="rs-film">
+          <div class="rs-crop">
+            {skies.map((sky) => (
+              <svg class={`rs-sky rs-only-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                {sky.paths.map((d, i) => <path d={d} stroke-width={2 + i * 1.2} stroke-opacity={0.5 + i * 0.15} />)}
+              </svg>
+            ))}
+            <svg class="rs-bird" viewBox="-86 -86 172 172" aria-hidden="true">
+              <circle class="rs-moon" cx="-8" cy="-6" r="92" />
+              <g class="rs-crater"><circle cx="47" cy="-34" r="10" /><circle cx="62" cy="-14" r="4.5" /><circle cx="36" cy="46" r="7.5" /><circle cx="56" cy="34" r="3.2" /><circle cx="30" cy="-73" r="4" /><circle cx="-74" cy="20" r="6" /></g>
+              <g class="rs-nudge">
+                <Fragment set:html={bird} />
+                <g class="rs-shades">
+                  <path class="rs-lens-arm" d="M-3 -10.6L-19.5 -12.2" />
+                  <path class="rs-lens" d="M-4.5 -12.4L19.8 -10.2L20.6 .2L17.5 2.2L-.6 .8L-4 -3z" />
+                  <path class="rs-lens-shine" d="M1.2 -10.2L6.2 -9.7L2.6 -.8L.2 -1L-1.8 -3.2zM8.6 -9.5L10.6 -9.3L7 -.5L5 -.6z" />
+                </g>
+              </g>
+            </svg>
+            <h2 class="rs-night-line" aria-live="polite">
+              <span class="rs-online">Turn on airplane mode and give it a try. <span class="rs-pay rs-line-works">It still works.</span></span>
+              <span class="rs-offline">You're offline right now. <span class="rs-pay">It still works.</span></span>
+            </h2>
+            <div class="rs-switch" aria-hidden="true">
+              <span class="rs-switch-on rs-on"></span>
+              <span class="rs-knob">
+                <svg viewBox="0 0 24 24"><path d={plane} /></svg>
+                <svg class="rs-plane-on rs-on" viewBox="0 0 24 24"><path d={plane} /></svg>
+              </span>
+            </div>
+            <svg class="rs-wifi" viewBox="0 6 120 100" aria-hidden="true">
+              <path class="rs-arc rs-w1" d="M40.8 74.3A26 26 0 0 1 79.2 74.3" />
+              <path class="rs-arc rs-w2" d="M25.2 60A47 47 0 0 1 94.8 60" />
+              <path class="rs-arc rs-w3" d="M9.7 45.8A68 68 0 0 1 110.3 45.8" />
+              <circle cx="60" cy="92" r="7.5" />
+              <path class="rs-slash rs-slash-gap" d="M18 14L102 102" pathLength="1" />
+              <path class="rs-slash rs-slash-line" d="M18 14L102 102" pathLength="1" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="rs-cabin">
+          <div class="rs-tilt">
+            <div class="rs-seat rs-seat-start" aria-hidden="true"><span class="rs-cloth"></span><span class="rs-dark-screen"></span></div>
+            <div class="rs-seat rs-seat-end" aria-hidden="true"><span class="rs-cloth"></span><span class="rs-dark-screen"></span></div>
+            <div class="rs-seat rs-seat-front">
+              <span class="rs-stitch" aria-hidden="true"></span>
+              <span class="rs-cloth" aria-hidden="true"><img src={logo.src} alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
+              <div class="rs-screen" data-tool-video>
+                <div class="rs-picture">
+                  <img class="rs-poster" src={video.poster} alt="" width="1280" height="720" loading="lazy" decoding="async" />
+                  <video class="rs-clip" data-clip={video.clip} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>
+                </div>
+                <div class="rs-below" aria-hidden="true">
+                  <span class="rs-bar"><i></i></span>
+                  <span class="rs-press">
+                    <svg class="rs-online" viewBox="0 0 24 24"><path d={play} /></svg>
+                    <span class="rs-online">Watch how it works</span>
+                    <span class="rs-offline">This one needs Wi-Fi. <span>Your PDF doesn't.</span></span>
+                  </span>
+                  <span class="rs-length">{video.length}</span>
+                </div>
+                <button
+                  type="button"
+                  class="rs-watch"
+                  aria-label={`Watch how it works: ${video.label}, ${video.length}`}
+                  data-embed={video.embed}
+                  data-title={video.label}
+                  data-from={FILM_SHARE.from.toFixed(4)}
+                  data-to={FILM_SHARE.to.toFixed(4)}
+                ></button>
+              </div>
+            </div>
+            <div class="rs-recess" aria-hidden="true"></div>
+            <div class="rs-flap" aria-hidden="true"><span></span></div>
+
+            <div class="rs-tray">
+              <svg class="rs-table rs-only-tall" viewBox="0 0 390 716" preserveAspectRatio="none" aria-hidden="true">
+                <path class="rs-table-edge" d="M34 10H356Q367 10 368 21L382 698Q383 716 366 716H24Q7 716 8 698L22 21Q23 10 34 10z" />
+                <path d="M34 0H356Q367 0 368 11L382 688Q383 706 366 706H24Q7 706 8 688L22 11Q23 0 34 0z" />
+              </svg>
+              <svg class="rs-table rs-only-wide" viewBox="0 0 1320 750" preserveAspectRatio="none" aria-hidden="true">
+                <path class="rs-table-edge" d="M150 15H1170Q1194 15 1198 37L1306 705Q1312 749 1270 749H50Q8 749 14 705L122 37Q126 15 150 15z" />
+                <path d="M150 0H1170Q1194 0 1198 22L1306 690Q1312 734 1270 734H50Q8 734 14 690L122 22Q126 0 150 0z" />
+              </svg>
+              <div class="rs-lay">
+                <svg class="rs-sheet" viewBox="0 0 326 312" role="img" aria-label="A boarding pass in an open envelope with DRAFT stamped across it, close to the pass. A whiteout box covers part of the pass too; the whiteout brush covers only the word.">
+                  <defs>
+                    <pattern id="rs-gingham" width="24" height="24" patternUnits="userSpaceOnUse">
+                      <rect class="rs-mint" width="24" height="24" />
+                      <path class="rs-check" d="M0 0h12v24H0z" /><path class="rs-check" d="M0 0h24v12H0z" />
+                    </pattern>
+                    <clipPath id="rs-page"><rect width="326" height="306" rx="5" /></clipPath>
+                  </defs>
+                  <rect class="rs-page-edge" y="6" width="326" height="306" rx="5" />
+                  <g clip-path="url(#rs-page)">
+                    <rect class="rs-white" width="326" height="306" />
+                    <path class="rs-rim" d="M28 118L154 21Q163 14 172 21L298 118V280Q298 288 290 288H36Q28 288 28 280z" />
+                    <path fill="url(#rs-gingham)" d="M44 118L157 32Q163 27 169 32L282 118L163 206z" />
+                    <g transform="rotate(5 163 120)">
+                      <path class="rs-white" d="M92 44Q92 36 100 36H226Q234 36 234 44V220H92z" />
+                      <path class="rs-teal" d="M92 44Q92 36 100 36H226Q234 36 234 44V64H92z" />
+                      <path class="rs-white" transform="translate(210 41) scale(.75) rotate(90 12 12)" d={plane} />
+                      <g class="rs-type">
+                        <text class="rs-white" x="104" y="55" font-size="11.5" letter-spacing=".5">BOARDING PASS</text>
+                        <text class="rs-soft" x="104" y="80" font-size="8.5" letter-spacing=".5">FLIGHT</text>
+                        <text class="rs-soft" x="188" y="80" font-size="8.5" letter-spacing=".5">SEAT</text>
+                        <text x="103" y="101" font-size="22">PDK 7</text>
+                        <text x="187" y="101" font-size="22">12A</text>
+                      </g>
+                      <path class="rs-tear" d="M100 112H226" />
+                      <path class="rs-barcode" d={barcode} />
+                    </g>
+                    <path class="rs-front" d="M28 118L158 203Q163 206 168 203L298 118V280Q298 288 290 288H36Q28 288 28 280z" />
+                    <path class="rs-crease" d="M31 286L156 263Q163 261 170 263L295 286" />
+                    <text class="rs-type rs-draft" x="221" y="209" transform="rotate(-33 221 202)" text-anchor="middle" font-size="30" letter-spacing="1">DRAFT</text>
+                    <path class="rs-stroke" d="M172 233C202 210 228 200 268 171" pathLength="1" />
+                  </g>
+                  <g class="rs-boxed" transform="translate(160 136)">
+                    <rect class="rs-box" width="132" height="112" />
+                    <g class="rs-corner"><path class="rs-cursor" transform="scale(.82)" d={cursor} /></g>
+                  </g>
+                  <g class="rs-brush">
+                    <g class="rs-hand">
+                      <circle class="rs-ring" r="18.5" />
+                      <path class="rs-cursor" transform="scale(.82)" d={cursor} />
+                    </g>
+                  </g>
+                </svg>
+                <div class="rs-tools rs-line-ask" aria-hidden="true">
+                  <div class="rs-pick">
+                    <span class="rs-pick-name">
+                      <svg viewBox="0 0 24 24"><path d="M4 5h10M4 19h7" /><rect x="4" y="9" width="16" height="6" rx="2" /></svg>
+                      Whiteout
+                    </span>
+                    <span class="rs-pick-pair">
+                      <span>Box<b class="rs-pick-box">Box</b></span>
+                      <span>Brush<b class="rs-pick-brush">Brush</b></span>
+                    </span>
+                  </div>
+                  <div class="rs-row">
+                    <span class="rs-auto rs-auto-box"><b>Auto</b><i></i>matches the page</span>
+                    <span class="rs-size-row">Size<span class="rs-rail"><span class="rs-size"></span></span></span>
+                    <span class="rs-auto rs-auto-brush"><b>Auto</b><i></i>matches the page</span>
+                  </div>
+                </div>
+                <div class="rs-words">
+                  <h2><span class="rs-line-ask">Hide the watermark.</span> <span class="rs-line-keep">Keep the document.</span></h2>
+                  <p class="rs-line-keep">
+                    When a box would cover part of the picture too, switch to Brush, set the size, and go over just the watermark. Auto matches the color around it. Blur has the same brush. The page is saved as a picture, so the words underneath are no longer text.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="rs-dim" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style is:inline set:html={css}></style>
+
+<script>
+  const story = document.querySelector<HTMLElement>('[data-redact-story]');
+  const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
+  if (story) {
+    const track = find<HTMLElement>('.rs-track');
+    const stage = find<HTMLElement>('.rs-stage');
+    const picture = find<HTMLElement>('.rs-picture');
+    const watch = find<HTMLButtonElement>('.rs-watch');
+    const clip = find<HTMLVideoElement>('.rs-clip');
+    const progress = find<HTMLElement>('.rs-bar i');
+    const from = Number(watch.dataset.from);
+    const to = Number(watch.dataset.to);
+    const pinned = () => getComputedStyle(stage).position === 'sticky';
+
+    // Really offline: the switch stays on and the line says so. "It still works" is true only
+    // when a worker controls the page (MEM-39); the screen's own video needs a connection either way.
+    const showNetwork = () => {
+      const offline = !navigator.onLine;
+      story.toggleAttribute('data-offline', offline);
+      story.toggleAttribute('data-works-offline', offline && !!navigator.serviceWorker?.controller);
+      watch.setAttribute('aria-disabled', String(offline));
+    };
+    window.addEventListener('online', showNetwork);
+    window.addEventListener('offline', showNetwork);
+    navigator.serviceWorker?.addEventListener('controllerchange', showNetwork);
+    showNetwork();
+
+    // How far the film shrinks to land on the seat's screen. redactStory.css works it out with
+    // tan(atan2()), which iOS WebKit gets wrong (TheO.astro), so it is measured here.
+    const fit = () => {
+      if (!pinned() || !picture.offsetWidth) return;
+      const wide = Math.min(stage.offsetWidth, (stage.offsetHeight * 16) / 9);
+      const zoom = Number(getComputedStyle(picture).getPropertyValue('--zoom'));
+      story.style.setProperty('--rs-fit', String((zoom * picture.offsetWidth) / wide));
+    };
+    // Chrome keeps drawing a scroll-driven move from the lengths it started with (PDK-218).
+    const restart = () => {
+      story.toggleAttribute('data-restart', true);
+      void story.offsetWidth;
+      story.removeAttribute('data-restart');
+    };
+
+    // The clip plays while the screen is the scene, and is asked for a screen before that.
+    const lessData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const scrolled = () => (stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / (track.offsetHeight - stage.offsetHeight);
+    const run = () => {
+      if (!clip.isConnected || lessData || !pinned()) return clip.pause();
+      const at = scrolled();
+      if (at > from - 0.12 && at < to && !clip.src && navigator.onLine) {
+        clip.src = clip.dataset.clip!;
+        clip.preload = 'auto';
+      }
+      const showing = at >= from && at < to && !document.hidden;
+      if (showing && clip.src && clip.paused) clip.play().catch(() => { /* expected: the poster stays */ });
+      if (!showing && !clip.paused) clip.pause();
+      if (at < from - 0.02) clip.currentTime = 0;
+    };
+    let queued = false;
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; run(); });
+    };
+    window.addEventListener('scroll', queue, { passive: true });
+    document.addEventListener('visibilitychange', queue);
+    window.addEventListener('online', queue);
+    clip.addEventListener('playing', () => story.toggleAttribute('data-playing', true));
+    clip.addEventListener('timeupdate', () => { progress.style.scale = `${clip.currentTime / (clip.duration || 1)} 1`; });
+
+    new ResizeObserver(() => { fit(); restart(); queue(); }).observe(stage);
+
+    // Someone on a keyboard reaches the button while the night still covers it: go to its scene.
+    watch.addEventListener('focus', () => {
+      if (!watch.matches(':focus-visible') || !pinned()) return;
+      const at = scrolled();
+      if (at >= from && at < to) return;
+      const top = track.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(stage).top);
+      window.scrollTo({ top: top + (track.offsetHeight - stage.offsetHeight) * (from + 0.01), behavior: 'instant' });
+    });
+
+    watch.addEventListener('click', () => {
+      if (!navigator.onLine) return;
+      const frame = document.createElement('iframe');
+      frame.src = watch.dataset.embed ?? '';
+      frame.title = watch.dataset.title ?? '';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      clip.pause();
+      clip.remove();
+      story.toggleAttribute('data-watching', true);
+      watch.remove();
+      picture.append(frame);
+      frame.focus();
+    });
+  }
+</script>
