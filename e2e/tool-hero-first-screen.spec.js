@@ -281,7 +281,10 @@ test('/redact/ on a phone shows the name, the demo, the letter and both ways in 
   await open(page, '/redact/');
   await expectInViewport(page, page.locator('h1'), 'h1');
   await expectInViewport(page, page.getByRole('button', { name: 'Watch demo' }), 'Watch demo');
-  await expectInViewport(page, page.locator('[data-hero-line]'), 'the line');
+  // The h1's second half is chosen for search, and Google reads the phone page: in sight, on a line of its own.
+  const rest = page.locator('[data-hero-rest]');
+  await expectInViewport(page, rest, 'the rest of the h1');
+  expect((await rest.boundingBox()).height, 'readable, not a hidden pixel').toBeGreaterThan(16);
   await expectInViewport(page, page.locator('[data-letter-picture]'), 'letter');
   await expectInViewport(page, picker(page), 'Choose file');
   await expectInViewport(page, page.locator('[data-practice-letter]'), 'Try it');
