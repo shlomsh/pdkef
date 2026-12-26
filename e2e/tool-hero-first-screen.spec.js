@@ -236,9 +236,9 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
 // HERO-05: Sign and Redact carry the desktop first screen's markup at every width (the static HTML is
 // one document), so below 1024px each of its rules must be off: the stage stays a stack, the hero is
 // the row it always was (name and rest read as one inline line), the airplane line sits below the
-// card as on every other tool (HERO-08, SNG-24; on /redact/ the story below opens with it instead), and the How it works link is hidden.
-// A page with a story (/redact/) has its own phone first screen (below).
-for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
+// card as on every other tool (HERO-08, SNG-24; the quiet first screen leaves it out), and the How it works link is hidden.
+// The English editors have the quiet phone first screen (below), so the Hebrew Sign stands for the phone row here.
+for (const [route, sizes] of [['/he/sign/', [[390, 844]]], ['/sign/', [[768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
   for (const [width, height] of sizes) {
     test(`${route} below the desktop first screen is unchanged at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -265,7 +265,7 @@ for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]]
       expect(probe.stacked, 'data-hero-stacked stays off').toBe(false);
       expect(probe.name, 'name span').toBe('inline');
       expect(probe.rest, 'rest span').toBe('inline');
-      expect(probe.note, 'the airplane line under the card').toBe(route !== '/redact/');
+      expect(probe.note, 'the airplane line under the card').toBe(route === '/he/sign/');
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
       expect(probe.how, 'How it works link').toBe('none');
@@ -273,22 +273,35 @@ for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]]
   }
 }
 
-// PDK-271: on a phone the whole offer is one screen: the name, the demo, one line, the letter, and the two ways in, and
-// nothing else. The letter takes what the words leave, so a wider font makes it shorter, never the words.
-test('/redact/ on a phone shows the name, the demo, the letter and both ways in on one screen', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
-  const page = await context.newPage();
-  await open(page, '/redact/');
-  await expectInViewport(page, page.locator('h1'), 'h1');
-  await expectInViewport(page, page.getByRole('button', { name: 'Watch demo' }), 'Watch demo');
-  await expectInViewport(page, page.locator('[data-hero-line]'), 'the line');
-  await expectInViewport(page, page.locator('[data-letter-picture]'), 'letter');
-  await expectInViewport(page, picker(page), 'Choose file');
-  await expectInViewport(page, page.locator('[data-practice-letter]'), 'Try it');
-  for (const quiet of ['[data-hero-sub]', '[data-sheet-heading]', '[data-how-link]']) await expect(page.locator(quiet)).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no horizontal overflow').toBeLessThanOrEqual(0);
-  await context.close();
-});
+// PDK-271: on a phone the whole offer is one screen: the name, the demo where there is one, one line, the picture, and
+// the two ways in, and nothing else. The picture takes what the words leave, so a wider font makes it shorter, never the words.
+for (const route of ['/redact/', '/sign/', '/highlight-pdf/']) {
+  test(`${route} on a phone shows the name, the picture and both ways in on one screen`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
+    const page = await context.newPage();
+    await open(page, route);
+    await expectInViewport(page, page.locator('h1'), 'h1');
+    if (route === '/redact/') await expectInViewport(page, page.getByRole('button', { name: 'Watch demo' }), 'Watch demo');
+    await expectInViewport(page, page.locator('[data-hero-line]'), 'the line');
+    await expectInViewport(page, page.locator('[data-band] > :first-child'), 'picture');
+    await expectInViewport(page, picker(page), 'Choose file');
+    await expectInViewport(page, page.locator('[data-practice-open]'), 'Try it');
+    for (const quiet of ['[data-hero-sub]', '[data-sheet-heading]', '[data-how-link]']) await expect(page.locator(quiet)).toBeHidden();
+    await expect(page.locator('[data-airplane-note], [data-privacy-line], [data-cloud-drive-hint]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no horizontal overflow').toBeLessThanOrEqual(0);
+    await context.close();
+  });
+}
+
+// Redact's own (redact-practice-letter.spec.js) also holds the failed fetch.
+for (const [route, words, name] of [['/sign/', 'Try it on this form', 'PDkef practice form'], ['/highlight-pdf/', 'Try it on this paper', 'PDkef practice paper']]) {
+  test(`one press on ${route} opens the practice document in the tool`, async ({ page }) => {
+    await open(page, route);
+    await page.getByRole('button', { name: words }).click();
+    await expect(page.locator('[data-tool-shell]')).toContainText(name);
+    await expect(page.locator('[data-page-overlay], [class*="page-overlay"]').first()).toBeVisible({ timeout: 20_000 });
+  });
+}
 
 for (const { width, height } of SIZES) {
   test(`/redact/ keeps the demo and How it works on the first screen at ${width}x${height}`, async ({ page }) => {

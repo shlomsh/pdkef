@@ -114,9 +114,7 @@
     }
   },
   "size": {
-    "fileLines": {
-      "src/data/tools.js": 855
-    },
+    "fileLines": {},
     "fileThreshold": 800
   },
   "unusedExports": {

@@ -6,6 +6,9 @@ import type {
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import SignVerb from './verb/SignVerb.tsx';
+import VerbBand from '#shell/verb/VerbBand.tsx';
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
+import { practiceSheet } from '#shell/practice/practiceSheet.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import { englishSignMessages } from './messages';
@@ -53,10 +56,17 @@ import { signExportReady, type SignedExport } from './lib/exportHandoff.ts';
    are not covered yet and stay English - see that catalogue's header
    comment. `messages` is optional and English-default, same as
    `shellMessages`, so every existing English caller is unaffected. */
-export default withIslandBoundary(function PdfSignTool({ shellMessages, messages }: { shellMessages?: Partial<ShellMessages>; messages?: Partial<SignMessages> } = {}) {
+interface PdfSignToolProps {
+  shellMessages?: Partial<ShellMessages>;
+  messages?: Partial<SignMessages>;
+  /** The form the empty sheet offers to try Sign on (src/pages/sign.astro). */
+  practice?: PracticeOffer;
+}
+
+export default withIslandBoundary(function PdfSignTool({ shellMessages, messages, practice }: PdfSignToolProps = {}) {
   return (
     <SignToolProvider>
-      <PdfSignToolInner shellMessages={shellMessages} messages={messages} />
+      <PdfSignToolInner shellMessages={shellMessages} messages={messages} practice={practice} />
     </SignToolProvider>
   );
 }, 'PdfSignTool');
@@ -77,7 +87,7 @@ function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): Edito
   };
 }
 
-function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial<ShellMessages>; messages?: Partial<SignMessages> }) {
+function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProps) {
   const t: SignMessages = { ...englishSignMessages, ...messages };
   const {
     state: {
@@ -166,7 +176,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, openPractice, ownPicks, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -255,7 +265,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
         file, label: file?.name, rename: identityRename,
         meta: describeFile(file, numPages, isFullscreenActive ? currentPage : null, shellMessages),
       }}
-      empty={{
+      empty={practice ? practiceSheet(practice, <VerbBand><SignVerb /></VerbBand>, { openPractice, ownPicks }) : {
         art: <SignVerb />,
         // MOBI-09: iOS has no Web Share Target, so the Android share-sheet path
         // the rest of this tool's mobile handling assumes doesn't exist there.

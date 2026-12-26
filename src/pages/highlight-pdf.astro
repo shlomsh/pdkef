@@ -2,10 +2,18 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfHighlightTool from '../tools/highlight/PdfHighlightTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { PRACTICE_PAPER } from '../site-lib/sampleDocument';
 
 const tool = toolsBySlug['highlight-pdf'];
+const practice = {
+  ...PRACTICE_PAPER,
+  action: 'Try it on this paper',
+  failed: "The practice paper didn't load. Try again, or choose your own file.",
+  drop: 'Drop a PDF here',
+  dropNote: 'Anywhere on the page works.',
+};
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfHighlightTool client:load />
+  <PdfHighlightTool client:load practice={practice} />
 </ToolPageLayout>

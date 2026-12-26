@@ -2,18 +2,18 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fileArrivalOf, resetFileArrivalForTests, takeArrival } from '#lib/handoff/fileArrival.ts';
-import { drainPromises } from '../../../test/support/drainPromises.ts';
-import { until } from '../../../test/support/until.js';
-import { answerInTurn, answerNetwork } from '../../../test/support/network.ts';
-import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
-import PracticeLetter from './PracticeLetter.tsx';
+import { drainPromises } from '../../test/support/drainPromises.ts';
+import { until } from '../../test/support/until.js';
+import { answerInTurn, answerNetwork } from '../../test/support/network.ts';
+import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
+import PracticeButton from './PracticeButton.tsx';
 
 const letter = {
-  fileName: 'practice letter.pdf', href: 'http://localhost:3000/images/letter.pdf', picture: '/images/letter.svg',
-  alt: 'Practice letter.', action: 'Try it on this letter', failed: 'It did not load.', drop: '', dropNote: '',
+  fileName: 'practice letter.pdf', href: 'http://localhost:3000/images/letter.pdf',
+  action: 'Try it on this letter', failed: 'It did not load.', drop: '', dropNote: '',
 };
 
-describe('PracticeLetter', () => {
+describe('PracticeButton', () => {
   answerNetwork();
   let container: HTMLElement;
   let harness: ToolHarness;
@@ -33,7 +33,7 @@ describe('PracticeLetter', () => {
     asked = answerInTurn('get', letter.href, ...answers.map((answer) => () => answer.promise));
     container = document.createElement('div');
     document.body.appendChild(container);
-    act(() => render(<PracticeLetter letter={letter} ownPicks={ownPicks} onOpen={(files) => { opened.push(files); arrived.resolve(); }} />, container));
+    act(() => render(<PracticeButton offer={letter} ownPicks={ownPicks} onOpen={(files) => { opened.push(files); arrived.resolve(); }} />, container));
   });
   afterEach(() => {
     act(() => render(null, container));

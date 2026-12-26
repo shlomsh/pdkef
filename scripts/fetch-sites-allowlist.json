@@ -15,9 +15,9 @@
     "reason": "GET of one of the two same-origin practice PDFs the site ships (sampleDocument.ts). No request body; nothing leaves the device."
   },
   {
-    "file": "src/tools/redact/components/PracticeLetter.tsx",
-    "includes": "await fetch(letter.href)",
-    "reason": "GET of the same-origin practice letter (sampleDocument.ts), when a person presses it on the empty sheet. No request body; nothing leaves the device."
+    "file": "src/shell/practice/PracticeButton.tsx",
+    "includes": "await fetch(offer.href)",
+    "reason": "GET of a same-origin practice PDF the site ships (sampleDocument.ts), when a person presses it on the empty sheet. No request body; nothing leaves the device."
   },
   {
     "file": "src/site-lib/ratingAggregate.ts",

@@ -3,16 +3,12 @@ import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { codeFailed } from '#lib/telemetry/failed.ts';
-import styles from './PracticeLetter.module.css';
+import styles from './PracticeButton.module.css';
 
-/** The letter a page offers to try the tool on, and the words of the sheet that offers it (src/pages/redact.astro). */
-export interface OfferedLetter {
+/** The document a page offers to try its tool on, and the words of the sheet that offers it (src/pages/<tool>.astro). */
+export interface PracticeOffer {
   fileName: string;
   href: string;
-  /** A simple drawing of it. */
-  picture: string;
-  /** What the picture is. */
-  alt: string;
   /** What a press does. */
   action: string;
   failed: string;
@@ -22,10 +18,10 @@ export interface OfferedLetter {
   dropNote: string;
 }
 
-/** Beside Choose file: opens the practice letter in the tool. The PDF is asked for by the press, never by the visit. */
-export default function PracticeLetter({ letter, ownPicks, onOpen }: {
-  letter: OfferedLetter;
-  /** How many times the person has given the tool a file of their own; one given after the press wins over the letter. */
+/** Beside Choose file: opens the practice document in the tool. The PDF is asked for by the press, never by the visit. */
+export default function PracticeButton({ offer, ownPicks, onOpen }: {
+  offer: PracticeOffer;
+  /** How many times the person has given the tool a file of their own; one given after the press wins over it. */
   ownPicks: { readonly current: number };
   onOpen: (files: File[]) => void;
 }) {
@@ -40,10 +36,10 @@ export default function PracticeLetter({ letter, ownPicks, onOpen }: {
     setState('busy');
     let status: number | 'unknown' = 'unknown';
     try {
-      const response = await fetch(letter.href);
+      const response = await fetch(offer.href);
       status = response.status;
       if (!response.ok) throw new Error('sample');
-      const file = new File([await response.blob()], letter.fileName, { type: 'application/pdf' });
+      const file = new File([await response.blob()], offer.fileName, { type: 'application/pdf' });
       setState('ready');
       if (!ticket.isCurrent()) return;
       markArrival('practice');
@@ -51,7 +47,7 @@ export default function PracticeLetter({ letter, ownPicks, onOpen }: {
     } catch (err) {
       setState('ready');
       if (!ticket.isCurrent()) return;
-      reportError('pdf_tool_run', codeFailed('RedactLoadSample', err, { asset: 'sample', status }), 'load_sample');
+      reportError('pdf_tool_run', codeFailed('ToolLoadSample', err, { asset: 'sample', status }), 'load_sample');
       setState('failed');
     }
   };
@@ -62,11 +58,11 @@ export default function PracticeLetter({ letter, ownPicks, onOpen }: {
 
   return (
     <>
-      <button type="button" class={styles.action} onClick={press} aria-busy={state === 'busy'} data-practice-letter>
-        {letter.action}
+      <button type="button" class={styles.action} onClick={press} aria-busy={state === 'busy'} data-practice-open>
+        {offer.action}
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
       </button>
-      {state === 'failed' && <p class={styles.failed} role="alert">{letter.failed}</p>}
+      {state === 'failed' && <p class={styles.failed} role="alert">{offer.failed}</p>}
     </>
   );
 }

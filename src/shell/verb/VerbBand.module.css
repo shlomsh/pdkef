@@ -1,0 +1,41 @@
+/* The band takes the height the sheet's words leave; as a container it lets the verb, whose shape is fixed, fit both
+   ways. The scenes draw in the middle of their box, so the box may be wider than the band. */
+.band {
+  container-type: size;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 15rem;
+  overflow: hidden;
+  background: var(--color-primary-soft);
+}
+
+.band.band > * {
+  --width: min(130cqw, 100cqh * 420 / 236);
+  flex: none;
+  width: var(--width);
+  max-width: none;
+}
+
+/* A scene whose last frame reaches further to one side (Highlight's note) stands that much the other way, so all of
+   it fits and the whole is centred. */
+.reaching.reaching > * {
+  margin-inline: 0 calc(var(--width) * 0.26);
+}
+
+:global([data-dragging]) .band {
+  background: var(--color-primary-tint);
+}
+
+@media (min-width: 641px) and (max-width: 1023.98px) {
+  .band {
+    min-height: 21rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .band {
+    transition: background-color 0.25s var(--ease-out);
+  }
+}

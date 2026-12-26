@@ -5,9 +5,10 @@ import * as fontkit from 'fontkit';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 
 /**
- * What the two practice documents share. Both come from the same invented bakery: the form
+ * What the practice documents share. Two of them come from the same invented bakery: the form
  * (`generate-practice-form.mjs`) is filled in and signed in Sign, the letter
- * (`generate-practice-letter.mjs`) is redacted in Redact. Here are its letterhead, the page and pen
+ * (`generate-practice-letter.mjs`) is redacted in Redact. The third is a paper to highlight
+ * (`generate-practice-paper.mjs`). Here are the bakery's letterhead, the page and pen
  * they are drawn with, the site's own colours, read from `global.css` when a document is
  * generated, and a picture of the finished page.
  */

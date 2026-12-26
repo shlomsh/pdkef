@@ -78,6 +78,7 @@
     "generate:language-acceptance": "node scripts/generate-language-acceptance.mjs",
     "generate:practice-form": "node scripts/generate-practice-form.mjs",
     "generate:practice-letter": "node scripts/generate-practice-letter.mjs",
+    "generate:practice-paper": "node scripts/generate-practice-paper.mjs",
     "sync:pdfjs-wasm": "node scripts/sync-pdfjs-wasm.mjs",
     "score:layout": "node --experimental-strip-types scripts/score-layout.mjs",
     "check:fast": "node scripts/check-fast.mjs",

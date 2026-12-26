@@ -347,7 +347,7 @@ file of your own, a document we already made, and a demo that is easy to notice.
 
 - **The picture is only a picture** (`LetterPicture.tsx`): a simple drawing of the letter (`hero-letter.svg`), whose photo
   blurs and whose three private lines go black, about three seconds, once, and again on hover. Nothing sits on it.
-- **The two ways in stand together**: Choose file, and "Try it on this letter" (`PracticeLetter.tsx`), the same size.
+- **The two ways in stand together**: Choose file, and "Try it on this letter" (`PracticeButton.tsx`), the same size.
   The PDF is fetched by the press, never by the visit. It arrives as `source: practice`, so trying the letter never reads
   as someone's own file. People are slow to hand over a file of their own, even to a page that keeps it on their device.
 - **A sheet can take a `band`** (`DropzoneEmptyState`): a picture across its top, and under it the heading and the ways in.
@@ -359,7 +359,20 @@ file of your own, a document we already made, and a demo that is easy to notice.
   intro is frozen (SEO-51), so it keeps every word and opens How it works instead. The h1 is whole on both; a phone hides
   its second half from sight only.
 - **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
-- The layout is `redactFirstScreen.css`, emitted only on a page with a story, so no other tool carries it.
+- The layout is `quietFirstScreen.css`, emitted only on an English page whose tool has a `heroLine`, so no other tool carries it.
+
+### Sign and Highlight take it (PDK-271, 2026-12-26)
+
+Same screen, with the tool's own verb as the picture (`VerbBand`) and **no demo button**: Shlomi chose to add the other
+tools' demos later. `src/shell/practice/` holds the sheet the three share; `useEditorFileSession` counts the
+person's own files, so one of theirs wins over a practice document still on its way.
+
+- Sign offers the practice form the home page already ships; Highlight a two-column paper
+  (`npm run generate:practice-paper`), since a mark should have a column to stop at.
+- The airplane line, the privacy line, and the phone lines about Drive and the Files app are left out. The app bar still
+  says "Works offline" and "On-device".
+- `/he/sign/` and `/id/sign/` keep the earlier first screen: the form is in English.
+- To give another tool the screen: a `heroLine`, a practice document, and a `practice` prop wired as in `PdfSignTool.tsx`.
 
 ## Open questions
 

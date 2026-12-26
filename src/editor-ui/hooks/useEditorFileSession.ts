@@ -1,3 +1,4 @@
+import { usePractice } from './usePractice.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { failedToLoadLine, loadFailureLine, loadPdf as loadEditorPdf, replacedKeptLine, replacementGoneLine, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
@@ -434,7 +435,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   }, []);
 
   return {
-    handleFilesAdded, loadFailure, slowOpen, reloadToRetry,
+    ...usePractice(handleFilesAdded), loadFailure, slowOpen, reloadToRetry,
     loadFailureLine: loadFailureLine(loadFailure, options.messages.load, failedOpen?.size), // the card's line for a failure with the file fine
     stillOpenLine, // over the open document: its replacement could not be read
     keptLine: keptName && replacedKeptLine(keptName, options.messages.load), // on the card: where the replaced document is
