@@ -31,7 +31,9 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
 <div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
   {/* First, so nothing is painted without it. The CSP hash is registered by ToolPageLayout. */}
   {hasStory && <style is:inline set:html={redactFirstScreenStyle}></style>}
-  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={messages.heroPhoneLine} condenseOnLoad />
+  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={(hasStory && tool.heroLine) || tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={isEditor && !hasStory ? undefined : messages.heroPhoneLine} condenseOnLoad>
+    {hasStory && <div data-hero-demo><slot name="hero-demo" /></div>}
+  </ToolHero>
 
   {/* !max-w-[1280px] overrides global.css's bare `main { max-width: 1400px }`
       (still 1400 for every other page type - content guides, licenses,
@@ -69,9 +71,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
       {messages.airplaneModeNotice}
     </p>
   )}
-  {/* With a story, the first screen's last row also holds what the page puts there (the demo), at every width.
-      A <section>, not a <div>, for the same locator. */}
-  {hasStory ? <section data-stage-foot><slot name="stage-foot" /><HowLink label={messages.howItWorks} /></section> : <HowLink label={messages.howItWorks} />}
+  <HowLink label={messages.howItWorks} />
 </div>
 
 <style>

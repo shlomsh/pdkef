@@ -10,11 +10,11 @@ export interface OfferedVideo {
   label: string;
   embed: string;
   length: string;
-  offer: { start: string; tip: string; close: string };
+  offer: { start: string; short: string; tip: string; close: string };
 }
 
 /**
- * Offers a tool's video to someone new: `start`, in the first screen's last row, or the `tip` link after
+ * Offers a tool's video to someone new: `start`, beside or under the tool's name on its first screen, or the `tip` link after
  * the first-use tip. Nothing reaches the player's host until a press makes the frame.
  */
 export default function VideoOffer({ video, place, tool }: { video: OfferedVideo; place: VideoPlace; tool: AnalyticsTool }) {
@@ -41,9 +41,10 @@ export default function VideoOffer({ video, place, tool }: { video: OfferedVideo
         {place === 'start' ? (
           <>
             <span class={styles.play}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             </span>
-            {`${offer.start} `}<span class={styles.length}>{length}</span>
+            <span class={styles.long} data-width="desktop">{`${offer.start} `}<span class={styles.length}>{length}</span></span>
+            <span class={styles.short} data-width="phone">{offer.short}</span>
           </>
         ) : `${offer.tip}, ${length}`}
       </button>

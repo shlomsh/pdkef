@@ -1,0 +1,34 @@
+/* The letter is drawn in its own units, --u to one of its 220 by 286 points, so the marks stay on their lines at any
+   size. Base styles are the last frame: everything covered. */
+.stage { position: relative; flex: 1 1 0; min-height: 15rem; container-type: size; background: var(--color-primary-soft); transition: background-color .25s var(--ease-out); }
+/* 330 points of height for the 286 of the letter, so there is always air round it. */
+.paper { --u: min(1.16px, 100cqh / 330, 100cqw / 250); position: absolute; top: 50%; left: 50%; width: calc(220 * var(--u)); height: calc(286 * var(--u)); translate: -50% -50%; border-radius: calc(9 * var(--u)); box-shadow: 0 0 0 1px var(--color-border), 0 calc(10 * var(--u)) calc(20 * var(--u)) calc(-12 * var(--u)) color-mix(in srgb, var(--color-night) 40%, transparent); transition: translate .25s var(--ease-out); }
+.paper img { position: absolute; top: 0; left: 0; display: block; width: calc(220 * var(--u)); max-width: none; height: calc(286 * var(--u)); border-radius: inherit; }
+
+/* A file is being dragged over the window: the letter lifts to meet it. */
+:global([data-dragging]) .stage { background: var(--color-primary-tint); }
+:global([data-dragging]) .paper { translate: -50% calc(-50% - 10px); }
+
+@media (min-width: 641px) and (max-width: 1023.98px) {
+  .stage { min-height: 21rem; }
+}
+
+.mark { position: absolute; top: calc(var(--y) * var(--u)); left: calc(var(--x) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(21 * var(--u)); overflow: hidden; background: var(--color-black); border-radius: calc(4 * var(--u)); }
+.first { --x: 16; --y: 125; --w: 120; }
+.second { --x: 98; --y: 169; --w: 82; }
+.third { --x: 16; --y: 213; --w: 108; }
+.photo { --x: 134; --y: 16; --w: 68; height: calc(80 * var(--u)); background: var(--color-surface); }
+.photo::after { content: ''; position: absolute; inset: 0; border: calc(1.5 * var(--u)) dashed color-mix(in srgb, var(--color-primary) 55%, transparent); border-radius: inherit; }
+.photo img { top: calc(-16 * var(--u)); left: calc(-134 * var(--u)); filter: blur(calc(6 * var(--u))); }
+
+@keyframes sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { animation: sweep .9s var(--ease-emphasized) backwards; }
+  .photo { animation-duration: 1.1s; animation-delay: .4s; }
+  .first { animation-delay: 1.3s; }
+  .second { animation-delay: 1.8s; }
+  .third { animation-delay: 2.3s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage, .paper { transition: none; }
+}

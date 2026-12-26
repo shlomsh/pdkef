@@ -9,8 +9,8 @@ import { installToolHarness, type ToolHarness } from '../../../test/harness/tool
 import PracticeLetter from './PracticeLetter.tsx';
 
 const letter = {
-  fileName: 'practice letter.pdf', href: 'http://localhost:3000/images/letter.pdf', preview: '/images/letter.svg',
-  alt: 'Practice letter.', action: 'Try it on this letter', failed: 'It did not load.',
+  fileName: 'practice letter.pdf', href: 'http://localhost:3000/images/letter.pdf', picture: '/images/letter.svg',
+  alt: 'Practice letter.', action: 'Try it on this letter', failed: 'It did not load.', drop: '', dropNote: '',
 };
 
 describe('PracticeLetter', () => {
@@ -58,11 +58,6 @@ describe('PracticeLetter', () => {
     expect([file!.name, file!.type]).toEqual([letter.fileName, 'application/pdf']);
     expect(fileArrivalOf(file!)?.by).toBe('practice');
     expect(takeArrival()).toEqual({ source: 'practice' });
-  });
-
-  it('says what the picture is and what a press does, in one name', () => {
-    expect(button().textContent).toContain(letter.action);
-    expect([...button().querySelectorAll<HTMLImageElement>('img')].map((img) => img.alt).filter(Boolean)).toEqual([letter.alt]);
   });
 
   it('says so, reports it and can be pressed again when the letter does not come', async () => {

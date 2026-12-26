@@ -8,7 +8,7 @@ const hero = readFileSync('src/components/ToolHero.astro', 'utf8');
 // the Playwright specs measure the fold for Compress only.
 describe('loaded tool hero is one line for every tool', () => {
   it('ToolPageLayout passes condenseOnLoad for every tool, not a slug list', () => {
-    const tag = layout.match(/<ToolHero [^>]*\/>/)?.[0] ?? '';
+    const tag = layout.match(/<ToolHero [^>]*>/)?.[0] ?? '';
     expect(tag).toMatch(/\bcondenseOnLoad(?!=)|condenseOnLoad=\{true\}/);
     expect(tag).not.toMatch(/condenseOnLoad=\{tool\.slug/);
   });

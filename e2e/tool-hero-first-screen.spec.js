@@ -237,7 +237,7 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
 // one document), so below 1024px each of its rules must be off: the stage stays a stack, the hero is
 // the row it always was (name and rest read as one inline line), the airplane line sits below the
 // card as on every other tool (HERO-08, SNG-24; on /redact/ the story below opens with it instead), and the How it works link is hidden.
-// A page with a story (/redact/) has its own phone first screen (below), and its last row at every width.
+// A page with a story (/redact/) has its own phone first screen (below).
 for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
   for (const [width, height] of sizes) {
     test(`${route} below the desktop first screen is unchanged at ${width}x${height}`, async ({ page }) => {
@@ -268,37 +268,65 @@ for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]]
       expect(probe.note, 'the airplane line under the card').toBe(route !== '/redact/');
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
-      expect(probe.how, 'How it works link').toBe(route === '/redact/' ? 'flex' : 'none');
+      expect(probe.how, 'How it works link').toBe('none');
     });
   }
 }
 
-// PDK-267: on a phone the whole offer is one screen: the title, every word under it, the letter to try, Choose file,
-// and the row with the demo. The letter takes what the words leave, so a wider font makes it shorter, never the words.
-test('/redact/ on a phone shows the words, the letter, Choose file and the demo on one screen', async ({ browser, baseURL }) => {
-  // A real phone: its sheet also carries the line about Drive.
-  const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+// PDK-271: on a phone the whole offer is one screen: the name, the demo, one line, the letter, and the two ways in, and
+// nothing else. The letter takes what the words leave, so a wider font makes it shorter, never the words.
+test('/redact/ on a phone shows the name, the demo, the letter and both ways in on one screen', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
   const page = await context.newPage();
   await open(page, '/redact/');
-  await page.locator('[data-cloud-drive-hint]').waitFor();
   await expectInViewport(page, page.locator('h1'), 'h1');
-  await expectInViewport(page, page.locator('[data-hero-sub]'), 'subhead');
-  await expectInViewport(page, page.locator('[data-practice-letter]'), 'letter');
+  await expectInViewport(page, page.getByRole('button', { name: 'Watch demo' }), 'Watch demo');
+  await expectInViewport(page, page.locator('[data-hero-line]'), 'the line');
+  await expectInViewport(page, page.locator('[data-letter-picture]'), 'letter');
   await expectInViewport(page, picker(page), 'Choose file');
-  await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
-  await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
+  await expectInViewport(page, page.locator('[data-practice-letter]'), 'Try it');
+  for (const quiet of ['[data-hero-sub]', '[data-sheet-heading]', '[data-how-link]']) await expect(page.locator(quiet)).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no horizontal overflow').toBeLessThanOrEqual(0);
   await context.close();
 });
 
 for (const { width, height } of SIZES) {
-  test(`/redact/ keeps its last row on the first screen at ${width}x${height}`, async ({ page }) => {
+  test(`/redact/ keeps the demo and How it works on the first screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, '/redact/');
     await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
     await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
   });
 }
+
+// PDK-271: the line about dropping stands where the buttons were, so nothing in the sheet may move while it does.
+test('a file over /redact/ says where to let go, and the sheet keeps its shape', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await open(page, '/redact/');
+  const rects = () => page.evaluate(() => ['[data-empty-state]', '[data-letter-picture]', '[data-pick-row]'].map((part) => {
+    const r = document.querySelector(part).getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height];
+  }));
+  const before = await rects();
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File([new Uint8Array([1])], 'a.pdf', { type: 'application/pdf' }));
+    return d;
+  });
+  const note = page.getByText('Anywhere on the page works.');
+  await expect(note).toBeHidden();
+  // The tool listens a frame after it hydrates, so the drag comes again until it is heard.
+  await expect(async () => {
+    await page.locator('h1').first().dispatchEvent('dragenter', { dataTransfer: dt });
+    await expect(note).toBeVisible({ timeout: 250 });
+  }).toPass();
+  await expect(page.locator('[data-pick-row]')).toHaveCSS('opacity', '0');
+  expect(await rects()).toEqual(before);
+  // A narrow window has no line, so its buttons stay.
+  await page.setViewportSize({ width: 600, height: 820 });
+  await expect(note).toBeHidden();
+  await expect(page.locator('[data-pick-row]')).toHaveCSS('opacity', '1');
+});
 
 test('/merge/ on a landscape phone keeps Choose files within two screens', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });

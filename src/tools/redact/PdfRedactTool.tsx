@@ -14,6 +14,7 @@ import { FileActions } from '#shell/ToolShell.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
+import LetterPicture from './components/LetterPicture.tsx';
 import PracticeLetter, { type OfferedLetter } from './components/PracticeLetter.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
@@ -45,7 +46,7 @@ interface PdfRedactToolProps {
   shellMessages?: Partial<ShellMessages>;
   /** Offered to someone new, on the English page only. */
   video?: OfferedVideo;
-  /** The letter the empty sheet shows and opens on a press, on the English page only: it is in English. */
+  /** The letter the empty sheet draws and offers to open, on the English page only: it is in English. */
   practice?: OfferedLetter;
 }
 
@@ -116,7 +117,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         // RED-77: a picture is one page by nature, so its line is the size alone.
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={{ art: <RedactVerb />, message: t.emptyMessage, band: practice && <PracticeLetter letter={practice} ownPicks={ownPicks} onOpen={openPractice} /> }}
+      empty={practice
+        ? { band: <LetterPicture picture={practice.picture} alt={practice.alt} />, message: practice.drop, body: practice.dropNote, action: <PracticeLetter letter={practice} ownPicks={ownPicks} onOpen={openPractice} /> }
+        : { art: <RedactVerb />, message: t.emptyMessage }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}
