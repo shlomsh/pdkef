@@ -48,7 +48,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
 
-  return useEditorFileSession<RedactElement>({
+  const session = useEditorFileSession<RedactElement>({
     tool: 'redact',
     file,
     pdfDocument,
@@ -92,4 +92,12 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       isElement: isRedactElement,
     },
   });
+
+  // The practice letter comes over the network: a file of the person's own given meanwhile wins over it (PracticeLetter).
+  const ownPicks = useRef(0);
+  const handleFilesAdded: typeof session.handleFilesAdded = (...given) => {
+    ownPicks.current += 1;
+    return session.handleFilesAdded(...given);
+  };
+  return { ...session, handleFilesAdded, openPractice: session.handleFilesAdded, ownPicks };
 }

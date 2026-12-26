@@ -61,9 +61,13 @@ export default function PracticeLetter({ letter, ownPicks, onOpen }: {
     }
   };
 
+  const press = () => {
+    void open(); // reason: open() reports its own failure and never rejects
+  };
+
   return (
     <>
-      <button type="button" class={styles.band} onClick={() => { void open(); }} aria-busy={state === 'busy'} data-practice-letter>
+      <button type="button" class={styles.band} onClick={press} aria-busy={state === 'busy'} data-practice-letter>
         <span class={styles.stage} ref={stage}>
           <span class={styles.paper}>
             <img src={letter.preview} alt={letter.alt} width="595" height="640" />
