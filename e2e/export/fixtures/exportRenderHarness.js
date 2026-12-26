@@ -274,6 +274,7 @@ export async function buildSignBundle(bundleFilename) {
   const result = await build({
     stdin: {
       contents: `
+        import './src/tools/sign/lib/fontCoverageData.ts';
         import { signPdf } from './src/tools/sign/lib/sign.js';
         import { PDFDocument } from '@cantoo/pdf-lib';
         import * as pdfjs from 'pdfjs-dist';

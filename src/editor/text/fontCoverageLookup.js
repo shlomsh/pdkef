@@ -11,7 +11,8 @@
  * This module does not import the table. Redact and Highlight load fonts.js
  * through the element registry but never check any text, so the table is
  * registered by fontCoverageData.ts, which only the code that checks text
- * imports (PdfSignTool.tsx, the report generator, vitest.config.js).
+ * imports (PdfSignTool.tsx, the report generator, the export guards' bundle,
+ * vitest.config.js).
  */
 
 /** @type {typeof import('./fontCoverageTable.js') | null} */
