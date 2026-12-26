@@ -1,5 +1,5 @@
 /* The brightest thing on a quiet first screen. */
-.start { display: inline-flex; align-items: center; gap: .625rem; min-height: 52px; padding: 0 1.125rem 0 .4rem; background: var(--color-citron); border: 0; border-radius: var(--radius-pill); color: var(--color-text); font: inherit; font-size: 1.05rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.start { display: inline-flex; align-items: center; gap: .625rem; min-height: 52px; padding: 0 1.125rem 0 .4rem; background: var(--color-citron); border: 0; border-radius: var(--radius-pill); color: var(--color-text); font: inherit; font-size: var(--type-ui-strong); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .play { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 38px; height: 38px; background: var(--color-text); border-radius: 50%; color: var(--color-citron); transition: scale .2s var(--ease-out); }
 .length { margin-inline-start: .25rem; font-weight: 400; }
 .short { display: none; }
@@ -8,7 +8,7 @@
 }
 /* Beside the tool's name. */
 @media (max-width: 640px) {
-  .start { gap: .5rem; min-height: 44px; padding: 0 .8rem 0 .4rem; font-size: .9375rem; }
+  .start { gap: .5rem; min-height: 44px; padding: 0 .8rem 0 .4rem; font-size: var(--type-ui); }
   .play { width: 32px; height: 32px; }
   .long { display: none; }
   .short { display: inline; }

@@ -158,7 +158,7 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  font-size: 1.375rem;
+  font-size: var(--type-ui-title);
 }
 
 .band-foot .pick-row {
@@ -167,6 +167,7 @@
 }
 
 .band-foot .pick-row .file-picker-button {
+  font-size: var(--type-ui-strong);
   padding-inline: 2.25rem;
 }
 
