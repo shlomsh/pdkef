@@ -355,9 +355,9 @@ file of your own, a document we already made, and a demo that is easy to notice.
   picture here". While a file is over the page the sheet lights up and a line takes the buttons' place, in the same room.
 - **The demo is the brightest thing there**: a citron button (`WatchDemo.tsx`, a small island in the hero), beside the name
   on a phone and under the line on a computer. It asks nothing of the player's host before a press.
-- **One line of text.** A phone reads the shared `heroPhoneLine`, a computer `heroLine` (`toolEntries/redact.js`). The
-  intro is frozen (SEO-51), so it keeps every word and opens How it works instead. The h1 is whole on both; a phone hides
-  its second half from sight only.
+- **One line of text.** A phone reads the rest of the h1, a computer that and `heroLine` (`toolEntries/redact.js`). The
+  h1 is in full sight at every width: its words were chosen for search, and Google reads the phone page. The intro is
+  frozen (SEO-51), so it keeps every word and opens How it works instead.
 - **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
 - The layout is `redactFirstScreen.css`, emitted only on a page with a story, so no other tool carries it.
 
