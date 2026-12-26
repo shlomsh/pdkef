@@ -42,7 +42,8 @@ describe('VideoOffer', () => {
     const button = mount('start');
     expect(frame()).toBeNull();
     expect(document.querySelector('dialog')).toBeNull();
-    expect(button.textContent).toBe(`${video.offer.start} ${video.length}`);
+    // One of the two shows, by width.
+    expect([...button.querySelectorAll('[data-width]')].map((words) => words.textContent)).toEqual([`${video.offer.start} ${video.length}`, video.offer.short]);
     act(() => { button.click(); });
     expect(frame()!.getAttribute('src')).toBe(video.embed);
     expect(frame()!.getAttribute('title')).toBe(video.label);

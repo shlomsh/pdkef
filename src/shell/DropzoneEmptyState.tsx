@@ -28,7 +28,7 @@ interface DropzoneEmptyStateProps {
   art?: ComponentChild;
   /** Replaces `message` as the sheet's heading. */
   heading?: string;
-  /** Replaces the default privacy line under the heading. */
+  /** Replaces the default privacy line under the heading. Over a `band`, the line shown while a file is over the page. */
   body?: string;
   /** An extra action directly under the pick button (Scan's "Take a photo"). */
   action?: ComponentChild;
@@ -36,8 +36,8 @@ interface DropzoneEmptyStateProps {
   actionLeads?: boolean;
   /** The pick button's words, when a tool's files are not "files" (Scan's "Choose photos"). */
   pickLabel?: string;
-  /** A picture across the sheet's whole top, in place of `art`; the heading and the pick button share one row
-   * under it, and nothing else does (Redact's practice letter). */
+  /** A picture across the sheet's whole top, in place of `art`; under it only the heading and the ways in
+   * (Redact's practice letter). */
   band?: ComponentChild;
 }
 
@@ -118,6 +118,7 @@ export default function DropzoneEmptyState({
 
   const headingEl = (
     <p class={styles['dropzone-text']} data-sheet-heading>
+      {band && <DropIcon />}
       <strong class={styles['drag-heading']}>{twoWidths(defaultHeading, heading)}</strong>
       {/* Shown instead of the heading while a file is dragged over the page
           (BasePdfTool's `data-dragging`), by CSS alone. */}
@@ -127,7 +128,8 @@ export default function DropzoneEmptyState({
     </p>
   );
 
-  const hints = <PhoneHints messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} ios={showIosFilesHint} cloudDrive={showCloudDriveHint} />;
+  // A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side.
+  const waysIn = action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl;
 
   return (
     <div
@@ -150,7 +152,11 @@ export default function DropzoneEmptyState({
       {band ? (
         <>
           {band}
-          <div class={styles['band-row']}>{headingEl}{pickerEl}</div>
+          <div class={styles['band-foot']}>
+            {headingEl}
+            {waysIn}
+            {body && <p class={styles['drop-note']}>{body}</p>}
+          </div>
         </>
       ) : (
         <>
@@ -158,18 +164,26 @@ export default function DropzoneEmptyState({
 
           {headingEl}
 
-          {/* A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side. */}
-          {action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl}
+          {waysIn}
 
           <PrivacyLine>{twoWidths(messages.privacyLine, body)}</PrivacyLine>
+
+          <PhoneHints messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} ios={showIosFilesHint} cloudDrive={showCloudDriveHint} />
         </>
       )}
-
-      {band ? <div class={styles['band-hints']}>{hints}</div> : hints}
 
       {/* The sheet's last child: its presence means the whole sheet has been parsed. */}
       <i class={styles['sheet-end']} data-sheet-end hidden />
     </div>
+  );
+}
+
+function DropIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3v11M7 9.5l5 5 5-5" />
+      <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+    </svg>
   );
 }
 

@@ -3,7 +3,7 @@
 // The English home page shows the Redact video after The O.
 // `clip` is a silent ten-second cut of it, played on the seat screen of the Redact page's story.
 // `length` and `offer` are the words that offer it to someone new, on the first screen and in the tool (VideoOffer).
-/** @type {Record<string, { label: string; embed: string; poster: string; clip: string; length: string; offer: { start: string; tip: string; close: string } }>} */
+/** @type {Record<string, { label: string; embed: string; poster: string; clip: string; length: string; offer: { start: string; short: string; tip: string; close: string } }>} */
 export const toolVideos = {
   redact: {
     label: 'How to blur text in a PDF, a short video',
@@ -11,6 +11,6 @@ export const toolVideos = {
     poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.svg',
     clip: '/images/redaction-guide/how-to-blur-text-in-pdf-clip.mp4',
     length: '1:16',
-    offer: { start: 'Watch the demo', tip: 'New here? Watch how', close: 'Close' },
+    offer: { start: 'Watch the demo', short: 'Watch demo', tip: 'New here? Watch how', close: 'Close' },
   },
 };

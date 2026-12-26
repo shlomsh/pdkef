@@ -99,7 +99,7 @@ interface BasePdfToolProps {
     actionLeads?: boolean;
     /** The pick button's words, when a tool's files are not "files" (Scan's "Choose photos"). */
     pickLabel?: string;
-    /** A picture across the sheet's whole top, in place of `art` (Redact's practice letter). */
+    /** A picture across the sheet's whole top, in place of `art`; `body` then shows only while a file is over the page. */
     band?: ComponentChild;
     /** MOBI-09: opt-in per tool page (currently the Sign tool only - see its
      * ticket for why the Files-app notice is scoped there rather than shown

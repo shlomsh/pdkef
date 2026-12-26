@@ -18,6 +18,8 @@ export const redactEntry = {
   h1Name: 'Blur PDF',
   subhead:
     'Blur part of a PDF, black out private details, or delete text and images. Choose a solid blackout for sensitive information. A page you cover is saved as a picture when you download. Free, open source, and your file stays on your device.',
+  // The first screen's one line beside the story; the subhead then opens How it works (PDK-271).
+  heroLine: 'Cover what is private. Your file stays on your device.',
   ariaLabel: 'Blur & Redact PDF tool',
   aboutHeading: 'How to blur, black out, white out or delete PDF content',
   aboutLead:

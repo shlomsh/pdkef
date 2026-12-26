@@ -55,7 +55,7 @@ Changing the theme: edit `:root`, then `grep -rn "rgba(0\|#[0-9a-f]\{6\}"` acros
 for escaped literals (button/dropzone shadows and the body glow have been hardcoded before), and update
 `theme-color` in `BaseLayout.astro`, `theme_color`/`background_color` in
 `public/manifest.webmanifest`, the colors in `public/sitemap.css`, and the hand-coloured
-`public/images/redaction-guide/flatten.svg` (mint strokes, primary teal), none of which are CSS. A color-only change needs only a dev-server check.
+`public/images/redaction-guide/flatten.svg` (mint strokes, primary teal) and `hero-letter.svg` beside it, none of which are CSS. A color-only change needs only a dev-server check.
 
 ## The styling boundary (scoped hybrid, landed 2026-07)
 

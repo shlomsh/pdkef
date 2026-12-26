@@ -7,16 +7,20 @@ import { toolVideos } from '../data/toolVideos.js';
 import { PRACTICE_DOCUMENTS } from '../site-lib/sampleDocument';
 
 const tool = toolsBySlug['redact'];
-// The letter is in English, so only this edition's empty sheet shows it.
+// The letter is in English, so only this edition's empty sheet offers it.
 const practice = {
-  ...PRACTICE_DOCUMENTS.redact,
+  fileName: PRACTICE_DOCUMENTS.redact.fileName,
+  href: PRACTICE_DOCUMENTS.redact.href,
+  picture: '/images/redaction-guide/hero-letter.svg',
   alt: 'A practice letter with its private details covered.',
   action: 'Try it on this letter',
   failed: "The practice letter didn't load. Try again, or choose your own file.",
+  drop: 'Drop a PDF or picture here',
+  dropNote: 'Anywhere on the page works.',
 };
 ---
 
 <ToolPageLayout tool={tool}>
   <PdfRedactTool client:load video={toolVideos.redact} practice={practice} />
-  <WatchDemo slot="stage-foot" client:load video={toolVideos.redact} />
+  <WatchDemo slot="hero-demo" client:load video={toolVideos.redact} />
 </ToolPageLayout>
