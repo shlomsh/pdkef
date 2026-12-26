@@ -146,8 +146,8 @@ test('the home video is a card after The O, and plays in place', async ({ page }
   await expect(card.locator('iframe')).toBeVisible();
 });
 
-// The same video, offered inside the tool to someone new.
-test('the empty sheet offers the video in a dialog that loads it only on press', async ({ page }) => {
+// The same video, offered to someone new from the first screen's last row (PDK-267).
+test('the first screen offers the video in a dialog that loads it only on press', async ({ page }) => {
   const playerRequests = [];
   await page.route('https://www.youtube-nocookie.com/**', (route) => {
     playerRequests.push(route.request().url());
@@ -160,8 +160,8 @@ test('the empty sheet offers the video in a dialog that loads it only on press',
 
   await page.goto('/redact/');
   await waitForIsland(page);
-  const offer = page.locator('[data-video-offer="start"]');
-  await expect(offer).toBeVisible();
+  await page.locator('[data-tool-page] astro-island:not([ssr]) [data-video-offer="start"]').waitFor();
+  const offer = page.getByRole('button', { name: 'Watch the demo 1:16' });
   expect(playerRequests).toEqual([]);
 
   const playerResponded = page.waitForResponse('https://www.youtube-nocookie.com/**');

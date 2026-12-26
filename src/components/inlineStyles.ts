@@ -14,6 +14,7 @@ import toolExamplesCss from './toolExamples.css?inline';
 import theOCss from './theO.css?inline';
 import comparisonCss from './comparison.css?inline';
 import redactStoryBase from './tool-page/redactStory.css?inline';
+import redactFirstScreenCss from './tool-page/redactFirstScreen.css?inline';
 import { cspSha256 } from '../site-lib/cspHash.js';
 import { theOTimelineCss } from '../site-lib/theOTimeline';
 import { redactStoryCss } from '../site-lib/redactStoryTimeline';
@@ -32,6 +33,9 @@ export const theOStyle = theOCss + theOTimelineCss();
 
 /** What RedactStory.astro emits: the static rules plus the scroll-timed ones. */
 export const redactStoryStyle = redactStoryBase + redactStoryCss();
+
+/** What ToolStage.astro emits on a page with a story. */
+export const redactFirstScreenStyle = redactFirstScreenCss;
 
 // The slice of `Astro.csp` this needs; it is undefined without the CSP feature on.
 type StyleHashSink = { insertStyleHash: (hash: `sha256-${string}`) => void } | undefined;

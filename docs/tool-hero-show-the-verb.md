@@ -145,7 +145,7 @@ today's phone first-viewport behaviour; it picks up the basics and the verb only
 | PDF to Image | a page lifts and becomes a photo print | pitch only |
 | Compress Image | a photo settles smaller | pitch only |
 | Sign | a field types a name, then a signature writes along its line | HERO-05, built |
-| Redact | a frosted box blurs two lines, then a footer watermark is whited out | HERO-05, built |
+| Redact | the practice letter's private details are covered (English, PDK-267); elsewhere a frosted box blurs two lines, then a footer watermark is whited out | built |
 
 - **Built (2026-10-15):** Merge, Image to PDF, Unlock or Protect and Edit Pages, each in
   `src/tools/<tool>/verb/` with a unit test. The shared pieces are in `src/shell/verb/` (`VerbStage` and
@@ -337,6 +337,26 @@ integrated and checked by the lead as it lands, and a fresh zero-context reviewe
     not paint the empty first screen and then collapse it.
   - Rejecting a stale restore marker moves the hero 0.041, accepted like Merge's 0.04 and recorded in
     the spec.
+
+## The Redact page: the letter is the demo (PDK-267, 2026-12-26)
+
+Direction A of [the board](https://claude.ai/artifact/6kM7GKEcvRJNFDqokVqXTe), picked by Shlomi. With the demo video's
+pill added, the sheet held five centred things, and none of them let a person try the tool.
+
+- **The sheet's picture is the practice letter** with Redact's marks sweeping over it (`PracticeLetter.tsx`), and the
+  whole picture is one button that opens that letter in the tool. The PDF is fetched by the press, never by the visit;
+  the picture is a 7 KB SVG. It arrives as `source: practice`, so trying the letter never reads as someone's own file.
+- **A sheet can take a `band`** (`DropzoneEmptyState`): a picture across its top, and the heading and Choose file in one
+  row under it. The privacy line goes, because the subhead beside it already says it.
+- **The video leaves the sheet** for the first screen's last row: "Watch the demo 1:16" across from How it works. It is
+  its own small island (`WatchDemo.tsx`) in the page's static row, and asks nothing of the player's host before a press.
+- **A phone has the whole offer on one screen** at 390 by 844: every word of the h1 and subhead, the letter, Choose file
+  and the last row. The letter takes the height the words leave. The help line about Drive has its space kept, so nothing
+  moves when it arrives.
+- **The letter's picture keeps each line's real width** (`textLength`, from the PDF's own font), so a mark stays on its
+  word whatever font a device draws the picture in.
+- **English only.** The letter is in English, so `/he/redact/` and `/id/redact/` keep the frosted-box verb.
+- The layout is `redactFirstScreen.css`, emitted only on a page with a story, so no other tool carries it.
 
 ## Open questions
 

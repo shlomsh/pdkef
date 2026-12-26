@@ -237,8 +237,9 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
 // one document), so below 1024px each of its rules must be off: the stage stays a stack, the hero is
 // the row it always was (name and rest read as one inline line), the airplane line sits below the
 // card as on every other tool (HERO-08, SNG-24; on /redact/ the story below opens with it instead), and the How it works link is hidden.
-for (const route of ['/sign/', '/redact/']) {
-  for (const [width, height] of [[390, 844], [768, 1024], [1023, 768]]) {
+// A page with a story (/redact/) has its own phone first screen (below), and its last row at every width.
+for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
+  for (const [width, height] of sizes) {
     test(`${route} below the desktop first screen is unchanged at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page, route);
@@ -267,9 +268,32 @@ for (const route of ['/sign/', '/redact/']) {
       expect(probe.note, 'the airplane line under the card').toBe(route !== '/redact/');
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
-      expect(probe.how, 'How it works link').toBe('none');
+      expect(probe.how, 'How it works link').toBe(route === '/redact/' ? 'inline-flex' : 'none');
     });
   }
+}
+
+// PDK-267: on a phone the whole offer is one screen: the title, every word under it, the letter to try, Choose file,
+// and the row with the demo. The letter takes what the words leave, so a wider font makes it shorter, never the words.
+test('/redact/ on a phone shows the words, the letter, Choose file and the demo on one screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/redact/');
+  await expectInViewport(page, page.locator('h1'), 'h1');
+  await expectInViewport(page, page.locator('[data-hero-sub]'), 'subhead');
+  await expectInViewport(page, page.locator('[data-practice-letter]'), 'letter');
+  await expectInViewport(page, picker(page), 'Choose file');
+  await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
+  await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no horizontal overflow').toBeLessThanOrEqual(0);
+});
+
+for (const { width, height } of SIZES) {
+  test(`/redact/ keeps its last row on the first screen at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, '/redact/');
+    await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
+    await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
+  });
 }
 
 test('/merge/ on a landscape phone keeps Choose files within two screens', async ({ page }) => {

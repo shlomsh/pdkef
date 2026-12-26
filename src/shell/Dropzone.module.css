@@ -131,6 +131,72 @@
   }
 }
 
+/* A sheet with a picture across its top: the picture takes the spare height, and the heading and the
+   pick button share one row under it. */
+.dropzone.dropzone[data-empty-state][data-band] {
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.dropzone[data-empty-state][data-band] > * {
+  max-width: none;
+}
+
+.band-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.375rem 1.75rem;
+  border-top: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.band-row .file-picker-button {
+  flex: none;
+  justify-content: center;
+  min-height: 3.25rem;
+  margin-top: 0;
+  padding-inline: 1.75rem;
+  font-size: 1.0625rem;
+}
+
+.band-hints .ios-files-hint {
+  margin: 0 auto;
+  padding: 0 1rem 1rem;
+}
+
+/* The phone hint arrives after the page runs. Its lines are kept for it, so the picture and the button above
+   do not move when it does. */
+@media (hover: none) and (pointer: coarse) {
+  .band-hints {
+    min-height: calc(2 * 1.4 * 0.85rem + 1rem);
+  }
+}
+
+@media (max-width: 640px) and (hover: none) and (pointer: coarse) {
+  .band-hints {
+    min-height: calc(3 * 1.4 * 0.85rem + 1rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .band-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem 1rem;
+    text-align: center;
+  }
+
+  .band-row .dropzone-text {
+    font-size: 0.97rem;
+  }
+}
+
 .dropzone.is-dragover {
   box-shadow: 0 0 0 3px var(--color-primary);
   transform: translateY(-2px);

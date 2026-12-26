@@ -83,7 +83,8 @@ const short = (value) => +value.toFixed(2);
 /**
  * Draws in points from the page's top edge, with colours by role. Every mark goes on the page and
  * into `picture(height)`, the page, or its top `height` points, as an SVG for the site: sharp at any
- * size, a few kilobytes, and never out of step with the document.
+ * size, a few kilobytes, and never out of step with the document: each line keeps the width it has there,
+ * whatever font the device draws it in, so marks drawn over the picture stay on their words.
  */
 function createPen(page, fonts, palette, [pageWidth, pageHeight], margin) {
   const left = margin;
@@ -94,10 +95,11 @@ function createPen(page, fonts, palette, [pageWidth, pageHeight], margin) {
   const mark = (top, svg) => marks.push({ top, svg });
   const text = (value, x, y, { size = 10.5, role = 'ink', bold = false, end = false } = {}) => {
     const font = bold ? fonts.bold : fonts.regular;
+    const width = font.widthOfTextAtSize(value, size);
     page.drawText(value, {
-      x: end ? x - font.widthOfTextAtSize(value, size) : x, y: pageHeight - y, size, font, color: color(role),
+      x: end ? x - width : x, y: pageHeight - y, size, font, color: color(role),
     });
-    mark(y, `<text x="${short(x)}" y="${short(y)}" font-size="${size}"${bold ? ' font-weight="700"' : ''}${end ? ' text-anchor="end"' : ''} fill="${ink(role)}">${escapeXml(value)}</text>`);
+    mark(y, `<text x="${short(x)}" y="${short(y)}" font-size="${size}" textLength="${short(width)}"${bold ? ' font-weight="700"' : ''}${end ? ' text-anchor="end"' : ''} fill="${ink(role)}">${escapeXml(value)}</text>`);
   };
   const rule = (x0, x1, y, { role = 'rule', thickness = 0.6 } = {}) => {
     page.drawLine({

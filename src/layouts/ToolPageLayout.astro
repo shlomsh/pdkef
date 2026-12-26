@@ -27,7 +27,7 @@ import { documentationShellMessages, type DocumentationShellMessages } from '../
 import { getLocalizedToolContext, getPublishedEditionPaths } from '../i18n/localizedTools';
 import { toolFaqHeading } from '../i18n/faqHeading';
 import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
-import { redactStoryStyle, registerInlineStyle, registerToolPageStyles } from '../components/inlineStyles';
+import { redactFirstScreenStyle, redactStoryStyle, registerInlineStyle, registerToolPageStyles } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
 import '../styles/toolPage.css';
 
@@ -138,6 +138,7 @@ const video = locale === 'en' ? toolVideos[tool.slug] : undefined;
 if (video) {
   Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`);
   registerInlineStyle(Astro.csp, redactStoryStyle);
+  registerInlineStyle(Astro.csp, redactFirstScreenStyle);
 }
 ---
 
@@ -212,6 +213,7 @@ if (video) {
 
   <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs} hasStory={Boolean(video)}>
     <slot />
+    <slot name="stage-foot" slot="stage-foot" />
   </ToolStage>
   <div id="tool-stage-end" hidden></div>
 

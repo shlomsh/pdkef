@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import logo from '../../../assets/logo/logo.svg';
 import { reportVideoPlayed } from '#lib/telemetry/productAnalytics.ts';
 import type { AnalyticsTool, VideoPlace } from '#lib/telemetry/usageEventSchema.ts';
 import { useModalDialog } from '#shell/useModalDialog.ts';
@@ -11,11 +10,11 @@ export interface OfferedVideo {
   label: string;
   embed: string;
   length: string;
-  offer: { long: string; short: string; tip: string; close: string };
+  offer: { start: string; tip: string; close: string };
 }
 
 /**
- * Offers a tool's video to someone new: the `start` pill on the empty sheet, or the `tip` link after
+ * Offers a tool's video to someone new: `start`, in the first screen's last row, or the `tip` link after
  * the first-use tip. Nothing reaches the player's host until a press makes the frame.
  */
 export default function VideoOffer({ video, place, tool }: { video: OfferedVideo; place: VideoPlace; tool: AnalyticsTool }) {
@@ -41,15 +40,10 @@ export default function VideoOffer({ video, place, tool }: { video: OfferedVideo
       <button ref={buttonRef} type="button" class={place === 'start' ? styles.start : styles.tip} onClick={press} aria-haspopup="dialog" data-video-offer={place}>
         {place === 'start' ? (
           <>
-            <img class={styles.logo} src={logo.src} width="34" height="34" alt="" />
-            <span>
-              <span class={styles.short}>{offer.short}</span>
-              <span class={styles.long}>{offer.long}</span>
+            <span class={styles.play}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             </span>
-            <span class={styles.length}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-              {length}
-            </span>
+            {`${offer.start} `}<span class={styles.length}>{length}</span>
           </>
         ) : `${offer.tip}, ${length}`}
       </button>

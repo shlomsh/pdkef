@@ -102,7 +102,7 @@ const WHY_KEYS = HOLD_REASONS.map((reason): WhyKey => `why_${reason}`);
 /** `rating_asked`: the ask for a rating opened on screen, so votes can be read beside it. Carries the tool's name. Tool pages only. */
 const RATING_ASKED_EVENT = 'rating_asked';
 
-/** `tool_video_played`: a press that opened the tool's video inside the tool, `place` `start` (the empty sheet) or `tip` (beside the first-use tip). Tool pages only. */
+/** `tool_video_played`: a press that opened the tool's video inside the tool, `place` `start` (the first screen) or `tip` (beside the first-use tip). Tool pages only. */
 const VIDEO_PLAYED_EVENT = 'tool_video_played';
 const VIDEO_PLACES = ['start', 'tip'] as const;
 export type VideoPlace = (typeof VIDEO_PLACES)[number];
@@ -134,10 +134,11 @@ export type NavigationType = (typeof NAVIGATION_TYPES)[number];
  *   pick / drop / paste - chosen here; replace - chosen over a loaded file;
  *   recent - a recent-file tile on the home page; handoff - another tool's done row;
  *   restore - the tool reopened the work it was on, with nobody asking;
- *   camera - the first page of a scan came from the camera.
+ *   camera - the first page of a scan came from the camera;
+ *   practice - the practice letter on the Redact page's empty sheet, not a file of the person's own.
  * @testSeam
  */
-export const FILE_SOURCES = ['pick', 'drop', 'paste', 'replace', 'recent', 'handoff', 'restore', 'camera'] as const;
+export const FILE_SOURCES = ['pick', 'drop', 'paste', 'replace', 'recent', 'handoff', 'restore', 'camera', 'practice'] as const;
 export type FileSource = (typeof FILE_SOURCES)[number];
 
 /**

@@ -1,12 +1,22 @@
 ---
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfRedactTool from '../tools/redact/PdfRedactTool.tsx';
+import WatchDemo from '../tools/redact/components/WatchDemo.tsx';
 import { toolsBySlug } from '../data/tools.js';
 import { toolVideos } from '../data/toolVideos.js';
+import { PRACTICE_DOCUMENTS } from '../site-lib/sampleDocument';
 
 const tool = toolsBySlug['redact'];
+// The letter is in English, so only this edition's empty sheet shows it.
+const practice = {
+  ...PRACTICE_DOCUMENTS.redact,
+  alt: 'A practice letter with its private details covered.',
+  action: 'Try it on this letter',
+  failed: "The practice letter didn't load. Try again, or choose your own file.",
+};
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfRedactTool client:load video={toolVideos.redact} />
+  <PdfRedactTool client:load video={toolVideos.redact} practice={practice} />
+  <WatchDemo slot="stage-foot" client:load video={toolVideos.redact} />
 </ToolPageLayout>

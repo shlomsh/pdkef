@@ -36,8 +36,9 @@ interface DropzoneEmptyStateProps {
   actionLeads?: boolean;
   /** The pick button's words, when a tool's files are not "files" (Scan's "Choose photos"). */
   pickLabel?: string;
-  /** Under the privacy line (Redact's video offer). */
-  extra?: ComponentChild;
+  /** A picture across the sheet's whole top, in place of `art`; the heading and the pick button share one row
+   * under it, and nothing else does (Redact's practice letter). */
+  band?: ComponentChild;
 }
 
 /** Empty-state file picker shared by the PDF tool pages. */
@@ -54,7 +55,7 @@ export default function DropzoneEmptyState({
   art,
   heading,
   body,
-  action, actionLeads = false, pickLabel, extra,
+  action, actionLeads = false, pickLabel, band,
 }: DropzoneEmptyStateProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   // `false` on the server and on this component's first client render, same
@@ -136,6 +137,27 @@ export default function DropzoneEmptyState({
     </label>
   );
 
+  const headingEl = (
+    <p class={styles['dropzone-text']} data-sheet-heading>
+      <strong class={styles['drag-heading']}>{twoWidths(defaultHeading, heading)}</strong>
+      {/* Shown instead of the heading while a file is dragged over the page
+          (BasePdfTool's `data-dragging`), by CSS alone. */}
+      <strong class={styles['drag-caption']} data-drag-caption>
+        {multiple ? messages.dragCaptionMany : messages.dragCaptionOne}
+      </strong>
+    </p>
+  );
+
+  const hints = (
+    <>
+      {isIOS && (
+        <p class={styles['ios-files-hint']}>{messages.iosFilesHint}</p>
+      )}
+
+      {isPhone && <CloudDriveHint messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} />}
+    </>
+  );
+
   return (
     <div
       class={`${styles.dropzone}${isDragOver ? ` ${styles['is-dragover']}` : ''}`}
@@ -145,6 +167,7 @@ export default function DropzoneEmptyState({
       // the `html[data-draft-hint]` rule in Dropzone.module.css.
       data-empty-state
       data-dropzone
+      data-band={band ? '' : undefined}
       data-dragover={isDragOver || undefined}
       onDragOver={(e) => {
         e.preventDefault();
@@ -153,29 +176,25 @@ export default function DropzoneEmptyState({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={onDrop}
     >
-      {art ? <div class={styles['verb-band']} data-verb-band>{art}</div> : <FilePlusIcon />}
+      {band ? (
+        <>
+          {band}
+          <div class={styles['band-row']}>{headingEl}{pickerEl}</div>
+        </>
+      ) : (
+        <>
+          {art ? <div class={styles['verb-band']} data-verb-band>{art}</div> : <FilePlusIcon />}
 
-      <p class={styles['dropzone-text']} data-sheet-heading>
-        <strong class={styles['drag-heading']}>{twoWidths(defaultHeading, heading)}</strong>
-        {/* Shown instead of the heading while a file is dragged over the page
-            (BasePdfTool's `data-dragging`), by CSS alone. */}
-        <strong class={styles['drag-caption']} data-drag-caption>
-          {multiple ? messages.dragCaptionMany : messages.dragCaptionOne}
-        </strong>
-      </p>
+          {headingEl}
 
-      {/* A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side. */}
-      {action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl}
+          {/* A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side. */}
+          {action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl}
 
-      <PrivacyLine>{twoWidths(messages.privacyLine, body)}</PrivacyLine>
-
-      {extra}
-
-      {isIOS && (
-        <p class={styles['ios-files-hint']}>{messages.iosFilesHint}</p>
+          <PrivacyLine>{twoWidths(messages.privacyLine, body)}</PrivacyLine>
+        </>
       )}
 
-      {isPhone && <CloudDriveHint messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} />}
+      {band ? <div class={styles['band-hints']}>{hints}</div> : hints}
 
       {/* The sheet's last child: its presence means the whole sheet has been parsed. */}
       <i class={styles['sheet-end']} data-sheet-end hidden />

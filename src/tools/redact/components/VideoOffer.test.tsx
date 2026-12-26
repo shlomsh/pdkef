@@ -42,9 +42,7 @@ describe('VideoOffer', () => {
     const button = mount('start');
     expect(frame()).toBeNull();
     expect(document.querySelector('dialog')).toBeNull();
-    expect(button.textContent).toContain(video.offer.long);
-    expect(button.textContent).toContain(video.offer.short);
-    expect(button.textContent).toContain(video.length);
+    expect(button.textContent).toBe(`${video.offer.start} ${video.length}`);
     act(() => { button.click(); });
     expect(frame()!.getAttribute('src')).toBe(video.embed);
     expect(frame()!.getAttribute('title')).toBe(video.label);

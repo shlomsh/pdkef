@@ -1,0 +1,11 @@
+---
+// The way from a tool's first screen down to How it works (ToolStage.astro places it).
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+---
+<a data-how-link href="#how-it-works" class="text-[var(--color-primary-text)]">
+  {label}
+  <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg>
+</a>

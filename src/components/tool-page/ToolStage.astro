@@ -1,6 +1,8 @@
 ---
 import ToolHero from '../ToolHero.astro';
+import HowLink from './HowLink.astro';
 import './phoneFirstScreen.css';
+import { redactFirstScreenStyle } from '../inlineStyles';
 
 interface Props {
   tool: any;
@@ -27,6 +29,8 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
 {/* MEM-43: `data-tool-page` is what the worker's registration reads (engagement.ts): a page that
     shows a tool, and says the airplane-mode line, installs on its first visit. */}
 <div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
+  {/* First, so nothing is painted without it. The CSP hash is registered by ToolPageLayout. */}
+  {hasStory && <style is:inline set:html={redactFirstScreenStyle}></style>}
   <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={messages.heroPhoneLine} condenseOnLoad />
 
   {/* !max-w-[1280px] overrides global.css's bare `main { max-width: 1400px }`
@@ -65,10 +69,9 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
       {messages.airplaneModeNotice}
     </p>
   )}
-  <a data-how-link href="#how-it-works" class="text-[var(--color-primary-text)]">
-    {messages.howItWorks}
-    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" /></svg>
-  </a>
+  {/* With a story, the first screen's last row also holds what the page puts there (the demo), at every width.
+      A <section>, not a <div>, for the same locator. */}
+  {hasStory ? <section data-stage-foot><slot name="stage-foot" /><HowLink label={messages.howItWorks} /></section> : <HowLink label={messages.howItWorks} />}
 </div>
 
 <style>
@@ -162,7 +165,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
      `body > div > div` (e2e/tool-layout.spec.js). These rules are
      unlayered, so they beat the utilities on the hero and the airplane
      line (see <main> below for the exception). The link is hidden everywhere else. */
-  .tool-stage [data-how-link] {
+  .tool-stage :global([data-how-link]) {
     display: none;
   }
 
@@ -247,7 +250,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
       box-shadow: inset 0 0 0 3px var(--color-primary);
     }
 
-    :global(html:not([data-draft-hint], [data-merge-restore], [data-handoff-pending])) .tool-stage[data-layout='hero']:not(:has([data-tool-loaded], [data-tool-shell])) > [data-how-link] {
+    :global(html:not([data-draft-hint], [data-merge-restore], [data-handoff-pending])) .tool-stage[data-layout='hero']:not(:has([data-tool-loaded], [data-tool-shell])) > :global([data-how-link]) {
       display: inline-flex;
       grid-column: 2;
       grid-row: 3;
