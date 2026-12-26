@@ -145,7 +145,7 @@ today's phone first-viewport behaviour; it picks up the basics and the verb only
 | PDF to Image | a page lifts and becomes a photo print | pitch only |
 | Compress Image | a photo settles smaller | pitch only |
 | Sign | a field types a name, then a signature writes along its line | HERO-05, built |
-| Redact | the practice letter's private details are covered (English, PDK-267); elsewhere a frosted box blurs two lines, then a footer watermark is whited out | built |
+| Redact | the practice letter's photo blurs, then its private lines go black (English, PDK-271); elsewhere a frosted box blurs two lines, then a footer watermark is whited out | built |
 
 - **Built (2026-10-15):** Merge, Image to PDF, Unlock or Protect and Edit Pages, each in
   `src/tools/<tool>/verb/` with a unit test. The shared pieces are in `src/shell/verb/` (`VerbStage` and
@@ -338,23 +338,26 @@ integrated and checked by the lead as it lands, and a fresh zero-context reviewe
   - Rejecting a stale restore marker moves the hero 0.041, accepted like Merge's 0.04 and recorded in
     the spec.
 
-## The Redact page: the letter is the demo (PDK-267, 2026-12-26)
+## The Redact page: a quiet first screen (PDK-267, PDK-271, 2026-12-26)
 
-Direction A of [the board](https://claude.ai/artifact/6kM7GKEcvRJNFDqokVqXTe), picked by Shlomi. With the demo video's
-pill added, the sheet held five centred things, and none of them let a person try the tool.
+PDK-267 made the practice letter the sheet's picture and its button in one, under every word of the intro. Shlomi found
+it overwhelming the same day: too much text, too many things asking for attention. PDK-271 is
+[the third mockup](https://claude.ai/artifact/Qx3kxfTLvZbs4t2v7veGBF), and holds four things only: a clean animation, a
+file of your own, a document we already made, and a demo that is easy to notice.
 
-- **The sheet's picture is the practice letter** with Redact's marks sweeping over it (`PracticeLetter.tsx`), and the
-  whole picture is one button that opens that letter in the tool. The PDF is fetched by the press, never by the visit;
-  the picture is a 7 KB SVG. It arrives as `source: practice`, so trying the letter never reads as someone's own file.
-- **A sheet can take a `band`** (`DropzoneEmptyState`): a picture across its top, and the heading and Choose file in one
-  row under it. The privacy line goes, because the subhead beside it already says it.
-- **The video leaves the sheet** for the first screen's last row: "Watch the demo 1:16" across from How it works. It is
-  its own small island (`WatchDemo.tsx`) in the page's static row, and asks nothing of the player's host before a press.
-- **A phone has the whole offer on one screen** at 390 by 844: every word of the h1 and subhead, the letter, Choose file
-  and the last row. The letter takes the height the words leave. The help line about Drive has its space kept, so nothing
-  moves when it arrives.
-- **The letter's picture keeps each line's real width** (`textLength`, from the PDF's own font), so a mark stays on its
-  word whatever font a device draws the picture in.
+- **The picture is only a picture** (`LetterPicture.tsx`): a simple drawing of the letter (`hero-letter.svg`), whose photo
+  blurs and whose three private lines go black, about three seconds, once, and again on hover. Nothing sits on it.
+- **The two ways in stand together**: Choose file, and "Try it on this letter" (`PracticeLetter.tsx`), the same size.
+  The PDF is fetched by the press, never by the visit. It arrives as `source: practice`, so trying the letter never reads
+  as someone's own file. People are slow to hand over a file of their own, even to a page that keeps it on their device.
+- **A sheet can take a `band`** (`DropzoneEmptyState`): a picture across its top, and under it the heading and the ways in.
+  The privacy line and the line about Drive are left out. With a mouse the heading is the drop zone's: "Drop a PDF or
+  picture here". While a file is over the page the sheet lights up and a line takes the buttons' place, in the same room.
+- **The demo is the brightest thing there**: a citron button (`WatchDemo.tsx`, a small island in the hero), beside the name
+  on a phone and under the line on a computer. It asks nothing of the player's host before a press.
+- **One line of text.** A phone reads the shared `heroPhoneLine`, a computer `heroLine` (`toolEntries/redact.js`). The
+  intro is frozen (SEO-51), so it keeps every word and opens How it works instead. The h1 is whole on both; a phone hides
+  its second half from sight only.
 - **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
 - The layout is `redactFirstScreen.css`, emitted only on a page with a story, so no other tool carries it.
 

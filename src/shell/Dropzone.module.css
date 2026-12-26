@@ -131,8 +131,8 @@
   }
 }
 
-/* A sheet with a picture across its top: the picture takes the spare height, and the heading and the
-   pick button share one row under it. */
+/* A sheet with a picture across its top: the picture takes the spare height, and under it stand the heading
+   and the ways in. */
 .dropzone.dropzone[data-empty-state][data-band] {
   gap: 0;
   padding: 0;
@@ -145,54 +145,76 @@
   max-width: none;
 }
 
-.band-row {
+.band-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.375rem 1.75rem 1.75rem;
+}
+
+.dropzone[data-empty-state] .band-foot .dropzone-text {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.25rem;
-  padding: 1.375rem 1.75rem;
-  border-top: 1px solid var(--color-border);
-  text-align: start;
+  gap: 0.625rem;
+  font-size: 1.375rem;
 }
 
-.band-row .file-picker-button {
-  flex: none;
-  justify-content: center;
-  min-height: 3.25rem;
+.band-foot .pick-row {
+  grid-auto-columns: minmax(0, max-content);
   margin-top: 0;
-  padding-inline: 1.75rem;
 }
 
-.band-hints .ios-files-hint {
-  margin: 0 auto;
-  padding: 0 1rem 1rem;
+.band-foot .pick-row .file-picker-button {
+  padding-inline: 2.25rem;
 }
 
-/* The phone hint arrives after the page runs. Its lines are kept for it, so the picture and the button above
-   do not move when it does. */
+/* While a file is over the page the line takes the buttons' place. They keep their room, and stay where the
+   pointer finds them, so the sheet does not move and the drag is not lost. */
+.drop-note {
+  position: absolute;
+  inset: auto 1.75rem 3rem;
+  margin: 0;
+  color: var(--color-muted);
+  visibility: hidden;
+}
+
+:global([data-dragging]) .drop-note {
+  visibility: visible;
+}
+
+:global([data-dragging]) .band-foot .pick-row {
+  opacity: 0;
+}
+
+:global([data-dragging]) .dropzone[data-band] {
+  box-shadow: 0 0 0 4px var(--color-primary);
+}
+
+/* Nothing is dragged on a touch screen, and a phone's sheet is the picture and the two buttons. */
 @media (hover: none) and (pointer: coarse) {
-  .band-hints {
-    min-height: calc(2 * 1.4 * 0.85rem + 1rem);
-  }
-}
-
-@media (max-width: 640px) and (hover: none) and (pointer: coarse) {
-  .band-hints {
-    min-height: calc(3 * 1.4 * 0.85rem + 1rem);
+  .dropzone[data-empty-state] .band-foot .dropzone-text {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .band-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.625rem;
-    padding: 0.75rem 1rem 1rem;
-    text-align: center;
+  .dropzone[data-empty-state] .band-foot .dropzone-text {
+    display: none;
   }
 
-  .band-row .dropzone-text {
-    font-size: var(--type-ui-strong);
+  .band-foot {
+    padding: 1.25rem;
+  }
+
+  .band-foot .pick-row {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drop-note {
+    display: none;
   }
 }
 

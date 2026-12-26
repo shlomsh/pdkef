@@ -118,7 +118,7 @@ const sentences = subhead.split(/(?<=\. )/);
       <h1 class="mt-0 mb-0 text-start text-[length:var(--hero-title)] leading-[1.1]">{title}</h1>
     )}
   </div>
-  {!isEditor && phoneLine && <p data-hero-line class="type-body">{phoneLine}</p>}
+  {phoneLine && <p data-hero-line class="type-body">{phoneLine}</p>}
   <p data-hero-sub class="type-lead max-w-[44rem]">
     {sentences.map((sentence) => {
       const accentIndex = subheadAccentCount === 1 ? sentence.indexOf(subheadAccent!) : -1;
@@ -130,6 +130,7 @@ const sentences = subhead.split(/(?<=\. )/);
       return <span data-hero-sentence>{sentenceBefore}<span data-hero-accent>{subheadAccent}</span>{sentenceAfter}</span>;
     })}
   </p>
+  <slot />
   <i class="tool-hero-end" hidden></i>
 </header>
 

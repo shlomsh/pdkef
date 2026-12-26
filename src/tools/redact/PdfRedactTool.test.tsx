@@ -10,8 +10,9 @@ import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 
 const letter = {
-  fileName: 'letter.pdf', href: 'http://localhost:3000/letter.pdf', preview: '/letter.svg',
+  fileName: 'letter.pdf', href: 'http://localhost:3000/letter.pdf', picture: '/letter.svg',
   alt: 'Practice letter.', action: 'Try it on this letter', failed: '',
+  drop: 'Drop a PDF or picture here', dropNote: 'Anywhere on the page works.',
 };
 
 describe('PdfRedactTool before a file is opened', () => {
@@ -57,15 +58,17 @@ describe('PdfRedactTool before a file is opened', () => {
     expect(takeArrival()).toBeUndefined();
   });
 
-  it('with a practice letter, the sheet is the letter, the heading and Choose file', async () => {
+  it('with a practice letter, the sheet is its picture, the heading and the two ways in', async () => {
     document.body.appendChild(container);
     act(() => render(<PdfRedactTool practice={letter} video={toolVideos.redact} />, container));
     await waitUntil(() => container.querySelector('input[type="file"]') !== null);
 
     const sheet = container.querySelector('[data-empty-state]')!;
-    expect(sheet.querySelector('[data-practice-letter]')!.textContent).toContain(letter.action);
-    expect(sheet.querySelector('[data-sheet-heading]')!.textContent).toContain('Select or drop a PDF or picture to redact');
-    expect(sheet.querySelector('label:has(input[type="file"])')).not.toBeNull();
+    const picture = sheet.querySelector('[data-letter-picture]')!;
+    expect([...picture.querySelectorAll<HTMLImageElement>('img')].map((img) => img.alt).filter(Boolean)).toEqual([letter.alt]);
+    expect(picture.querySelector('button')).toBeNull();
+    expect(sheet.querySelector('[data-sheet-heading]')!.textContent).toContain(letter.drop);
+    expect([...sheet.querySelector('[data-pick-row]')!.children].map((way) => way.textContent)).toEqual(['Choose file', letter.action]);
     expect(sheet.querySelector('[data-privacy-line]')).toBeNull();
     expect(sheet.querySelector('[data-video-offer]')).toBeNull();
     expect(sheet.lastElementChild!.hasAttribute('data-sheet-end')).toBe(true);

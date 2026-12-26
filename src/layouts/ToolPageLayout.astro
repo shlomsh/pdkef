@@ -213,7 +213,7 @@ if (video) {
 
   <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs} hasStory={Boolean(video)}>
     <slot />
-    <slot name="stage-foot" slot="stage-foot" />
+    <slot name="hero-demo" slot="hero-demo" />
   </ToolStage>
   <div id="tool-stage-end" hidden></div>
 
@@ -265,6 +265,7 @@ if (video) {
   <ToolAboutCard
     icon={tool.icon}
     heading={tool.aboutHeading}
+    intro={video && tool.heroLine ? tool.subhead : undefined}
     lead={tool.aboutLead}
     steps={tool.steps}
     freeNoteLead={tool.freeNoteLead}

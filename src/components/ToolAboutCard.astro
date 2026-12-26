@@ -16,6 +16,8 @@ interface Props {
   icon: any;
   tag?: string;
   heading: string;
+  /** The page's intro, where the hero says one short line instead. */
+  intro?: string;
   lead: string;
   steps: Step[];
   // Tool-specific opening line of the "Free for everyone" note (may contain
@@ -40,6 +42,7 @@ const {
   icon,
   tag,
   heading,
+  intro,
   lead,
   steps,
   freeNoteLead = defaultLead,
@@ -56,6 +59,7 @@ const resolvedTag = tag ?? labels.howItWorks;
     <span class="mb-2 inline-block text-[0.72rem] font-bold uppercase text-[var(--color-primary-text)]">{resolvedTag}</span>
     <h2 class="type-section space-heading-content mt-0 text-[var(--color-text)]">{heading}</h2>
     <div class={CONTENT_FLOW_CLASS}>
+    {intro && <p class={CONTENT_PARAGRAPH_CLASS}>{intro}</p>}
     <p class={CONTENT_PARAGRAPH_CLASS}>{lead}</p>
     <ol class={STEP_LIST_CLASS}>
       {steps.map((step, n) => (
