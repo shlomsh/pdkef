@@ -13,7 +13,7 @@ class SavedDraftGone extends WorkError {
 /**
  * Reports a listed entry the store no longer holds, with what tells the causes apart: `others_listed` and `others_kept`
  * (other files listed and none still stored points at the browser clearing the store), `work_left` (our own deletes take
- * both records) and whether it was saved in the last day.
+ * both records).
  */
 export async function reportDraftGone(tool: string, id: string, step: string) {
   const error = new SavedDraftGone(tool);
@@ -24,7 +24,6 @@ export async function reportDraftGone(tool: string, id: string, step: string) {
       others_listed: rows.some((row) => row.id !== id),
       others_kept: rows.some((row) => row.id !== id && keys.includes(recentFileKey(row.id))),
       work_left: keys.includes(workRecordKey(id)),
-      saved_today: rows.some((row) => row.id === id && Date.now() - row.savedAt < 86_400_000),
     });
   } catch {
     // expected: a store that cannot be read again leaves the report without these facts

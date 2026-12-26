@@ -16,13 +16,13 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('reportDraftGone', () => {
-  it('says whether the other files and this one\'s own work are still stored, and how old it was', async () => {
+  it('says whether the other files and this one\'s own work are still stored', async () => {
     await saveDraft('redact', { fileBytes: bytesOf('%PDF-1.4 kept'), fileName: 'kept.pdf' });
     await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 gone'), fileName: 'a.pdf' });
     const id = readCurrentEntryId('sign') as string;
     await withStore('readwrite', (store) => { store.delete(`recent:${id}`); });
     const report = vi.spyOn(errorReport, 'reportError');
     await reportDraftGone('sign', id, 'load_draft');
-    expect(report.mock.calls[0][1].facts).toMatchObject({ others_listed: true, others_kept: true, work_left: true, saved_today: true });
+    expect(report.mock.calls[0][1].facts).toMatchObject({ others_listed: true, others_kept: true, work_left: true });
   });
 });
