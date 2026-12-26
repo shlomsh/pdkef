@@ -1167,10 +1167,8 @@ describe('saved work that is lost without telling anyone', () => {
   it('names an entry that recents still lists and the store no longer holds', async () => {
     await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 gone'), fileName: 'a.pdf' });
     await withStore('readwrite', (store) => { store.clear(); });
-    const reported = Promise.withResolvers();
-    const report = vi.spyOn(errorReport, 'reportError').mockImplementation(() => reported.resolve());
+    const report = vi.spyOn(errorReport, 'reportError');
     expect(await loadDraft('sign')).toBeNull();
-    await reported.promise;
     expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'SavedDraftGone' }), 'load_draft']]);
   });
 

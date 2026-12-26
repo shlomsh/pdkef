@@ -681,9 +681,9 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
     if (!entry) {
       // Recency eviction takes the index row too; one still listed was taken by the browser or a fault.
       const listed = !wasRemoved(id) && readIndexEntries().some((item) => item.id === id);
-      // The pointer goes first and the report is not waited for: a save that lands meanwhile keeps its own pointer.
+      // The pointer goes before the report is gathered: a save that lands meanwhile keeps its own pointer.
       clearCurrentEntry(tool);
-      if (listed) void reportDraftGone(tool, id, 'load_draft'); // reason: reportDraftGone never rejects
+      if (listed) await reportDraftGone(tool, id, 'load_draft');
       return null;
     }
     if (isDraftExpired(entry.savedAt)) {
