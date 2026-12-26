@@ -101,6 +101,7 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
     <script>
       import { inject } from '@vercel/analytics';
       import { sanitizeAnalyticsEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
+      import { isTestTraffic } from '#lib/telemetry/testTraffic.ts';
       import { reportPageView } from '../site-lib/pageView.ts';
       if (import.meta.env.PROD) {
         // Page views are aggregate maintenance signals, not a license to send
@@ -114,7 +115,7 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
         // synchronous inject() was measured as the 721ms tail of the desktop
         // homepage's critical request chain.
         window.addEventListener('load', () => {
-          inject({ beforeSend: sanitizeAnalyticsEvent });
+          if (!isTestTraffic()) inject({ beforeSend: sanitizeAnalyticsEvent });
           if (!document.documentElement.hasAttribute('data-no-page-view')) reportPageView();
         });
       }

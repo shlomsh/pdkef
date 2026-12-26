@@ -107,7 +107,7 @@ export function sendToSink(event: SinkEvent, at?: Date): boolean {
   try {
     const config = readSinkConfig();
     if (!config || !reportingOn()) return false;
-    if (import.meta.env?.PROD && isTestTraffic({ hostname: location.hostname, webdriver: navigator.webdriver })) return false;
+    if (import.meta.env?.PROD && isTestTraffic()) return false;
     pageLoadId ??= makeId();
     if (!pageLoadId) return false;
     buckets ??= clientBuckets({

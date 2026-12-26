@@ -39,7 +39,7 @@ blocked, offline, or unavailable.
 - **Performance:** Vercel Speed Insights. It is enabled in the base layout and
   reports real-user Core Web Vitals; it does not change PDF processing.
 - **Collection:** production only, best effort, no
-  sampling at current traffic. Our own test traffic sends no events: a build opened at its
+  sampling at current traffic. Our own test traffic sends no events and no page views: a build opened at its
   `vercel.app` address, or a browser driven by automation (`testTraffic.ts`). An event made offline
   waits on the device and is sent, with the time it happened, when the connection is back or on the
   next visit; one older than 24 hours is dropped then, never sent (`unsentEvents.ts`). Revisit sampling only after volume makes the
@@ -212,4 +212,4 @@ additions if their question remains unanswered:
 | 2026-12-24 | `tool_result_ready` is sent only when a run that was reported as started ends, in every tool that reports a status (PDK-232). | After one Download, each rebuild that followed a failed build was counted as a finished result with nothing delivered (one Merge page load sent 16 for 2 real ones). Ready counts before this date can be too high in Merge, Split, Edit PDF, PDF to Image, Image to PDF and Scan to PDF, on page loads that also have failures; started and failed counts are unchanged. |
 | 2026-12-25 | Usage and maintenance events go only to the analytics address, by beacon (PDK-150). `/api/report` stores star ratings and their comments only, and `errors:read` is removed. | One destination for events. The old daily counts expire on their own within 90 days. |
 | 2026-12-26 | Events made offline are kept on the device for up to 24 hours and sent when the connection is back; before, all but errors were dropped, and errors were lost with the tab. | PDkef works offline, so that use was invisible. A day covers a flight or a commute and stops short of a store of old activity. The list holds only what would have been sent, and is emptied as it is sent. |
-| 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |
+| 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events, and no Vercel page views. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |
