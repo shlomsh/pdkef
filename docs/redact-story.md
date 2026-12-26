@@ -8,12 +8,16 @@ script), [`redactStory.css`](../src/components/tool-page/redactStory.css) (shape
 
 ## The story
 
-1. **Night.** The hoopoe's crest opens feather by feather, his bill pushes the airplane mode switch, the
-   Wi-Fi goes off, "It still works." lights, and his sunglasses drop.
+1. **Night.** The hoopoe's crest opens feather by feather, his bill taps the airplane mode switch twice,
+   "It still works." lights, and his sunglasses drop. The switch and the Wi-Fi signal show the visitor's
+   real connection the whole time.
 2. **The seat in front.** The night shrinks and turns out to be a film on an airplane seat. The cabin
-   dims, a ten-second silent cut of the video plays, and "Watch how it works" plays the full one in place.
-3. **The tray.** It folds down with a document on it: a boarding pass in an open envelope, DRAFT stamped
-   across it. "Hide the watermark. Keep the document."
+   dims, a play button lands on the picture, a ten-second silent cut of the video plays behind it, and
+   "Watch how it works" plays the full one in place. The play button and the bar are both citron, and
+   nothing else in the dark is, because the video is the one thing to press here.
+3. **The tray.** We look down, then it swings open towards us and lands with a small bounce. Looking down
+   comes first: hung from the seat, the tray opened under the window's edge and nobody saw it. On it lies
+   a boarding pass in an open envelope, DRAFT stamped across it. "Hide the watermark. Keep the document."
 
 One thing moves at a time, and every line of text sits in a pause. Scroll is the only clock, as in
 [The O](./home-the-o.md), whose hazards section applies here too.
@@ -43,7 +47,9 @@ under the other, finished, with the brush halfway along the word.
 
 ## Offline
 
-Really offline, the switch stays on and the screen says the video needs Wi-Fi and the PDF does not. The
+The scroll never turns the switch: the first build did, so the scene looked the same with Wi-Fi on or off.
+When the connection drops, the switch turns, the Wi-Fi goes out arc by arc, and coming back online
+reverses it, wherever the scroll stands. Offline the screen says the video needs Wi-Fi and the PDF does not. The
 heading says "You're offline right now. It still works." only when a worker controls the page (MEM-39),
 so this page does not also render `OfflineProof`, nor the small airplane line above it.
 
@@ -51,6 +57,8 @@ so this page does not also render `OfflineProof`, nor the small airplane line ab
 
 - Safari draws a sliver of a panel turned exactly 90 degrees, so the latch and the tray are also hidden
   while edge-on.
+- Playwright's headless WebKit paints the opening tray as a slanted parallelogram. Safari on iOS paints the
+  perspective right, so judge the tray in the Simulator.
 - The button lies behind the night for a third of the story. It takes no presses there
   (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
 - The clip is asked for only near its scene, never with data saving on, and stays out of the precache

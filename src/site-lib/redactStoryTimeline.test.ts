@@ -5,22 +5,36 @@ const M = MOMENTS;
 
 describe('the Redact story, one thing at a time', () => {
   it('starts each move only after the one before it has finished', () => {
-    const acts = [M.crest, M.push, M.wifi, M.shades, M.pull, M.dim, M.back, M.fold, M.tilt, M.box, M.size, M.paint];
+    const acts = [M.crest, ...M.taps, M.shades, M.pull, M.dim, M.back, M.look, M.fold, M.settle, M.box, M.size, M.paint];
     acts.slice(1).forEach(([start], i) => expect(start).toBeGreaterThanOrEqual(acts[i][1]));
   });
 
   it('lights every line in a pause, with nothing moving', () => {
     for (const cue of [M.works, M.ask, M.auto, M.keep]) {
-      for (const [start, end] of [M.crest, M.push, M.wifi, M.shades, M.pull, M.back, M.fold, M.tilt, M.box, M.size, M.paint]) {
+      for (const [start, end] of [M.crest, ...M.taps, M.shades, M.pull, M.back, M.look, M.fold, M.settle, M.box, M.size, M.paint]) {
         expect(cue <= start || cue >= end).toBe(true);
       }
     }
     expect(M.end - M.keep).toBeGreaterThanOrEqual(4);
   });
 
+  it('taps the switch and lets go: only the real connection turns it, or the Wi-Fi', () => {
+    const tracks = storyTracks();
+    const rest = 'translate: 0 0';
+    for (const part of [tracks.knob, tracks.nudge]) expect([part[0][1], part.at(-1)![1]]).toEqual([rest, rest]);
+    expect(Object.keys(tracks).filter((name) => /^(on|arc|w\d|slash)$/.test(name))).toEqual([]);
+  });
+
   it('tells the brush the way the tool works: box, undo, Brush, size, paint, Auto', () => {
     const order = [M.box[1], M.undo, M.brush, M.size[0], M.paint[0], M.auto, M.keep];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('looks down before the tray opens, so it opens in the middle of the window, not under its edge', () => {
+    const { tilt } = storyTracks();
+    const before = tilt.filter(([tick]) => tick <= M.fold[0]).at(-1)!;
+    expect(before[1]).toContain('var(--look-y)');
+    expect(tilt.filter(([tick]) => tick > M.fold[0] && tick < M.fold[1])).toEqual([]);
   });
 
   it('leaves the film running long enough to be watched', () => {

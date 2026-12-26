@@ -8,7 +8,7 @@ async function expectPoster(cover) {
   await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 }
 
-const WHILE_IT_PLAYS = 33 / 74; // redactStoryTimeline.ts: between `play` and `back`
+const WHILE_IT_PLAYS = 33 / 76; // redactStoryTimeline.ts: between `play` and `back`
 
 // SEO-59, PDK-266: the video plays on the seat screen of the scroll story. Nothing reaches the
 // player's host before a press, and the frame passes this page's CSP after one, which astro dev
@@ -48,10 +48,17 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await expect.poll(() => screen.locator('video').evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true);
   expect(playerRequests).toEqual([]);
 
-  // Offline, the button says why it does nothing.
+  // Offline, the button says why it does nothing. The night's switch and Wi-Fi are the real ones.
+  const signal = page.locator('.rs-w3');
+  const switchOn = page.locator('.rs-switch-on');
+  await expect(signal).toHaveCSS('opacity', '1');
+  await expect(switchOn).toHaveCSS('opacity', '0');
   await page.context().setOffline(true);
   await expect(screen.getByRole('button', { name: /^This one needs Wi-Fi/ })).toBeVisible();
+  await expect(signal).toHaveCSS('opacity', '0.2');
+  await expect(switchOn).toHaveCSS('opacity', '1');
   await page.context().setOffline(false);
+  await expect(signal).toHaveCSS('opacity', '1');
 
   // Pressed from the night, where it still has the keyboard, it never plays unseen.
   await watch.focus();

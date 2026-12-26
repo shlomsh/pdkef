@@ -11,10 +11,10 @@ type Span = readonly [number, number];
 
 /** @testSeam */
 export const MOMENTS = {
-  // Night. The crest opens, his bill pushes the switch, Wi-Fi goes off, the shades drop.
+  // Night. The crest opens, his bill taps the switch twice, the shades drop. The switch and the
+  // Wi-Fi are the visitor's own: only their connection turns them (redactStory.css).
   crest: [1, 6.5] as Span,
-  push: [8, 9.5] as Span,
-  wifi: [10.5, 13] as Span,
+  taps: [[8, 9.8], [10.6, 12.4]] as readonly Span[],
   works: 13.5,
   shades: [16.5, 17.5] as Span,
   // The night turns out to be the film on the screen of the seat in front.
@@ -23,20 +23,22 @@ export const MOMENTS = {
   dim: [27.5, 29.5] as Span,
   play: 30,
   back: [37, 41] as Span,
-  // The tray folds down with a document on it, and we look down at it.
-  fold: [41.6, 44.8] as Span,
-  tilt: [45.4, 48.4] as Span,
-  ask: 48.8,
+  // We look down, and the tray swings open towards us with a document on it.
+  // Looking down comes first: hung from the seat, the tray would open under the window's edge.
+  look: [41.4, 43.2] as Span,
+  fold: [43.8, 48] as Span,
+  settle: [48.4, 50.4] as Span,
+  ask: 50.8,
   // A box takes the boarding pass too, so it is undone.
-  box: [50, 53] as Span,
-  undo: 55,
+  box: [52, 55] as Span,
+  undo: 57,
   // Brush, its size, the stroke, and Auto, which matches the paper.
-  brush: 56,
-  size: [57.2, 59.2] as Span,
-  paint: [60.4, 65.4] as Span,
-  auto: 67.4,
-  keep: 69,
-  end: 74,
+  brush: 58,
+  size: [59.2, 61.2] as Span,
+  paint: [62.4, 67.4] as Span,
+  auto: 69.4,
+  keep: 71,
+  end: 76,
 };
 
 const M = MOMENTS;
@@ -97,19 +99,16 @@ export function brushRoute(steps = 8): [number, number][] {
  */
 export function storyTracks(): Record<string, Stop[]> {
   const route = brushRoute();
-  const [wifiStart, wifiEnd] = M.wifi;
-  const arc = (order: number): Stop[] => move([wifiStart + order * 0.5, wifiStart + order * 0.5 + 0.5], 'opacity: 1', 'opacity: 0.2');
-  const foldTurn = M.fold[0] + (M.fold[1] - M.fold[0]) * 0.42;
+  const tap = (reach: string): Stop[] => M.taps.flatMap(([start, end]): Stop[] => [
+    [start, 'translate: 0 0', SMOOTH], [start + (end - start) * 0.45, `translate: ${reach} 0`, SMOOTH], [end, 'translate: 0 0'],
+  ]);
+  const foldTurn = M.fold[0] + (M.fold[1] - M.fold[0]) * 0.3;
+  const foldLand = M.fold[0] + (M.fold[1] - M.fold[0]) * 0.76;
   const [pullStart, pullEnd] = M.pull;
   return {
     ...Object.fromEntries(FEATHERS.map((angle, i) => [`f${i}`, feather(angle, i)])),
-    nudge: [[M.push[0] - 0.4, 'translate: 0 0', SMOOTH], [M.push[0] + 0.98, 'translate: 3.4px 0', SMOOTH], [M.push[1] + 0.6, 'translate: 0 0']],
-    knob: move(M.push, 'translate: calc(var(--throw) * -1) 0', 'translate: 0 0'),
-    on: move([M.push[0] + 0.4, M.push[1]], 'opacity: 0', 'opacity: 1'),
-    w3: arc(0),
-    w2: arc(1),
-    w1: arc(2),
-    slash: move([wifiStart + 1.6, wifiEnd], 'stroke-dashoffset: 1', 'stroke-dashoffset: 0'),
+    nudge: tap('3.4px'),
+    knob: tap('calc(var(--throw) * 0.2)'),
     shades: move(M.shades, 'rotate: -31deg; translate: 0 -1px', 'rotate: 0deg; translate: 0 0'),
     // The film shrinks onto the screen while the cabin around it shrinks from the same
     // enlargement, so the two stay one picture all the way.
@@ -141,10 +140,19 @@ export function storyTracks(): Record<string, Stop[]> {
     ],
     tray: [
       [foldTurn - 0.01, 'transform: perspective(2600px) rotateX(90deg); opacity: 0'],
-      [foldTurn, 'transform: perspective(2600px) rotateX(90deg); opacity: 1', 'ease-out'],
+      [foldTurn, 'transform: perspective(2600px) rotateX(90deg); opacity: 1', 'cubic-bezier(0.3, 0.1, 0.7, 0.9)'],
+      [foldLand, 'transform: perspective(2600px) rotateX(0deg); opacity: 1', 'ease-out'],
+      [foldLand + (M.fold[1] - foldLand) * 0.45, 'transform: perspective(2600px) rotateX(9deg); opacity: 1', 'ease-in'],
       [M.fold[1], 'transform: perspective(2600px) rotateX(0deg); opacity: 1'],
     ],
-    tilt: move(M.tilt, 'translate: 0 0', 'translate: 0 calc(var(--tray-y) - var(--hinge))'),
+    tilt: [
+      [M.look[0], 'translate: 0 0', SMOOTH],
+      [M.look[1], 'translate: 0 calc(var(--look-y) - var(--hinge))'],
+      [M.settle[0], 'translate: 0 calc(var(--look-y) - var(--hinge))', SMOOTH],
+      [M.settle[1], 'translate: 0 calc(var(--tray-y) - var(--hinge))'],
+    ],
+    // The play button lands on the picture once the cabin is dark.
+    disc: [[M.dim[1] - 0.4, 'scale: 0', 'ease-out'], [M.dim[1] + 0.3, 'scale: 1.18', 'ease-in-out'], [M.dim[1] + 0.8, 'scale: 1']],
     box: move(M.box, 'scale: 0', 'scale: 1'),
     corner: move(M.box, 'translate: 0 0', 'translate: 132px 112px'),
     boxed: between(M.box[0], M.undo),

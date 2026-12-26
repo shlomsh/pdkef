@@ -120,6 +120,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                 <div class="rs-picture">
                   <img class="rs-poster" src={video.poster} alt="" width="1280" height="720" loading="lazy" decoding="async" />
                   <video class="rs-clip" data-clip={video.clip} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>
+                  <span class="rs-disc" aria-hidden="true"><span><i></i><svg viewBox="0 0 24 24"><path d={play} /></svg></span></span>
                 </div>
                 <div class="rs-below" aria-hidden="true">
                   <span class="rs-bar"><i></i></span>
@@ -248,7 +249,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const offlineLabel = find('.rs-press .rs-offline').textContent!;
     const pinned = () => getComputedStyle(stage).position === 'sticky';
 
-    // Really offline: the switch stays on and the line says so. "It still works" is true only
+    // The switch and the Wi-Fi follow the real connection, and offline the line says so. "It still works" is true only
     // when a worker controls the page (MEM-39); the screen's own video needs a connection either way.
     const showNetwork = () => {
       const offline = !navigator.onLine;
@@ -288,6 +289,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
         clip.preload = 'auto';
       }
       const showing = at >= from && at < to && !document.hidden;
+      story.toggleAttribute('data-showing', showing);
       if (showing && clip.src && clip.paused) clip.play().catch(() => { /* expected: the poster stays */ });
       if (!showing && !clip.paused) clip.pause();
       if (at < from - 0.02) clip.currentTime = 0;
