@@ -114,6 +114,11 @@ How the rule was applied:
 | Keep Sign's font library in its own file | Sign 43 to 44 | one request, so an edit to Sign re-downloads 11 KB and not 279 KB | MEM-44 |
 | One sprite for the rating board's flags | 9 to 1, then 0 on later pages | a note approved after a build has no flag until the next build | MEM-42 |
 
+**Late-found scripts are named in the page (PDK-268).** `scripts/preloadLateScripts.mjs` adds a `modulepreload`
+link on each tool page for the shared scripts its tool imports, so they start with the tool's file, not after it.
+The same requests, only sooner: in the lab (2026-12-26) Redact responded 23% sooner on desktop and 10% on a slow
+phone. Only the files the page does not name already; preloading all of them delayed the first paint by 0.2 to 0.4 s.
+
 Where the rule said no:
 
 - **The PDF engine stays three files.** The worker script must be its own file, and merging the reader and
