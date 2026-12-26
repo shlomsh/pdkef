@@ -1,6 +1,7 @@
 import { sketchBands, sketchUnderline, strokeSeed, svgPath } from '#editor/geometry/sketchStroke.ts';
 import type { Marker } from '../lib/marker/markerState.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import type { HighlightMessages } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { onRadioKeyDown, radioTabIndex } from './radioKeys.ts';
 import styles from './StrokeChoice.module.css';
 
@@ -51,7 +52,7 @@ type Choice = { label: string; sketch: boolean; pencil: boolean; change: Partial
 
 /** The ways a mark can be drawn: Clean | Sketch | Pencil for a highlight, Clean | Sketch for an underline (it has no pencil). A highlight's
  * choice carries its style too, so leaving Pencil for Clean makes it a plain highlight again. */
-function choices(underline: boolean): Choice[] {
+function choices(underline: boolean, t: HighlightMessages): Choice[] {
   if (underline) {
     return [
       { label: t.strokeClean, sketch: false, pencil: false, change: { stroke: undefined } },
@@ -98,8 +99,9 @@ function Segmented({ label, color, segments, picked, onChange }: {
 
 /** Clean | Sketch | Pencil for a highlight, Clean | Sketch for an underline. */
 export default function StrokeChoice({ look, onChange }: { look: Look; onChange(change: Partial<Marker>): void }) {
+  const t = useHighlightMessages();
   const underline = look.style === 'underline';
-  const segments = choices(underline).map((o): Segment => ({
+  const segments = choices(underline, t).map((o): Segment => ({
     label: o.label, change: o.change, keys: o.keys,
     mark: { underline, sketch: o.sketch, pencil: o.pencil, opacity: underline || o.pencil ? 0.9 : 0.5, width: 2.5 },
   }));
@@ -110,6 +112,7 @@ export default function StrokeChoice({ look, onChange }: { look: Look; onChange(
 /** Highlight | Underline, each word marked in its own look. A pencil mark is a highlight drawn another way, so it counts as Highlight
  * and clicking Highlight there keeps the pencil. */
 export function KindChoice({ look, onChange }: { look: Look; onChange(change: Partial<Marker>): void }) {
+  const t = useHighlightMessages();
   const underline = look.style === 'underline';
   const segments: Segment[] = [
     { label: t.markHighlight, change: { style: 'highlight' }, mark: { underline: false, sketch: false, pencil: false, opacity: 0.5, width: 2.5 } },

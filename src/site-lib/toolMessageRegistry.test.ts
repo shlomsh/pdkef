@@ -6,6 +6,12 @@ import { englishSplitMessages, hebrewSplitMessages } from '../tools/split/messag
 import { englishToImageMessages, hebrewToImageMessages } from '../tools/to-image/messages';
 import { englishImageToPdfMessages, hebrewImageToPdfMessages } from '../tools/image-to-pdf/messages';
 import { englishSignMessages, hebrewSignMessages } from '../tools/sign/messages';
+import { englishRedactMessages } from '../tools/redact/messages';
+import { hebrewRedactMessages } from '../tools/redact/lib/hebrew/messages';
+import { englishHighlightMessages } from '../tools/highlight/messages';
+import { hebrewHighlightMessages } from '../tools/highlight/lib/hebrew/messages';
+import { englishSecurityMessages } from '../tools/security/messages';
+import { hebrewSecurityMessages } from '../tools/security/lib/hebrew/messages';
 
 // ARCH-35: the registry is the one place a tool slug resolves to that tool's own messages module.
 describe('getToolMessages', () => {
@@ -16,6 +22,9 @@ describe('getToolMessages', () => {
     ['pdf-to-image', englishToImageMessages, hebrewToImageMessages],
     ['image-to-pdf', englishImageToPdfMessages, hebrewImageToPdfMessages],
     ['sign', englishSignMessages, hebrewSignMessages],
+    ['redact', englishRedactMessages, hebrewRedactMessages],
+    ['highlight-pdf', englishHighlightMessages, hebrewHighlightMessages],
+    ['unlock', englishSecurityMessages, hebrewSecurityMessages],
   ])('serves %s in English and Hebrew', (slug, english, hebrew) => {
     expect(getToolMessages(slug, 'en')).toBe(english);
     expect(getToolMessages(slug, 'he')).toBe(hebrew);
@@ -26,6 +35,6 @@ describe('getToolMessages', () => {
   });
 
   it('has nothing for a tool without a localized island', () => {
-    expect(getToolMessages('highlight-pdf', 'en')).toBeUndefined();
+    expect(getToolMessages('organize-pdf', 'en')).toBeUndefined();
   });
 });

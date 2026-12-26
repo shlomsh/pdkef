@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import DoneStrip from '#shell/DoneStrip.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import styles from './DownloadDone.module.css';
 
 interface Saved { name: string; file: unknown; revision: number }
@@ -25,6 +25,7 @@ export function useDownloadDone(file: unknown, revision: number) {
 
 /** The done strip under the tool row: one line saying where the marks went. */
 export default function DownloadDone({ name, onClose }: { name: string; onClose(): void }) {
+  const t = useHighlightMessages();
   return (
     <DoneStrip label={t.downloadDoneLabel} closeLabel={t.downloadDoneClose} onClose={onClose} saved data-download-done>
       <p class={styles.line}>{formatMessage(t.downloadDone, { name })}</p>

@@ -1,4 +1,5 @@
-import { englishHighlightMessages } from '../messages.ts';
+import type { HighlightMessages } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import styles from './FullscreenChip.module.css';
 
 /**
@@ -7,7 +8,9 @@ import styles from './FullscreenChip.module.css';
  * and the row's one outlined control is Download. The four corners spread a little on hover and press.
  * `data-fullscreen-toggle` is the hook full screen returns keyboard focus to after a way out, and the e2e helper presses.
  */
-export default function FullscreenChip({ onToggle, labels = englishHighlightMessages.fullscreen }: { onToggle(): void; labels?: typeof englishHighlightMessages.fullscreen }) {
+export default function FullscreenChip({ onToggle, labels: given }: { onToggle(): void; labels?: HighlightMessages['fullscreen'] }) {
+  const t = useHighlightMessages();
+  const labels = given ?? t.fullscreen;
   return (
     <button type="button" class={styles.chip} onClick={onToggle} aria-label={labels.label} data-fullscreen-toggle>
       <svg class={styles.corners} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

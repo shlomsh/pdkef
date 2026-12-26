@@ -25,7 +25,7 @@ describe('practiceOffers', () => {
       expect(offer?.practice.files, `${locale}/${slug}`).toEqual(practiceOffers[slug!]!.practice.files);
       expect(Object.values({ ...offer!.practice, files: '', stays: offer!.stays }).filter((words) => Object.values(practiceOffers[slug!]!.practice).includes(words))).toEqual([]);
     }
-    expect(offerFor('unlock', 'he')).toBeUndefined();
+    expect(offerFor('scan-to-pdf', 'he')).toBeUndefined();
   });
 
   it.each(offers)('%s offers files the site ships, named for what they are', (_slug, { practice }) => {

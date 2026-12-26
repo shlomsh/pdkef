@@ -131,7 +131,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           card speaks when an open takes long (PDK-144). */}
       <SlowOpenCard why={slowOpen} onReload={reloadToRetry} />
 
-      {needsUnlock && <NeedsUnlock kind={needsUnlock} file={file} bytes={fileBytesRef.current} from="redact" toolName="Redact" verb="redact" />}
+      {needsUnlock && <NeedsUnlock kind={needsUnlock} file={file} bytes={fileBytesRef.current} from="redact" toolName="Redact" verb="redact" messages={t.needsUnlock[needsUnlock]} />}
 
       {!needsUnlock && status === 'editing' && pdfDocument && (
         <div

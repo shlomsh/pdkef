@@ -3,7 +3,7 @@ import Popover from '#shell/Popover.tsx';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import { menuLeft } from '../lib/print/menuPlacement.ts';
 import { printMenuItems, type PrintNotes } from '../lib/print/printMenu.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { PrintIcon } from './capsule/ReadingCapsule.tsx';
 import controls from '#editor-ui/EditorControls.module.css';
 import toolbarStyles from '#editor-ui/SignToolbar.module.css';
@@ -18,6 +18,7 @@ const ITEM_ICONS: Record<PrintNotes, preact.JSX.Element> = {
 
 /** The three ways to print, as Sign's Shapes menu draws its items: a 14 px icon, then the word. One list for the row and full screen. */
 function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
+  const t = useHighlightMessages();
   return (
     <div className={`${controls['dropdown-list']} ${controls.clean}`}>
       {printMenuItems(withComments, t).map((item) => (
@@ -40,6 +41,7 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
   withComments: boolean;
   onChoose(notes: PrintNotes): void;
 }) {
+  const t = useHighlightMessages();
   const coarse = useCoarsePointer();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hoverOpen = () => { clearTimeout(closeTimer.current); onOpenChange(true); };
@@ -102,6 +104,7 @@ interface PrintMenuProps {
  * portalling to the body, or it would be invisible in real fullscreen. Closes on Esc, on a press outside and on a choice.
  */
 export default function PrintMenu({ open, onChoose, onClose, anchor }: PrintMenuProps) {
+  const t = useHighlightMessages();
   const rootRef = useRef<HTMLSpanElement>(null);
   const live = useRef({ onClose });
   live.current = { onClose };

@@ -52,6 +52,15 @@ describe('PdfHighlightTool', () => {
     expect(container.textContent).toContain(t.emptyMessage);
   });
 
+  it('renders the table it is given, with English for the keys it leaves out', () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => render(<PdfHighlightTool messages={{ emptyMessage: 'X-MARK' }} />, container!));
+    expect(container.textContent).toContain('X-MARK');
+    expect(container.textContent).not.toContain(t.emptyMessage);
+    expect(t.fullscreen.label).toBe('Read full screen');
+  });
+
   it('takes one PDF at a time', () => {
     container = document.createElement('div');
     document.body.appendChild(container);

@@ -1,6 +1,6 @@
 import { useId } from 'preact/hooks';
 import type { CrookedVerdict } from '../lib/enhance/scanOffer.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import styles from './ScanOffer.module.css';
 
 interface Props {
@@ -21,6 +21,7 @@ const SquaringSheet = () => (
 
 /** The card over page 1: what the check found, what Scan does about it, and the choice. */
 export default function ScanOffer({ verdict, busy, failed, onStraighten, onKeepAsIs }: Props) {
+  const t = useHighlightMessages();
   const o = t.scanOffer;
   const titleId = useId();
   return (

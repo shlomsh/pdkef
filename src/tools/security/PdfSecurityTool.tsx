@@ -254,10 +254,10 @@ export default withIslandBoundary(function PdfSecurityTool({ practice, intent = 
 
   return (
     <BasePdfTool
-      hasFiles={hasFiles}
+      hasFiles={hasFiles} shellMessages={shellMessages}
       onFilesAdded={(files: FileList | File[]) => handleFilesAdded(files)}
       intake={{ multiple: false }}
-      identity={{ file, label: file?.name, meta: describeFile(file), hidden: true }}
+      identity={{ file, label: file?.name, meta: describeFile(file, 0, null, shellMessages), hidden: true }}
       empty={{ art: <UnlockVerb />, message: intent === 'unlock' ? t.emptyUnlock : t.emptyProtect, practice }}
       analytics={{
         tool: mode === 'protect' ? 'protect' : mode === 'unlock' ? 'unlock' : undefined,
@@ -295,7 +295,7 @@ export default withIslandBoundary(function PdfSecurityTool({ practice, intent = 
             <PasswordForm t={t} mode={mode} status={status} inputRef={passwordRef} onEdit={handlePasswordEdit} announce={setAnnouncement} onSubmit={handleSubmit} />
           ))}
 
-          {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : undefined}>{errorText}</ErrorMessage>}
+          {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : t.failedTitle}>{errorText}</ErrorMessage>}
           </div>
 
           <SecurityActions t={t} mode={mode} finished={finished} prepared={prepared} flow={downloadFlow} detail={finished ? isolateLtr(formatFileSize(outputBlob.size), t.dir) : ''} fileName={fileName} returnTool={returnTool} renaming={output.renaming} />

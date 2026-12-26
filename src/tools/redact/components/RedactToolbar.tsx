@@ -297,7 +297,7 @@ export default function RedactToolbar({
         />
       }
     >
-      <div className={`${styles.toolbar} ${barStyles.bar}`} role="toolbar" aria-label={t.toolbarLabel} dir="ltr" data-editor-toolbar data-finish="strip" data-labels="stack">
+      <div className={`${styles.toolbar} ${barStyles.bar}`} role="toolbar" aria-label={t.toolbarLabel} dir={editorText.dir} data-editor-toolbar data-finish="strip" data-labels="stack">
         {withBrushMenu('blur', armableTool('blur', BlurToolIcon))}
         {armableTool('blackout', BlackoutToolIcon)}
         {withBrushMenu('whiteout', armableTool('whiteout', WhiteoutIcon))}

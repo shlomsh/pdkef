@@ -13,7 +13,7 @@ const saved: CommentElement = {
 };
 
 function setup(elements: (HighlightElement | CommentElement)[] = [mark]) {
-  const deps = { elements, dispatch: vi.fn(), logAction: vi.fn(), rearm: vi.fn(), setAnnouncement: vi.fn() };
+  const deps = { elements, dispatch: vi.fn(), logAction: vi.fn(), rearm: vi.fn(), setAnnouncement: vi.fn(), messages: englishSignMessages };
   return { deps, commands: markCommands(deps) };
 }
 

@@ -3,6 +3,7 @@ import type { CommentElement, HighlightElement } from '#editor/model/editorModel
 import type { ElementsAction } from '#editor/model/elementsReducer.ts';
 import { markCommands } from '../marks/markCommands.ts';
 import { withPhoneWriting } from './phoneWriting.ts';
+import { englishSignMessages } from '#editor/registry/signMessages.ts';
 
 const mark: HighlightElement = {
   id: 'h1', type: 'highlight', pageIndex: 0, left: 10, top: 20, width: 30, height: 4,
@@ -19,7 +20,7 @@ function setup(wide: boolean, noted: CommentElement[] = []) {
   const dispatched: ElementsAction[] = [];
   const base = markCommands({
     elements: [mark], dispatch: (action) => { dispatched.push(action); },
-    logAction: () => {}, rearm: () => {}, setAnnouncement: () => {},
+    logAction: () => {}, rearm: () => {}, setAnnouncement: () => {}, messages: englishSignMessages,
   });
   const comment = vi.spyOn(base, 'comment');
   const remove = vi.spyOn(base, 'remove');

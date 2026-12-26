@@ -18,7 +18,7 @@ let host: HTMLElement;
 let marks: ReturnType<typeof useHighlightMarks>;
 let commands: ReturnType<typeof phoneCommands>;
 const phoneCommands = (writer: ReturnType<typeof useHighlightComments>['writer']) => withPhoneWriting(
-  markCommands({ elements: marks.state.elements, dispatch: marks.dispatch, logAction: marks.logAction, rearm: () => {}, setAnnouncement: () => {} }),
+  markCommands({ elements: marks.state.elements, dispatch: marks.dispatch, logAction: marks.logAction, rearm: () => {}, setAnnouncement: () => {}, messages: englishSignMessages }),
   marks.state.elements, { wide: false, writer });
 
 /** The notes as HighlightWorkspace wires them, over the real document state. */

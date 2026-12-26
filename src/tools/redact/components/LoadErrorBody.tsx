@@ -1,3 +1,4 @@
+import { linkInPageLanguage } from '#lib/handoff/pageLanguage.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
@@ -10,7 +11,7 @@ export default function LoadErrorBody({ keptLine }: { keptLine: string | null })
   const t = useRedactMessages();
   return (
     <>
-      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
+      {t.loadErrorLead} <a href={linkInPageLanguage('/unlock/')}>{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
       <FileActions />
     </>
   );

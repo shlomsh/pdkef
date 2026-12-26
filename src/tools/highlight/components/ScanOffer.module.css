@@ -3,7 +3,7 @@
   position: absolute;
   z-index: 30;
   top: 3.25rem;
-  right: 1rem;
+  inset-inline-end: 1rem;
   width: min(23rem, calc(100% - 2rem));
   padding: 1rem 1.1rem;
   border: 1px solid var(--color-border-strong);
@@ -30,7 +30,7 @@
 
 /* A phone: at the foot of the screen, near the thumb, whatever page is showing. */
 @media (max-width: 640px) {
-  .card { position: fixed; top: auto; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); left: 0.75rem; width: auto; }
+  .card { position: fixed; top: auto; bottom: calc(0.75rem + env(safe-area-inset-bottom)); inset-inline: 0.75rem; width: auto; }
   .actions { padding-inline-start: 0; }
   .straighten { flex: 1; }
 }

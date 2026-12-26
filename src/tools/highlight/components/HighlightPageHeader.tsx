@@ -1,6 +1,6 @@
 import EditorPageHeader from '#editor-ui/EditorPageHeader.tsx';
-import { englishSignMessages as t } from '#editor/registry/signMessages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import { useHighlightEditorMessages } from '../state/highlightMessagesContext.tsx';
 
 /** The row above a page, as Sign draws it: Rotate always, Clear page once the page holds a mark or a comment. */
 export default function HighlightPageHeader({ pageIndex, hasMarks, onRotate, onClear }: {
@@ -9,6 +9,7 @@ export default function HighlightPageHeader({ pageIndex, hasMarks, onRotate, onC
   onRotate: () => void;
   onClear: () => void;
 }) {
+  const t = useHighlightEditorMessages();
   const number = pageIndex + 1;
   return (
     <EditorPageHeader

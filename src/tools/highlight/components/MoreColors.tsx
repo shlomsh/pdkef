@@ -1,10 +1,9 @@
 import Popover from '#shell/Popover.tsx';
 import ColorWheelInput from '#editor-ui/ColorWheelInput.tsx';
 import { highlightColorNames } from '#editor-ui/highlight/highlightColorNames.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import controls from '#editor-ui/EditorControls.module.css';
 import { MORE_COLORS, isTopColor } from '../lib/marker/markerState.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightEditorMessages, useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { onRadioKeyDown, radioTabIndex } from './radioKeys.ts';
 import MarkerArt from './MarkerArt.tsx';
 import Chevron from './Chevron.tsx';
@@ -12,10 +11,9 @@ import { PANEL_MENU_MIDDLEWARE } from './panelMenuMiddleware.ts';
 import { COUNTER_SCALE, useToolbarScaled } from './toolbarScale.ts';
 import styles from './MoreColors.module.css';
 
-const names = highlightColorNames(englishSignMessages);
-
 /** The color cells as the panel's targets, each a marker over the ink picked. With a label they are one radio group. */
 export function ColorCells({ colors, color, label, onChange }: { colors: readonly { id: string; hex: string }[]; color: string; label?: string; onChange(color: string): void }) {
+  const names = highlightColorNames(useHighlightEditorMessages());
   const same = (hex: string) => hex.toLowerCase() === color.toLowerCase();
   const anyChecked = colors.some((c) => same(c.hex));
   return (
@@ -51,6 +49,7 @@ interface MoreColorsProps {
  * chevron, with, when the color in force is one of these (or a custom one), that color's ink band before it.
  */
 export default function MoreColors({ color, onPick, open, onOpenChange, placement = 'bottom' }: MoreColorsProps) {
+  const t = useHighlightMessages();
   const hidden = !isTopColor(color);
   const customInForce = hidden && !MORE_COLORS.some((c) => c.hex.toLowerCase() === color.toLowerCase());
   const scaled = useToolbarScaled();

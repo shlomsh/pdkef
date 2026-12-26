@@ -6,14 +6,13 @@ import { sketchMark } from '#editor-ui/highlight/HighlightNode.tsx';
 import { turnsOf, type PageTurns } from '#editor/geometry/pageTurn.ts';
 import { underlineInk, UNDERLINE_LIFT, UNDERLINE_WIDTH } from '#editor/model/underlineInk.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { hatchInkAttrs, hatchPathD } from '#editor/geometry/hatchInk.ts';
 import { hatchIfLoaded } from '../lib/outline/hatchLoader.ts';
 import { notedPages } from '../lib/print/notedPages.ts';
 import { printNotes } from '../lib/print/printNotes.ts';
 import { END_NOTES_MARGIN } from '../lib/print/endNotes.ts';
 import type { PrintNotes } from '../lib/print/printMenu.ts';
-import { englishHighlightMessages } from '../messages.ts';
+import { useHighlightEditorMessages, useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { usePrintPaper } from '../hooks/usePrintPaper.ts';
 import { usePageImages, usePrintPages } from '../hooks/usePrintPages.ts';
 import { useMeasuredHeights } from '../hooks/useMeasuredHeights.ts';
@@ -106,6 +105,9 @@ function Highlights({ highlights, pageScale, pagePts, turns }: { highlights: Hig
   );
 }
 
+/** Each comment's id to its words. */
+const commentTexts = (elements: EditorElement[]) => new Map(elements.flatMap((el) => (el.type === 'comment' ? [[el.id, el.comment] as const] : [])));
+
 const markVar = (color: string | undefined): Record<string, string> => (color ? { '--mark': color } : {});
 
 /** Each highlight comment's id to its highlight's color. */
@@ -122,10 +124,10 @@ function Card({ text, style, ...rest }: { text: string; class?: string; style?: 
 }
 
 /** A comment on a notes-at-the-end sheet: its page, then the note in the beside card's look. */
-function EndEntry({ note, text, color }: { note: NoteSeed; text: string; color: string | undefined }) {
+function EndEntry({ note, text, color, pageLabel }: { note: NoteSeed; text: string; color: string | undefined; pageLabel: string }) {
   return (
     <div data-print-end-entry data-note-id={note.id} class={`${styles.card} ${styles.endEntry}`} style={{ fontSize: pt(NOTE_FONT_PT), ...markVar(color) }}>
-      <div class={styles.endLabel}>{formatMessage(englishSignMessages.pageLabel, { number: note.page + 1 })}</div>
+      <div class={styles.endLabel}>{formatMessage(pageLabel, { number: note.page + 1 })}</div>
       <div dir="auto">{text}</div>
     </div>
   );
@@ -172,14 +174,15 @@ function Sheet({ plan, pageName, turns, image, highlights, texts, marks, onSettl
  * shown in print (see the module's @media print rules).
  */
 export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = NO_TURNS, onReady, progress }: Props) {
+  const t = useHighlightMessages();
+  const editorT = useHighlightEditorMessages();
   const withNotes = notes === 'beside';
 
   // Only a page that carries a note needs its ink read; the rest print whole.
   const pages = usePrintPages(pdfDocument, pageTurns, withNotes ? notedPages(elements) : null);
 
   const { sheet: endSheet, entries: endEntries, measure: endMeasure, pages: endPages } = useEndNotes(notes, pages, pageTurns, elements);
-  const paperSheets = useMemo(() => (endSheet ? [...pages, endSheet] : pages), [pages, endSheet]);
-  const pageNames = usePrintPaper(paperSheets);
+  const pageNames = usePrintPaper(pages, endSheet);
 
   const basePlan = useMemo(() => printPlan(pages, withNotes ? [] : null), [pages, withNotes]);
 
@@ -187,7 +190,7 @@ export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = 
 
   const seeds = useMemo(() => (withNotes && pages.length > 0 ? printNotes(elements, pages) : null), [withNotes, elements, pages]);
   const marks = markColors(elements);
-  const texts = useMemo(() => new Map(elements.flatMap((el) => (el.type === 'comment' ? [[el.id, el.comment] as const] : []))), [elements]);
+  const texts = commentTexts(elements);
 
   // Cards are measured hidden at the notes width, then handed to printPlan.
   const measure = useMeasuredHeights(seeds);
@@ -222,7 +225,7 @@ export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = 
       )}
       {endMeasure.needs && endEntries && endSheet && (
         <div ref={endMeasure.ref} data-print-measure class={styles.measure} style={{ width: pt(endSheet.width - 2 * END_NOTES_MARGIN) }}>
-          {endEntries.map((n) => <EndEntry key={n.id} note={n} text={texts.get(n.id) ?? ''} color={marks.get(n.id)} />)}
+          {endEntries.map((n) => <EndEntry key={n.id} pageLabel={editorT.pageLabel} note={n} text={texts.get(n.id) ?? ''} color={marks.get(n.id)} />)}
         </div>
       )}
       {plans && images && plans.map((plan, i) => (
@@ -230,8 +233,8 @@ export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = 
       ))}
       {plans && images && endSheet && endPages.map((entries, i) => (
         <section key={`notes-${i}`} data-print-sheet data-print-notes-sheet class={`${styles.sheet} ${styles.endSheet}`} style={{ width: pt(endSheet.width), height: pt(endSheet.height), page: pageNames[pages.length] }}>
-          {i === 0 && <h2 class={styles.endHeading}>{englishHighlightMessages.printNotesHeading}</h2>}
-          {entries.map((n) => <EndEntry key={n.id} note={n} text={texts.get(n.id) ?? ''} color={marks.get(n.id)} />)}
+          {i === 0 && <h2 class={styles.endHeading}>{t.printNotesHeading}</h2>}
+          {entries.map((n) => <EndEntry key={n.id} pageLabel={editorT.pageLabel} note={n} text={texts.get(n.id) ?? ''} color={marks.get(n.id)} />)}
         </section>
       ))}
     </div>,

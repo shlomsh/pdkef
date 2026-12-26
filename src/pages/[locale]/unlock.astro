@@ -1,0 +1,15 @@
+---
+import LocalizedToolLayout from '../../layouts/LocalizedToolLayout.astro';
+import { localizedToolPaths, loadLocalizedToolPage } from '../../site-lib/localizedToolPage';
+import PdfSecurityTool from '../../tools/security/PdfSecurityTool.tsx';
+
+export function getStaticPaths() {
+  return localizedToolPaths('unlock');
+}
+
+const page = await loadLocalizedToolPage('unlock', Astro.props.localeId, Astro.params.locale ?? '');
+---
+
+<LocalizedToolLayout page={page}>
+  <PdfSecurityTool client:load messages={page.toolMessages} shellMessages={page.shellMessages} practice={page.practice} intent="unlock" />
+</LocalizedToolLayout>

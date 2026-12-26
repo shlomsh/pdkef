@@ -3,8 +3,11 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
-import { editorLoadLines, englishShellMessages } from '#shell/shellMessages.ts';
+import { editorLoadLines, englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
+import type { SignMessages } from '#editor/registry/messages.ts';
+import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import NeedsUnlock, { type NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
+import { linkInPageLanguage } from '#lib/handoff/pageLanguage.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { useEditorFileSession } from '#editor-ui/hooks/useEditorFileSession.ts';
@@ -28,14 +31,36 @@ import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import HighlightWorkspace from './components/HighlightWorkspace.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useHighlightOutput } from './hooks/useHighlightOutput.ts';
-import { englishHighlightMessages as t } from './messages.ts';
+import { englishHighlightMessages, type HighlightMessages } from './messages.ts';
+import { HighlightMessagesProvider } from './state/highlightMessagesContext.tsx';
 
 type Status = 'idle' | 'loading' | 'editing' | 'error';
 
-export default withIslandBoundary(function PdfHighlightTool({ practice }: {
+interface PdfHighlightToolProps {
   /** The paper the empty sheet offers to try Highlight on (src/pages/highlight-pdf.astro). */
   practice?: PracticeOffer;
-} = {}) {
+  messages?: Partial<HighlightMessages>;
+  editorMessages?: Partial<SignMessages>;
+  shellMessages?: Partial<ShellMessages>;
+}
+
+/** Merges each table over its English one, so a partial edition falls back word by word. */
+export default withIslandBoundary(function PdfHighlightTool({ practice, messages, editorMessages, shellMessages }: PdfHighlightToolProps = {}) {
+  const t = { ...englishHighlightMessages, ...messages };
+  const shell = { ...englishShellMessages, ...shellMessages };
+  const editorT = { ...englishSignMessages, ...editorMessages };
+  return (
+    <HighlightMessagesProvider
+      messages={t}
+      editorMessages={editorT}
+      shellMessages={shell}
+    >
+      <PdfHighlightToolInner practice={practice} shellMessages={shellMessages} t={t} editorT={editorT} shell={shell} />
+    </HighlightMessagesProvider>
+  );
+}, 'PdfHighlightTool');
+
+function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: Pick<PdfHighlightToolProps, 'practice' | 'shellMessages'> & { t: HighlightMessages; editorT: SignMessages; shell: ShellMessages }) {
   const [file, setFile] = useState<File | null>(null);
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [status, setStatus] = useState<Status>('idle');
@@ -65,7 +90,10 @@ export default withIslandBoundary(function PdfHighlightTool({ practice }: {
     status,
     setLoadStatus: setStatus,
     setAnnouncement,
-    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: editorLoadLines(englishShellMessages) },
+    messages: {
+      invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted,
+      load: { ...editorLoadLines(shell), loadFailed: editorT.pdfLoadFailedGeneric, restoredTemplate: editorT.pdfRestoredTemplate, loadedTemplate: editorT.pdfLoadedTemplate },
+    },
     onNeedsUnlock: setNeedsUnlock,
     prepareFile: readBackAnnotations,
     initialize: ({ file: selected, preset }) => {
@@ -111,16 +139,17 @@ export default withIslandBoundary(function PdfHighlightTool({ practice }: {
       hasFiles={!!file}
       onFilesAdded={session.handleFilesAdded}
       intake={{ multiple: false, accept: '.pdf,application/pdf' }}
-      identity={{ file, label: file ? parts.fileName : undefined, rename: identityRename, meta: describeFile(file, numPages, null) }}
+      identity={{ file, label: file ? parts.fileName : undefined, rename: identityRename, meta: describeFile(file, numPages, null, shell) }}
       empty={{ art: <HighlightVerb />, message: t.emptyMessage, practice, band: practice && <VerbBand reaching><HighlightVerb /></VerbBand> }}
       draft={{ saveState: session.draftSaveState, checking: session.isRestoring }}
       analytics={{ tool: 'highlight-pdf' }}
       owns={{ shell: true }}
+      shellMessages={shellMessages}
     >
       <div className="sr-only" role="status" aria-live="polite" data-scan-check={scanOffer.checked ?? undefined}>{announcement}</div>
 
       {needsUnlock && (
-        <NeedsUnlock kind={needsUnlock} file={file} bytes={session.fileBytesRef.current} from="highlight-pdf" toolName="Highlight PDF" verb="highlight" />
+        <NeedsUnlock kind={needsUnlock} file={file} bytes={session.fileBytesRef.current} from="highlight-pdf" toolName="Highlight PDF" verb="highlight" messages={t.needsUnlock[needsUnlock]} />
       )}
 
       {!needsUnlock && status === 'editing' && pdfDocument && (
@@ -143,18 +172,18 @@ export default withIslandBoundary(function PdfHighlightTool({ practice }: {
           </ErrorMessage>
         ) : (
           <ErrorMessage title={t.didntOpen} fullWidth>
-            <LoadErrorBody keptLine={session.keptLine} />
+            <LoadErrorBody t={t} keptLine={session.keptLine} />
           </ErrorMessage>
         )
       )}
     </BasePdfTool>
   );
-}, 'PdfHighlightTool');
+}
 
-function LoadErrorBody({ keptLine }: { keptLine: string | null }) {
+function LoadErrorBody({ t, keptLine }: { t: HighlightMessages; keptLine: string | null }) {
   return (
     <>
-      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
+      {t.loadErrorLead} <a href={linkInPageLanguage('/unlock/')}>{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
       <FileActions />
     </>
   );

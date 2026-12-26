@@ -1,3 +1,4 @@
+import { linkInPageLanguage } from '#lib/handoff/pageLanguage.ts';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { ComponentProps, ComponentType } from 'preact';
@@ -91,7 +92,7 @@ interface MergeToolView {
 export function useMergeTool({
   messages: messagesProp,
   shellMessages,
-  unlockHref = '/unlock/',
+  unlockHref = linkInPageLanguage('/unlock/'),
   quietPolicy,
   isOnline,
   importDraftPersistence,

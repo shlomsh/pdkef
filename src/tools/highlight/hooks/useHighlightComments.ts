@@ -3,7 +3,6 @@ import type { HistoryLogger } from '#editor/model/actionHistory.ts';
 import type { EditorElement, EditorElementPatch } from '#editor/model/editorModel.ts';
 import type { ElementsAction, ElementsState } from '#editor/model/elementsReducer.ts';
 import { createUpdateEntry } from '#editor/model/updateKind.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { signUpdateDescription } from '#editor/registry/signLabels.ts';
 import type { ElementAction } from '#editor-ui/elementActions.ts';
 import { anchorNode } from '#editor-ui/comments/anchorNode.ts';
@@ -13,6 +12,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { deleteWithComments } from '../lib/notes/deleteElement.ts';
 import { useNoteFocusOut } from './useNoteFocusOut.ts';
 import { useNoteWriter } from './useNoteWriter.ts';
+import { useHighlightEditorMessages } from '../state/highlightMessagesContext.tsx';
 
 /**
  * Highlight's wiring of Sign's comments mechanism (R27 to R29): the same view (rail, sheet) and the same card
@@ -24,7 +24,7 @@ export function useHighlightComments({ state, dispatch, logAction, announce }: {
   logAction: HistoryLogger<EditorElement>;
   announce(message: string): void;
 }) {
-  const t = englishSignMessages;
+  const t = useHighlightEditorMessages();
   const { elements, activeElementId } = state;
 
   const deleteElement = (id: string) => {

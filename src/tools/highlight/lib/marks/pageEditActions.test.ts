@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { HighlightElement } from '#editor/model/editorModel.ts';
 import { clearPageActions, rotatePageAction } from './pageEditActions.ts';
+import { englishSignMessages } from '#editor/registry/signMessages.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
 const mark = (id: string, pageIndex: number): HighlightElement => ({
@@ -11,18 +12,18 @@ const mark = (id: string, pageIndex: number): HighlightElement => ({
 
 describe('pageEditActions', () => {
   it('rotatePageAction names the page and carries its geometry', () => {
-    const action = rotatePageAction(2, geometry);
+    const action = rotatePageAction(2, geometry, englishSignMessages);
     expect(action.type).toBe('ROTATE_PAGE');
     expect(action).toMatchObject({ payload: { pageIndex: 2, geometry } });
     expect((action as { payload: { description: string } }).payload.description).toContain('3');
   });
 
   it('clearPageActions is empty for a page without marks', () => {
-    expect(clearPageActions([mark('a', 0)], 1)).toEqual([]);
+    expect(clearPageActions([mark('a', 0)], 1, englishSignMessages)).toEqual([]);
   });
 
   it('clearPageActions clears the page, then logs one step holding exactly that page', () => {
-    const actions = clearPageActions([mark('a', 0), mark('b', 1)], 1);
+    const actions = clearPageActions([mark('a', 0), mark('b', 1)], 1, englishSignMessages);
     expect(actions.map((a) => a.type)).toEqual(['CLEAR_PAGE', 'ADD_ACTION_HISTORY']);
     expect(actions[0]).toEqual({ type: 'CLEAR_PAGE', payload: 1 });
     const entry = JSON.stringify((actions[1] as { payload: unknown }).payload);

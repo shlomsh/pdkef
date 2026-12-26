@@ -60,7 +60,7 @@ const IMAGE: readonly FileKind[] = ['image'];
 
 export const TOOL_PAGES = [
   { slug: 'sign', href: '/sign/', id: 'sign', folder: 'sign', label: 'Sign & Fill PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, editorLayout: true, iconTone: 'sign', unlockReturn: true, handoffTarget: true, restoresDraft: true },
-  { slug: 'highlight-pdf', href: '/highlight-pdf/', id: 'highlight-pdf', folder: 'highlight', label: 'Highlight PDF', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'highlight', handoffTarget: true, restoresDraft: true },
+  { slug: 'highlight-pdf', href: '/highlight-pdf/', id: 'highlight-pdf', folder: 'highlight', label: 'Highlight PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, editorLayout: true, iconTone: 'highlight', handoffTarget: true, restoresDraft: true },
   { slug: 'redact', href: '/redact/', id: 'redact', folder: 'redact', label: 'Blur & Redact', accepts: { kinds: ['pdf', 'image'], several: false }, editorLayout: true, iconTone: 'redact', unlockReturn: true, handoffTarget: true, restoresDraft: true, localizedIsland: true },
   { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true },
@@ -70,7 +70,7 @@ export const TOOL_PAGES = [
   { slug: 'extract-pdf-pages', href: '/extract-pdf-pages/', id: 'split', folder: 'split', label: 'Extract PDF Pages', variantOf: 'split' },
   { slug: 'compress', href: '/compress/', id: 'compress', folder: 'compress', label: 'Compress PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, unlockReturn: true, handoffTarget: true },
   { slug: 'compress-image', href: '/compress-image/', id: 'compress-image', folder: 'compress', label: 'Compress Image', handoffKey: 'compress', accepts: { kinds: IMAGE, several: false } },
-  { slug: 'unlock', href: '/unlock/', id: 'unlock', folder: 'security', label: 'Protect & Unlock', accepts: { kinds: PDF, several: false } },
+  { slug: 'unlock', href: '/unlock/', id: 'unlock', folder: 'security', label: 'Protect & Unlock', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'organize-pdf', href: '/organize-pdf/', id: 'edit-pdf', folder: 'edit-pages', label: 'Organize PDF', accepts: { kinds: PDF, several: false }, unlockReturn: true, handoffTarget: true },
   { slug: 'rotate-pdf', href: '/rotate-pdf/', id: 'edit-pdf', folder: 'edit-pages', label: 'Rotate PDF', variantOf: 'organize-pdf' },
   { slug: 'remove-pages', href: '/remove-pages/', id: 'edit-pdf', folder: 'edit-pages', label: 'Remove PDF Pages', variantOf: 'organize-pdf' },

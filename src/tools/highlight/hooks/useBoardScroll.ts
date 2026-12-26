@@ -57,7 +57,9 @@ export function useBoardScroll({ workspaceRef, fullscreen, pages, zoom, setting,
       ws.scrollLeft = 0;
     } else if (centring) {
       const page0 = pages[0];
-      const offset = page0 ? ((widest - page0.width) * zoom) / 2 : 0;
+      // On a right-to-left page the notes stand to the left, before the pages.
+      const notesBefore = ws.closest('[dir]')?.getAttribute('dir') === 'rtl' ? notesPx : 0;
+      const offset = notesBefore + (page0 ? ((widest - page0.width) * zoom) / 2 : 0);
       const focus = setting === 'text' && page0
         ? { left: offset + page0.textLeft * zoom, right: offset + page0.textRight * zoom }
         : undefined;

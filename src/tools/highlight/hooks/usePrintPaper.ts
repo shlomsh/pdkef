@@ -6,7 +6,8 @@ import { pageSizes } from '../lib/print/pageSizes.ts';
  * browser adds no margin of its own. A constructed sheet, not a <style> element, so the CSP's style-src has
  * nothing to refuse. Returns the named @page for each sheet.
  */
-export function usePrintPaper(pages: readonly { width: number; height: number }[]): string[] {
+export function usePrintPaper(sheets: readonly { width: number; height: number }[], endSheet?: { width: number; height: number } | null): string[] {
+  const pages = useMemo(() => (endSheet ? [...sheets, endSheet] : sheets), [sheets, endSheet]);
   const paper = useMemo(() => pageSizes(pages), [pages]);
   useEffect(() => {
     if (paper.rules.length === 0 || typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in document)) return undefined;

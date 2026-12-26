@@ -5,7 +5,9 @@
  * around it and the component supplies the link.
  */
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.tsx';
 import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
+import { hebrewRedactMessages } from './lib/hebrew/messages.ts';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
 
 export interface RedactToolCopy {
@@ -128,6 +130,8 @@ export interface RedactMessages {
   savedStarted: string;
   downloadDeclined: string;
   pdfProtected: string;
+  /** The protected-PDF state's strings, one set per kind. */
+  needsUnlock: Record<NeedsUnlockKind, NeedsUnlockMessages>;
   downloadStopped: string;
   downloadStoppedDetail: string;
   exportUpdated: string;
@@ -517,6 +521,20 @@ export const englishRedactMessages: RedactMessages = {
   savedStarted: 'Saved. Download started.',
   downloadDeclined: 'Nothing was saved. Download again when ready.',
   pdfProtected: 'This PDF is protected.',
+  needsUnlock: {
+    'needs-password': {
+      title: 'This PDF has a password',
+      body: 'Unlock opens it on your device, then you can redact it.',
+      unlockIt: 'Unlock it',
+      handoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
+    },
+    'owner-restricted': {
+      title: 'This PDF is protected',
+      body: "It opens without a password, but Redact can't change it as it is. Unlock takes the protection off on your device, then you can redact it.",
+      unlockIt: 'Unlock it',
+      handoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
+    },
+  },
   downloadStopped: 'The download stopped.',
   downloadStoppedDetail: 'The download stopped. {detail}',
   exportUpdated: 'PDkef was updated while this page was open. Reload the page to continue. Your edits are kept.',
@@ -762,6 +780,7 @@ export const englishRedactMessages: RedactMessages = {
 
 const redactMessages: Partial<Record<DocumentationLocaleId, RedactMessages>> = {
   en: englishRedactMessages,
+  he: hebrewRedactMessages,
   id: indonesianRedactMessages,
 };
 

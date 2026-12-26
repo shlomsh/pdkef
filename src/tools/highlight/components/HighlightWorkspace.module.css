@@ -3,6 +3,10 @@
 .workspace { overflow-x: clip; touch-action: pan-x pan-y pinch-zoom; scrollbar-width: none; }
 .workspace[data-fullscreen] { overflow-x: auto; touch-action: pan-x pan-y; }
 .workspace::-webkit-scrollbar:horizontal { display: none; }
+/* The board's scroll is measured from the left (useBoardScroll, usePinchZoom), so full screen scrolls left to right on every
+   page; what stands in it keeps a right-to-left page's direction. */
+.workspace[data-fullscreen] { direction: ltr; }
+.workspace[data-fullscreen]:dir(rtl) > :not(.board), .workspace[data-fullscreen]:dir(rtl) .column { direction: rtl; }
 /* READ-24: useMarkGlide moves the board down so a picked mark clears the panel and its menu. */
 .board { align-self: flex-start; flex: none; transition: translate 220ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .board { transition: none; } }

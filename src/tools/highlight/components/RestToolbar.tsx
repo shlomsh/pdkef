@@ -4,7 +4,7 @@ import type { Marker } from '../lib/marker/markerState.ts';
 import { markOf } from '../lib/marker/markEdit.ts';
 import { nextFocusIndex } from '../lib/marker/roving.ts';
 import { useToolbarDismissal, type HintAnchor } from '../hooks/useRestToolbar.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import useMarkToolbarPlacement from '../hooks/useMarkToolbarPlacement.ts';
 import MarkPanel, { type PanelMenu } from './MarkPanel.tsx';
 import { ToolbarScale } from './toolbarScale.ts';
@@ -26,6 +26,7 @@ export default function RestToolbar({ mark, anchorKey, onChange, onDelete, onCom
   onComment(): void;
   onClose(): void;
 }) {
+  const t = useHighlightMessages();
   const rootRef = useRef<HTMLDivElement>(null);
   const rtl = mark.direction === 'rtl';
   const look = markOf(mark);

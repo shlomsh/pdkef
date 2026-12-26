@@ -5,7 +5,7 @@ import type { Marker } from '../lib/marker/markerState.ts';
 import { isTypingTarget } from '#lib/history/isTypingTarget.ts';
 import { keyAction, markKeyIntent } from '../lib/marker/keys.ts';
 import { markerBadge } from '../lib/marker/markerBadge.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import controls from '#editor-ui/EditorControls.module.css';
 import toolbarStyles from '#editor-ui/SignToolbar.module.css';
 import PencilGlyph from './PencilGlyph.tsx';
@@ -42,6 +42,7 @@ interface MarkerButtonProps {
  * opens under the button for that highlight (MarkPanel: its look, Comment, Delete), and a dismissal releases it.
  */
 export default function MarkerButton({ marker, armed = false, onTap, onDisarm, onOpenChange, mark, buttonClass }: MarkerButtonProps) {
+  const t = useHighlightMessages();
   const open = Boolean(mark);
   const panelId = useId();
   const [menu, setMenu] = useState<PanelMenu>(null);

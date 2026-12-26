@@ -9,7 +9,7 @@ const targetThat = (accept: boolean) => {
   target.addEventListener(CHUNK_FAILURE_EVENT, (event) => { if (accept) event.preventDefault(); });
   return target;
 };
-const lines = { wrongPassword: 'wrong', damaged: 'damaged', unlockFailed: 'unlock failed', protectFailed: 'protect failed', errorFallback: 'fallback', incorrectPassword: 'incorrect', offline: 'offline' };
+const lines = { wrongPassword: 'wrong', damaged: 'damaged', unlockFailed: 'unlock failed', protectFailed: 'protect failed', incorrectPassword: 'incorrect', offline: 'offline' };
 
 describe('classifyOpenFailure', () => {
   it('online chunk failure the listener takes: reloading, also when wrapped', () => {
@@ -32,8 +32,7 @@ describe('describeRunFailure', () => {
     expect(describeRunFailure(new WrongPasswordError(), 'unlock', 'error', lines)).toEqual({ text: 'wrong', announcement: 'incorrect' });
     expect(describeRunFailure(new UnreadablePdfError(new Error('x')), 'unlock', 'error', lines)).toEqual({ text: 'damaged', announcement: 'damaged' });
     expect(describeRunFailure(new Error('x'), 'unlock', 'error', lines)).toEqual({ text: 'unlock failed', announcement: 'unlock failed' });
-    expect(describeRunFailure(new Error('boom'), 'protect', 'error', lines)).toEqual({ text: 'protect failed', announcement: 'boom' });
-    expect(describeRunFailure(new Error(''), 'protect', 'error', lines).announcement).toBe('fallback');
+    expect(describeRunFailure(new Error('boom'), 'protect', 'error', lines)).toEqual({ text: 'protect failed', announcement: 'protect failed' });
     expect(describeRunFailure(chunk(), 'unlock', 'offline', lines)).toEqual({ text: 'offline', announcement: 'offline' });
   });
 });

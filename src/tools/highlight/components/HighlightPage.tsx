@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
 import HighlightNode from '#editor-ui/highlight/HighlightNode.tsx';
@@ -12,7 +12,6 @@ import { turnsOf, type PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import { pageTextDirection } from '#editor/text/textDirection.js';
 import { directionAtPoint, readerTextDirection, resolveHighlightDirection } from '#editor/highlight/resolveDirection.ts';
-import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import { usePageGeometry } from '../hooks/usePageGeometry.ts';
 import HighlightPageHeader from './HighlightPageHeader.tsx';
 import MarkHatch from './MarkHatch.tsx';
@@ -22,12 +21,12 @@ import { useClickMarks } from '../hooks/useClickMarks.ts';
 import { useMarkFocus } from '../hooks/useMarkFocus.ts';
 import { useMarkSwipe } from '../hooks/useMarkSwipe.ts';
 import { useRestToolbar } from '../hooks/useRestToolbar.ts';
-import { cursorValue } from '../lib/marker/cursor.ts';
+import { usePenCursor } from '../hooks/usePenCursor.ts';
 import { inkEnd } from '../lib/marker/inkEnd.ts';
 import { markCommands } from '../lib/marks/markCommands.ts';
 import { clickAnchor, focusAnchor } from '../lib/marker/panelAnchor.ts';
 import type { Marker } from '../lib/marker/markerState.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightEditorMessages, useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import RestToolbar, { MarkHint } from './RestToolbar.tsx';
 import { NOTES_W } from '../lib/zoom/fit.ts';
 import notes from './NotesColumn.module.css';
@@ -75,13 +74,13 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   onRotate: (geometry: PageGeometry) => void;
   onClear: () => void;
 }) {
+  const t = useHighlightMessages();
+  const editorT = useHighlightEditorMessages();
   const { geometry, textRunsRef } = usePageGeometry(pdfDocument, pageIndex, turnsOf(pageTurns, pageIndex));
   const { getPointerPercent } = usePdfCoordinates();
-  const rest = useRestToolbar();
-  const coarse = useCoarsePointer();
+  const rest = useRestToolbar((id) => elements.some((el) => el.id === id && el.type === 'highlight' && el.pageIndex === pageIndex));
+  const { coarse, pen } = usePenCursor(armed, marker);
   const lastPointerType = useRef('mouse');
-  // R14: over the page the cursor is the pen in the hand, once it is picked up. A finger has no cursor.
-  const pen = useMemo(() => (coarse || !armed ? undefined : cursorValue(marker)), [coarse, armed, marker.color, marker.style, marker.opacity]);
   // The touch-only style (no scroll, no selection) never reaches a fine pointer.
   const touchArmed = armed && coarse;
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -90,15 +89,12 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   const markFocus = useMarkFocus({ elements, openFor: (id) => { if (coarse) onPickMark?.(id); else rest.openFor(id, focusAnchor(marks.find((m) => m.id === id)?.direction === 'rtl')); } });
 
   const target = rest.targetId === null ? undefined : marks.find((m) => m.id === rest.targetId);
-  const closeRest = rest.close;
-  // A toolbar whose highlight is gone (deleted, undone) goes with it.
-  useEffect(() => { if (rest.targetId !== null && !target) closeRest(); }, [rest.targetId, target, closeRest]);
 
   const anchorKey = rest.anchor ? `${rest.anchor.x}:${rest.anchor.y}` : undefined;
   /** READ-24: the full outline on an open mark or row, the faint pass on a resting pointer or a hovered card. */
   const outlineOf = (id: string) => (id === target?.id || id === openMarks?.openId ? 'open' : id === rest.restId || id === openMarks?.hoverId ? 'faint' : null);
 
-  const commands = markCommands({ elements, dispatch, logAction, rearm, setAnnouncement });
+  const commands = markCommands({ elements, dispatch, logAction, rearm, setAnnouncement, messages: editorT });
 
   /** The way a mark laid at `start` reads: the text under it, else the page, else the reader. */
   const textDirectionAt = (start: { x: number; y: number }) => directionAtPoint(textRunsRef.current, start) ?? pageTextDirection(textRunsRef.current.map((r) => r.str));

@@ -15,6 +15,7 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
+import { linkInPageLanguage } from '#lib/handoff/pageLanguage.ts';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
@@ -179,7 +180,7 @@ export default withIslandBoundary(function PdfSplitTool({
 
   const failure = (
     <ErrorMessage title={loadFailure ? '' : undefined}>
-      {loadFailure ? sm.offlineNotReady : withSlot(t.splitFailedBody, '{unlock}', <a href="/unlock/">{t.unlockLink}</a>)}
+      {loadFailure ? sm.offlineNotReady : withSlot(t.splitFailedBody, '{unlock}', <a href={linkInPageLanguage('/unlock/')}>{t.unlockLink}</a>)}
     </ErrorMessage>
   );
 
