@@ -16,6 +16,8 @@ export interface DocumentationShellMessages {
   faqTag: string;
   faqHeading: string;
   toolFaqHeading: string;
+  /** The fold over a long question list's tail. */
+  moreQuestions: string;
   otherDevices: string;
   openSignTool: string;
   relatedHeading: string;
@@ -126,6 +128,7 @@ const englishMessages = {
   faqTag: 'Got questions?',
   faqHeading: 'Questions about these free PDF tools',
   toolFaqHeading: '{tool} questions',
+  moreQuestions: '{count} more questions',
   otherDevices: 'Signing on a different device?',
   openSignTool: 'Open the Sign & Fill tool',
   relatedHeading: 'Step-by-step guides for this tool',
@@ -184,6 +187,7 @@ const hebrewMessages = {
   faqTag: 'יש שאלות?',
   faqHeading: 'שאלות על כלי ה-PDF החינמיים האלה',
   toolFaqHeading: 'שאלות על {tool}',
+  moreQuestions: 'עוד {count} שאלות',
   otherDevices: 'חותמים במכשיר אחר?',
   openSignTool: 'פתיחת כלי החתימה והמילוי (באנגלית)',
   relatedHeading: 'מדריכים צעד אחר צעד לכלי הזה',
@@ -245,6 +249,7 @@ const indonesianMessages = {
   faqTag: 'Ada pertanyaan?',
   faqHeading: 'Pertanyaan tentang alat PDF gratis ini',
   toolFaqHeading: 'Pertanyaan tentang {tool}',
+  moreQuestions: '{count} pertanyaan lainnya',
   otherDevices: 'Menandatangani di perangkat lain?',
   openSignTool: 'Buka alat Tanda Tangan & Isi (berbahasa Inggris)',
   relatedHeading: 'Panduan langkah demi langkah untuk alat ini',

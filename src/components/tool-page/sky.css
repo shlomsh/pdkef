@@ -1,0 +1,19 @@
+/* The sky the Redact story and every tool page's questions share. It ships inline ahead of
+   redactStory.css or toolQuestions.css (inlineStyles.ts). */
+/* The sky is the visitor's own, by their clock (ToolQuestions.astro's script). Day is the default, in the
+   site's own teal. */
+:is(.rs, .rq) { --rs-sky: var(--color-primary); }
+[data-sky='night'] :is(.rs, .rq) { --rs-sky: var(--color-night); }
+:root:not([data-sky='night']) :is(.rs-stars, .rs-crater), [data-sky='night'] .rs-cloud { display: none !important; } /* over the layouts' own display */
+.rs-cloud { position: absolute; aspect-ratio: 64 / 28; fill: var(--color-surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .rs-cloud { animation: rs-drift 16s ease-in-out infinite alternate; }
+  .rs-cloud:nth-of-type(even) { animation-duration: 23s; animation-direction: alternate-reverse; }
+}
+@keyframes rs-drift { from { translate: -14px 0; } to { translate: 18px 0; } }
+.rs-cap { height: clamp(2.75rem, 7.6vw, 7rem); background: var(--color-primary-tint); }
+.rs-cap::before { content: ''; display: block; height: 100%; background: var(--rs-sky); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+.rs-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rs-sky path { stroke: currentColor; stroke-linecap: round; fill: none; }
+.rs-moon { fill: var(--color-citron); }
+.rs-crater { fill: var(--color-citron-ink); fill-opacity: 0.12; }

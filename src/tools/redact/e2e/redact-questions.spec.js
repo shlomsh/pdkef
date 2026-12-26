@@ -29,7 +29,7 @@ for (const [hour, sky] of [[12, 'day'], [23, 'night']]) {
       const probe = document.body.appendChild(document.createElement('i'));
       probe.style.background = `var(${name})`;
       return getComputedStyle(probe).backgroundColor;
-    }, sky === 'day' ? '--color-sky' : '--color-night');
+    }, sky === 'day' ? '--color-primary' : '--color-night');
     expect(await colour('.rs-crop')).toBe(token);
     expect(await colour('.rq-night')).toBe(token);
     // Clouds by day; stars and the moon's craters by night. A shape that draws nothing does not count.

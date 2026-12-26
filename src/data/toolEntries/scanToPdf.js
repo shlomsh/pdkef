@@ -31,8 +31,6 @@ export const scanToPdfEntry = {
     { title: 'Share or download', text: "Pick A4, Letter or each scan's own size and an optional size limit. The final size shows before you share or download, and Sign, Highlight or Redact can take the PDF from there." },
   ],
   faq: [
-    { question: 'Is Scan to PDF free?', answer: 'Yes. Like every tool on PDkef, it is free with no signup, no watermark and no page limit.' },
-    { question: 'Are my photos uploaded?', answer: 'No. The corners, the straightening, the cleanup and the PDF itself are all made in your browser. Your photos and PDFs never leave your device, and there is no processing server.' },
     { question: 'Can I scan with my phone camera?', answer: "Yes. On a phone, Start scanning opens the camera right in the page and takes each page by itself once it is steady and sharp. Turn Auto off and the shutter takes a page when you tap it. If the camera cannot run in the page, your phone's own camera takes each page as a photo instead. You can also pick photos you already took, JPG and PNG files on a computer, or a PDF." },
     { question: 'How do I straighten a crooked page?', answer: "Scan finds the page's edges, flattens the page and turns it upright for you. If an edge is off, open the page, tap Edges and drag a corner onto the page's real corner. Left and Right turn a page that came out the wrong way round." },
     { question: 'Can I clean up a scanned PDF?', answer: 'Yes. Drop it in and each sheet becomes pages, turned upright. A two-page book spread is split at the spine, and when Scan is not sure, it asks on that page.' },
@@ -41,6 +39,8 @@ export const scanToPdfEntry = {
     { question: 'What page size will the PDF be?', answer: 'Fit keeps each page the size of its scan. A4 and Letter put every page on that paper size, turned to match the scan, so it prints at the size people expect.' },
     { question: 'Can I send the scan to WhatsApp?', answer: "Yes. On a phone, Share opens your phone's share sheet with the PDF itself, so it goes straight to WhatsApp, an email or a chat." },
     { question: 'Can I sign or black out the scan afterwards?', answer: 'Yes. Once the PDF is ready, Sign, Highlight and Redact each take it with one tap, with no need to download it and open it again.' },
+    { question: 'Is Scan to PDF free?', answer: 'Yes. Like every tool on PDkef, it is free with no signup, no watermark and no page limit.' },
+    { question: 'Are my photos uploaded?', answer: 'No. The corners, the straightening, the cleanup and the PDF itself are all made in your browser. Your photos and PDFs never leave your device, and there is no processing server.' },
   ],
   examples: {
     heading: 'What you get',

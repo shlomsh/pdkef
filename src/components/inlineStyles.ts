@@ -13,6 +13,8 @@ import compareFigureCss from './compareFigure.css?inline';
 import toolExamplesCss from './toolExamples.css?inline';
 import theOCss from './theO.css?inline';
 import comparisonCss from './comparison.css?inline';
+import skyCss from './tool-page/sky.css?inline';
+import toolQuestionsCss from './tool-page/toolQuestions.css?inline';
 import redactStoryBase from './tool-page/redactStory.css?inline';
 import redactFirstScreenCss from './tool-page/redactFirstScreen.css?inline';
 import { cspSha256 } from '../site-lib/cspHash.js';
@@ -31,8 +33,11 @@ export const toolExamplesStyle = toolExamplesCss;
 /** What TheO.astro emits: the static rules plus the pacing-derived keyframes. */
 export const theOStyle = theOCss + theOTimelineCss();
 
-/** What RedactStory.astro emits: the static rules plus the scroll-timed ones. */
-export const redactStoryStyle = redactStoryBase + redactStoryCss();
+/** What ToolQuestions.astro emits, on every tool page. */
+export const toolQuestionsStyle = skyCss + toolQuestionsCss;
+
+/** What RedactStory.astro emits: the sky, the static rules and the scroll-timed ones. */
+export const redactStoryStyle = skyCss + redactStoryBase + redactStoryCss();
 
 /** What ToolStage.astro emits on a page with a story. */
 export const redactFirstScreenStyle = redactFirstScreenCss;
