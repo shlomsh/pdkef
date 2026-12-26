@@ -33,7 +33,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
 <div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-quiet={quiet || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
   {/* First, so nothing is painted without it. The CSP hash is registered by ToolPageLayout. */}
   {quiet && <style is:inline set:html={quietFirstScreenStyle}></style>}
-  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={quiet ? tool.heroLine : tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={isEditor && !quiet ? undefined : messages.heroPhoneLine} condenseOnLoad>
+  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={quiet ? tool.heroLine : tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={isEditor ? undefined : messages.heroPhoneLine} condenseOnLoad>
     {hasStory && <div data-hero-demo><slot name="hero-demo" /></div>}
   </ToolHero>
 
