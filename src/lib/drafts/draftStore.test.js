@@ -1172,6 +1172,26 @@ describe('saved work that is lost without telling anyone', () => {
     expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'SavedDraftGone' }), 'load_draft']]);
   });
 
+  it('keeps both files when two saves run at once: one cleanup does not delete the other', async () => {
+    await Promise.all([
+      saveDraft('sign', { fileName: 'a.pdf', fileBytes: bytesOf('%PDF a') }),
+      saveDraft('redact', { fileName: 'b.pdf', fileBytes: bytesOf('%PDF b') }),
+    ]);
+    const listed = readRecentFiles();
+    expect(listed).toHaveLength(2);
+    for (const { id } of listed) expect(await loadRecentFile(id)).not.toBeNull();
+  });
+
+  it('says of a gone entry whether the other files and its own work are still stored', async () => {
+    await saveDraft('redact', { fileBytes: bytesOf('%PDF-1.4 kept'), fileName: 'kept.pdf' });
+    await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 gone'), fileName: 'a.pdf' });
+    const id = readCurrentEntryId('sign');
+    await withStore('readwrite', (store) => { store.delete(`recent:${id}`); store.delete(`work:${id}`); });
+    const report = vi.spyOn(errorReport, 'reportError');
+    expect(await loadDraft('sign')).toBeNull();
+    expect(report.mock.calls[0][1].facts).toMatchObject({ others_stored: 'all', work_left: false, saved_age: 'under_1h' });
+  });
+
   it('names bytes that cannot be hashed, which drops the save', async () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real device runs out of memory, never on demand.
     vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new RangeError('Array buffer allocation failed'));

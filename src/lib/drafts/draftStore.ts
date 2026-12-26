@@ -12,7 +12,7 @@ import { WorkError } from '../telemetry/diagnosedError.ts';
 import { known } from '../telemetry/failed.ts';
 import { DRAFT_CHANGE_PREFIX, getTabWriterId, notifyDraftChange } from './draftChanges.ts';
 import type { DraftChange } from './draftChanges.ts';
-import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
+import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, recentFileKey, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
 import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
 import type { WorkRecord } from './draftWork.ts';
@@ -34,6 +34,30 @@ class SavedDraftGone extends WorkError {
   constructor(tool: string) {
     super('SavedDraftGone', 'saved work is gone', { op: 'read', bytes: 'unknown', tool });
   }
+}
+
+/**
+ * Reports a listed entry the store no longer holds, with what tells the causes apart: `others_stored` (the other listed
+ * files: `none` of them points at the browser clearing the store), `work_left` (our own deletes take both records) and
+ * how long ago the entry was saved.
+ */
+async function reportDraftGone(tool: string, id: string, step: string) {
+  const error = new SavedDraftGone(tool);
+  try {
+    const rows = readIndexEntries();
+    const keys = await withStore('readonly', (store) => reqToPromise(store.getAllKeys()));
+    const others = rows.filter((row) => row.id !== id);
+    const stored = others.filter((row) => keys.includes(recentFileKey(row.id))).length;
+    const days = (Date.now() - (rows.find((row) => row.id === id)?.savedAt ?? NaN)) / 86_400_000;
+    error.add({
+      others_stored: !others.length ? 'no_others' : stored === others.length ? 'all' : stored ? 'some' : 'none',
+      work_left: keys.includes(workRecordKey(id)),
+      saved_age: days < 1 / 24 ? 'under_1h' : days < 1 ? 'under_1d' : days < 7 ? 'under_7d' : 'older',
+    });
+  } catch {
+    // expected: a store that cannot be read again leaves the report without these facts
+  }
+  reportError('drafts', error, step);
 }
 
 /** The entry is there, but its file is missing or empty, or the record will not parse. */
@@ -319,7 +343,7 @@ export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | nu
     }
     if (!usable || !hasFileBytes(usable)) {
       // Listed in recents, not expired, yet gone or without its file: a loss nobody chose.
-      if (!record) reportError('drafts', new SavedDraftGone(meta.tool), 'load_recent_file');
+      if (!record) await reportDraftGone(meta.tool, id, 'load_recent_file');
       else if (usable) reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
       await withStore('readwrite', (store) => { deleteEntry(store, id); });
       removeRecentMeta(id);
@@ -686,7 +710,7 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
     const entry = await withStore('readonly', (store) => readEntry(store, id));
     if (!entry) {
       // Recency eviction takes the index row too; one still listed was taken by the browser or a fault.
-      if (!wasRemoved(id) && readIndexEntries().some((item) => item.id === id)) reportError('drafts', new SavedDraftGone(tool), 'load_draft');
+      if (!wasRemoved(id) && readIndexEntries().some((item) => item.id === id)) await reportDraftGone(tool, id, 'load_draft');
       clearCurrentEntry(tool);
       return null;
     }
