@@ -56,7 +56,7 @@ function stars(width: number, height: number, count: number, keepOff: Box[]): st
 }
 const skies = [
   { name: 'tall', width: 390, height: 844, paths: stars(390, 844, 70, [[0, 90, 390, 400], [290, 560, 390, 844]]) },
-  { name: 'wide', width: 1440, height: 900, paths: stars(1440, 900, 130, [[880, 110, 1420, 470], [860, 580, 1320, 800]]) },
+  { name: 'wide', width: 1440, height: 900, paths: stars(1440, 900, 130, [[880, 110, 1420, 530], [860, 580, 1320, 800]]) },
 ];
 
 
@@ -87,17 +87,22 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                 </g>
               </g>
             </svg>
-            <h2 class="rs-night-line" aria-live="polite">
-              <span class="rs-online">Turn on airplane mode and give it a try. <span class="rs-pay rs-line-works">It still works.</span></span>
-              <span class="rs-offline">You're offline right now. <span class="rs-pay">It still works.</span></span>
-            </h2>
-            <div class="rs-switch" aria-hidden="true">
+            <div class="rs-say">
+              <h2 class="rs-night-line" aria-live="polite">
+                <span class="rs-online"><span class="rs-on-phone">Turn on airplane mode</span><span class="rs-on-computer">Turn off your Wi-Fi</span> and give it&nbsp;a&nbsp;try. <span class="rs-pay rs-line-works">It still works.</span></span>
+                <span class="rs-offline">You're offline. <span class="rs-pay">Now open a&nbsp;PDF.</span></span>
+              </h2>
+              <a class="rs-go rs-live rs-line-works" href="#app">Choose file</a>
+            </div>
+            <button type="button" class="rs-switch rs-live" aria-label="Show me how to go offline">
               <span class="rs-switch-on rs-on"></span>
               <span class="rs-knob">
-                <svg viewBox="0 0 24 24"><path d={plane} /></svg>
-                <svg class="rs-plane-on rs-on" viewBox="0 0 24 24"><path d={plane} /></svg>
+                <svg class="rs-on-phone" viewBox="0 0 24 24"><path d={plane} /></svg>
+                <svg class="rs-on-phone rs-plane-on rs-on" viewBox="0 0 24 24"><path d={plane} /></svg>
+                <svg class="rs-on-computer rs-knob-wifi" viewBox="0 0 120 120"><path d="M40.8 74.3A26 26 0 0 1 79.2 74.3M25.2 60A47 47 0 0 1 94.8 60M9.7 45.8A68 68 0 0 1 110.3 45.8M60 95h0" /></svg>
               </span>
-            </div>
+            </button>
+            <p class="rs-hint" role="status"></p>
             <svg class="rs-wifi" viewBox="0 6 120 100" aria-hidden="true">
               <path class="rs-arc rs-w1" d="M40.8 74.3A26 26 0 0 1 79.2 74.3" />
               <path class="rs-arc rs-w2" d="M25.2 60A47 47 0 0 1 94.8 60" />
@@ -234,6 +239,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 <style is:inline set:html={css}></style>
 
 <script>
+  import { offlineHint } from '../../site-lib/offlineHint';
+
   const story = document.querySelector<HTMLElement>('[data-redact-story]');
   const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
   if (story) {
@@ -249,12 +256,12 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const offlineLabel = find('.rs-press .rs-offline').textContent!;
     const pinned = () => getComputedStyle(stage).position === 'sticky';
 
-    // The switch and the Wi-Fi follow the real connection, and offline the line says so. "It still works" is true only
-    // when a worker controls the page (MEM-39); the screen's own video needs a connection either way.
+    // The switch and the Wi-Fi follow the real connection. Offline, the line sends people to the tool only when a
+    // worker controls the page (MEM-39), or on the dev server, which has none. The video needs a connection either way.
     const showNetwork = () => {
       const offline = !navigator.onLine;
       story.toggleAttribute('data-offline', offline);
-      story.toggleAttribute('data-works-offline', offline && !!navigator.serviceWorker?.controller);
+      story.toggleAttribute('data-works-offline', offline && (import.meta.env.DEV || !!navigator.serviceWorker?.controller));
       watch.setAttribute('aria-disabled', String(offline));
       watch.setAttribute('aria-label', offline ? offlineLabel : watchLabel);
     };
@@ -262,6 +269,23 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     window.addEventListener('offline', showNetwork);
     navigator.serviceWorker?.addEventListener('controllerchange', showNetwork);
     showNetwork();
+
+    // A page cannot turn anyone's Wi-Fi off, so a pressed switch springs back and says where theirs is.
+    const flip = find<HTMLButtonElement>('.rs-switch');
+    flip.addEventListener('click', () => {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const way = getComputedStyle(flip).getPropertyValue('--way');
+        const to = (share: number) => `calc(var(--throw) * ${way} * ${share}) 0`;
+        find('.rs-knob').animate({ translate: [to(0), to(0.75), to(-0.06), to(0)] }, { duration: 520, easing: 'ease-out' });
+      }
+      if (navigator.onLine) find('.rs-hint').textContent = offlineHint(navigator);
+    });
+    // Up to the tool with its file picker open. With a file already open there, only up to it.
+    find('.rs-go').addEventListener('click', (event) => {
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.querySelector<HTMLInputElement>('#app [data-empty-state] input[type="file"]')?.click();
+    });
 
     // How far the film shrinks to land on the seat's screen. redactStory.css works it out with
     // tan(atan2()), which iOS WebKit gets wrong (TheO.astro), so it is measured here.

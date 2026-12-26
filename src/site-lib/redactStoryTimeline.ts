@@ -108,7 +108,14 @@ export function storyTracks(): Record<string, Stop[]> {
   return {
     ...Object.fromEntries(FEATHERS.map((angle, i) => [`f${i}`, feather(angle, i)])),
     nudge: tap('3.4px'),
-    knob: tap('calc(var(--throw) * 0.2)'),
+    knob: tap('calc(var(--throw) * var(--way) * 0.2)'),
+    // The switch and the button take presses while the night is the scene, and leave the tab order once it is gone.
+    live: [
+      [M.pull[0], 'visibility: visible; pointer-events: auto'],
+      [M.pull[0] + 0.01, 'visibility: visible; pointer-events: none'],
+      [M.poster + 0.8, 'visibility: visible; pointer-events: none'],
+      [M.poster + 0.81, 'visibility: hidden; pointer-events: none'],
+    ],
     shades: move(M.shades, 'rotate: -31deg; translate: 0 -1px', 'rotate: 0deg; translate: 0 0'),
     // The film shrinks onto the screen while the cabin around it shrinks from the same
     // enlargement, so the two stay one picture all the way.

@@ -30,7 +30,7 @@
 }
 .rs :is(h2, p) { margin: 0; }
 .rs-offline { display: none; }
-.rs-only-wide { display: none; }
+.rs-only-wide, .rs-on-computer { display: none; }
 
 /* The night. */
 .rs-film { position: relative; height: var(--H); color: var(--color-bg); }
@@ -44,9 +44,17 @@
 .rs-lens-arm { stroke: var(--rs-ink); stroke-width: 2.4; stroke-linecap: round; }
 .rs-lens { fill: var(--rs-ink); }
 .rs-lens-shine { fill: var(--color-citron); }
-.rs .rs-night-line { position: absolute; left: calc(50cqw - var(--u) * 175); top: calc((var(--H) - var(--u) * 583) * 0.4); width: calc(var(--u) * 358); font-size: calc(var(--u) * 55); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
+.rs-say { position: absolute; left: calc(50cqw - var(--u) * 175); top: calc((var(--H) - var(--u) * 600) * 0.4); width: calc(var(--u) * 358); }
+.rs .rs-night-line { font-size: calc(var(--u) * 51); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
 .rs-pay { display: block; color: var(--color-citron); }
-.rs-switch { --sh: calc(var(--u) * 52); position: absolute; left: calc(50cqw + var(--u) * 89); top: calc(var(--H) - var(--u) * 101.6); width: calc(var(--sh) * 1.865); height: var(--sh); border-radius: var(--sh); background: var(--color-muted); }
+/* The way on to the tool: quiet while the line asks for the Wi-Fi, solid once it is off. */
+.rs .rs-go { display: inline-flex; align-items: center; min-height: max(calc(var(--u) * 46), 44px); margin-top: calc(var(--u) * 10); padding: 0 max(calc(var(--u) * 24), 18px); border: 2px solid var(--color-citron); border-radius: var(--radius-pill); color: var(--color-citron); font-size: max(calc(var(--u) * 18), 16px); font-weight: 700; text-decoration: none; transition: translate 0.2s var(--ease-out), background-color 0.2s, color 0.2s, opacity 0.3s var(--ease-out); }
+.rs[data-works-offline] .rs-go { background: var(--color-citron); color: var(--rs-ink); }
+.rs :is(.rs-go, .rs-switch):focus-visible { outline: 3px solid var(--color-surface); outline-offset: 3px; opacity: 1; }
+.rs-hint { position: absolute; right: calc(50cqw - var(--u) * 181); bottom: calc(var(--u) * 196); width: max-content; max-width: max(calc(var(--u) * 236), 216px); box-sizing: border-box; padding: max(calc(var(--u) * 10), 9px) max(calc(var(--u) * 14), 12px); border-radius: calc(var(--u) * 16); background: var(--color-surface); color: var(--color-text); font-size: max(calc(var(--u) * 16), 15px); font-weight: 600; line-height: 1.35; white-space: pre-line; }
+.rs-hint::after { content: ''; position: absolute; right: calc(var(--u) * 36); bottom: calc(var(--u) * -6); width: calc(var(--u) * 14); aspect-ratio: 1; rotate: 45deg; background: inherit; }
+.rs-hint:empty, .rs[data-offline] .rs-hint { display: none; }
+.rs-switch { --sh: calc(var(--u) * 52); --way: 1; padding: 0; border: 0; cursor: pointer; position: absolute; left: calc(50cqw + var(--u) * 89); top: calc(var(--H) - var(--u) * 101.6); width: calc(var(--sh) * 1.865); height: var(--sh); border-radius: var(--sh); background: var(--color-muted); }
 .rs-switch-on { position: absolute; inset: 0; border-radius: inherit; background: var(--color-airplane-mode); }
 .rs-on { opacity: 0; }
 .rs-knob { --throw: calc(var(--sh) * 0.865); position: absolute; right: calc(var(--sh) * 0.096); top: calc(var(--sh) * 0.096); width: calc(var(--sh) * 0.808); height: calc(var(--sh) * 0.808); border-radius: 50%; background: var(--color-surface); display: grid; place-items: center; transform: translateX(calc(var(--throw) * -1)); }
@@ -167,7 +175,11 @@
     --zoom: 1.6;
   }
   .rs-bird { left: calc(50cqw - var(--u) * 649); top: calc(var(--H) - var(--u) * 704.5); width: calc(var(--u) * 830); height: calc(var(--u) * 830); }
-  .rs .rs-night-line { left: calc(50cqw + var(--u) * 187); top: calc(var(--u) * 128); width: calc(var(--u) * 500); font-size: calc(var(--u) * 74); }
+  .rs-say { left: calc(50cqw + var(--u) * 187); top: calc(var(--u) * 128); width: calc(var(--u) * 500); }
+  .rs .rs-night-line { font-size: calc(var(--u) * 74); }
+  .rs .rs-go { min-height: max(calc(var(--u) * 58), 44px); margin-top: calc(var(--u) * 26); padding: 0 max(calc(var(--u) * 32), 18px); font-size: max(calc(var(--u) * 22), 16px); }
+  .rs-hint { right: auto; left: calc(50cqw + var(--u) * 155); bottom: auto; top: calc(var(--H) - var(--u) * 90); max-width: calc(var(--u) * 560); padding-block: max(calc(var(--u) * 8), 6px); font-size: max(calc(var(--u) * 19), 15px); }
+  .rs-hint::after { right: auto; left: calc(var(--u) * 60); bottom: auto; top: calc(var(--u) * -6); }
   .rs-switch { --sh: calc(var(--u) * 124); left: calc(50cqw + var(--u) * 155); top: calc(var(--H) - var(--u) * 224.9); }
   .rs-wifi { left: calc(50cqw + var(--u) * 438); top: calc(var(--H) - var(--u) * 230.9); width: calc(var(--u) * 148); height: calc(var(--u) * 123); }
   .rs-seat { --w: calc(var(--u) * 820); --clip-h: calc(var(--u) * 111); top: calc(var(--seat-y) + var(--u) * 26); }
@@ -205,6 +217,20 @@
 .rs[data-offline] .rs-press { background: var(--color-muted); color: var(--color-bg); font-size: max(0.8em, 14px); line-height: 1.2; }
 .rs[data-offline] :is(.rs-length, .rs-clip, .rs-bar) { display: none; }
 .rs[data-offline] .rs-watch { cursor: default; }
+/* On a computer the words say Wi-Fi, so it is a Wi-Fi switch: on, at the right, until the Wi-Fi goes. */
+@media (hover: hover) and (pointer: fine) {
+  .rs-on-phone { display: none; }
+  .rs-on-computer { display: inline; }
+  .rs-switch { --way: -1; }
+  .rs-switch-on { background: var(--color-citron); }
+  .rs-switch-on.rs-on { opacity: 1; }
+  .rs[data-offline] .rs-switch-on.rs-on { opacity: 0; }
+  .rs-knob { transform: none; }
+  .rs[data-offline] .rs-knob { transform: translateX(calc(var(--throw) * -1)); }
+  .rs-knob .rs-knob-wifi { fill: none; stroke: var(--color-muted); stroke-width: 13; stroke-linecap: round; }
+  .rs-go:hover { translate: 0 -2px; background: var(--color-citron); color: var(--rs-ink); }
+}
+
 /* The full video is on: it has the screen to itself. */
 .rs[data-watching] :is(.rs-below) { visibility: hidden; }
 
@@ -259,7 +285,7 @@
     /* The lines light on a cue and fade in time, a third of a second. Browsers without style
        queries keep them shown. */
     :is(.rs-line-works, .rs-line-ask, .rs-line-keep) { transition: opacity 0.3s var(--ease-out); }
-    @container not style(--rs-works: 1) { .rs-line-works { opacity: 0; } }
+    @container not style(--rs-works: 1) { .rs-line-works { opacity: 0; } .rs-go:not(:focus-visible) { pointer-events: none !important; } } /* over the scroll's own pointer-events */
     @container not style(--rs-ask: 1) { .rs-line-ask { opacity: 0; } }
     @container not style(--rs-keep: 1) { .rs-line-keep { opacity: 0; } }
 

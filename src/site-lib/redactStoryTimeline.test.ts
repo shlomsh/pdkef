@@ -30,6 +30,15 @@ describe('the Redact story, one thing at a time', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
+  it('takes presses on the switch only while the night is the scene, and leaves the tab order after it', () => {
+    const { live } = storyTracks();
+    const at = (tick: number) => live.filter(([start]) => start <= tick).at(-1)![1];
+    expect(at(M.pull[0])).toContain('pointer-events: auto');
+    expect(at(M.pull[1])).toContain('pointer-events: none');
+    expect(at(M.pull[1])).toContain('visibility: visible');
+    expect(at(M.play)).toContain('visibility: hidden');
+  });
+
   it('looks down before the tray opens, so it opens in the middle of the window, not under its edge', () => {
     const { tilt } = storyTracks();
     const before = tilt.filter(([tick]) => tick <= M.fold[0]).at(-1)!;

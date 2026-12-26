@@ -8,7 +8,7 @@ script), [`redactStory.css`](../src/components/tool-page/redactStory.css) (shape
 
 ## The story
 
-1. **Night.** The hoopoe's crest opens feather by feather, his bill taps the airplane mode switch twice,
+1. **Night.** The hoopoe's crest opens feather by feather, his bill taps the switch twice,
    "It still works." lights, and his sunglasses drop. The switch and the Wi-Fi signal show the visitor's
    real connection the whole time.
 2. **The seat in front.** The night shrinks and turns out to be a film on an airplane seat. The cabin
@@ -49,9 +49,19 @@ under the other, finished, with the brush halfway along the word.
 
 The scroll never turns the switch: the first build did, so the scene looked the same with Wi-Fi on or off.
 When the connection drops, the switch turns, the Wi-Fi goes out arc by arc, and coming back online
-reverses it, wherever the scroll stands. Offline the screen says the video needs Wi-Fi and the PDF does not. The
-heading says "You're offline right now. It still works." only when a worker controls the page (MEM-39),
-so this page does not also render `OfflineProof`, nor the small airplane line above it.
+reverses it, wherever the scroll stands. Offline the screen says the video needs Wi-Fi and the PDF does not.
+
+Few people turn their connection off because a page asks, so the scene helps:
+
+- **It names what they have.** A phone reads "Turn on airplane mode", a computer (a mouse, by media query)
+  "Turn off your Wi-Fi", with a Wi-Fi switch that is on until the Wi-Fi goes.
+- **The switch answers a press.** It springs back and says where theirs is
+  ([`offlineHint.ts`](../src/site-lib/offlineHint.ts), by system).
+- **It leads to the tool.** "Choose file" goes up to the tool with the file picker open. It is outlined while
+  online, so nobody has to touch their Wi-Fi, and solid once "You're offline. Now open a PDF." is true.
+
+That heading shows only when a worker controls the page (MEM-39), or on the dev server. This page does not
+also render `OfflineProof`, nor the small airplane line above it.
 
 ## Hazards met here
 

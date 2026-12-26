@@ -8,6 +8,13 @@ async function expectPoster(cover) {
   await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 }
 
+/** Scrolls to a share of the story's pin. */
+const toShare = (page, share) => page.evaluate((at) => {
+  const track = document.querySelector('.rs-track');
+  const stage = document.querySelector('.rs-stage');
+  window.scrollTo({ top: track.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top) + (track.offsetHeight - stage.offsetHeight) * at, behavior: 'instant' });
+}, share);
+
 const WHILE_IT_PLAYS = 33 / 76; // redactStoryTimeline.ts: between `play` and `back`
 
 // SEO-59, PDK-266: the video plays on the seat screen of the scroll story. Nothing reaches the
@@ -27,14 +34,9 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await page.goto('/redact/');
   const screen = page.locator('[data-tool-video]');
   const watch = screen.getByRole('button', { name: /^Watch how it works/ });
-  const toShare = (share) => page.evaluate((at) => {
-    const track = document.querySelector('.rs-track');
-    const stage = document.querySelector('.rs-stage');
-    window.scrollTo({ top: track.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top) + (track.offsetHeight - stage.offsetHeight) * at, behavior: 'instant' });
-  }, share);
 
   // In the night the button is behind the picture and takes no press.
-  await toShare(0.1);
+  await toShare(page, 0.1);
   await expect(watch).toHaveCSS('pointer-events', 'none');
   await expect(page.locator('.rs-stage')).toHaveCSS('position', 'sticky');
 
@@ -43,26 +45,27 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await expect(watch).toHaveCSS('pointer-events', 'auto');
   await expect(watch).toBeInViewport();
 
-  await toShare(WHILE_IT_PLAYS);
+  await toShare(page, WHILE_IT_PLAYS);
   await expectPoster(screen);
   await expect.poll(() => screen.locator('video').evaluate((v) => !v.paused && v.currentTime > 0)).toBe(true);
   expect(playerRequests).toEqual([]);
 
-  // Offline, the button says why it does nothing. The night's switch and Wi-Fi are the real ones.
+  // Offline, the button says why it does nothing. The night's switch and Wi-Fi are the real ones:
+  // on a computer it is a Wi-Fi switch, on until the Wi-Fi goes.
   const signal = page.locator('.rs-w3');
   const switchOn = page.locator('.rs-switch-on');
   await expect(signal).toHaveCSS('opacity', '1');
-  await expect(switchOn).toHaveCSS('opacity', '0');
+  await expect(switchOn).toHaveCSS('opacity', '1');
   await page.context().setOffline(true);
   await expect(screen.getByRole('button', { name: /^This one needs Wi-Fi/ })).toBeVisible();
   await expect(signal).toHaveCSS('opacity', '0.2');
-  await expect(switchOn).toHaveCSS('opacity', '1');
+  await expect(switchOn).toHaveCSS('opacity', '0');
   await page.context().setOffline(false);
   await expect(signal).toHaveCSS('opacity', '1');
 
   // Pressed from the night, where it still has the keyboard, it never plays unseen.
   await watch.focus();
-  await toShare(0.1);
+  await toShare(page, 0.1);
   const playerResponded = page.waitForResponse('https://www.youtube-nocookie.com/**');
   await page.keyboard.press('Enter');
   await expect(page.locator('.rs-film')).toHaveCSS('opacity', '0');
@@ -72,6 +75,22 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
   await playerResponded;
   expect(playerRequests).toHaveLength(1);
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+});
+
+// PDK-266: nobody can turn their Wi-Fi off from a page, so the switch says where theirs is, and the
+// way on to the tool is right there.
+test('the night answers a press on the switch, and its button opens the file picker', async ({ page }) => {
+  await page.goto('/redact/');
+  await waitForIsland(page);
+  await toShare(page, 0.2);
+  await expect(page.getByRole('heading', { name: /^Turn off your Wi-Fi/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Show me how to go offline' }).click();
+  await expect(page.locator('.rs-hint')).toHaveText(/^This one's yours to flip\./);
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.rs-go').click();
+  await chooser;
+  await expect(page.locator('#app')).toBeInViewport();
 });
 
 test('the home video is a card after The O, and plays in place', async ({ page }) => {
