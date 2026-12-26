@@ -145,7 +145,7 @@ today's phone first-viewport behaviour; it picks up the basics and the verb only
 | PDF to Image | a page lifts and becomes a photo print | pitch only |
 | Compress Image | a photo settles smaller | pitch only |
 | Sign | a field types a name, then a signature writes along its line | HERO-05, built |
-| Redact | the practice letter's photo blurs, then its private lines go black (English, PDK-271); elsewhere a frosted box blurs two lines, then a footer watermark is whited out | built |
+| Redact | the practice letter's photo blurs, then its private lines go black (PDK-271) | built |
 
 - **Built (2026-10-15):** Merge, Image to PDF, Unlock or Protect and Edit Pages, each in
   `src/tools/<tool>/verb/` with a unit test. The shared pieces are in `src/shell/verb/` (`VerbStage` and
@@ -358,8 +358,9 @@ file of your own, a document we already made, and a demo that is easy to notice.
 - **One line of text.** A phone reads the rest of the h1, a computer that and Redact's own `line` (`practiceOffers.ts`). The
   h1 is in full sight at every width: its words were chosen for search, and Google reads the phone page. The intro is
   frozen (SEO-51), so it keeps every word and opens How it works instead.
-- **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
-- The layout is `quietFirstScreen.css`, emitted only on an English page with a practice offer, so no other tool carries it.
+- `/id/redact/` has the same screen without the demo: the video and the story are in English, and the player's frame is
+  allowed only on `/` and `/redact/`.
+- The layout is `quietFirstScreen.css`, emitted only on a page with a practice offer, so no other tool carries it.
 
 ### Sign and Highlight take it (PDK-271, 2026-12-26)
 
@@ -370,13 +371,12 @@ tools' demos later. `src/shell/practice/` holds the button the three share.
   (`npm run generate:practice-paper`), since a mark should have a column to stop at.
 - The airplane line, the privacy line, and the phone lines about Drive and the Files app are left out. The app bar still
   says "Works offline" and "On-device".
-- `/he/sign/` and `/id/sign/` keep the earlier first screen: the form is in English.
 
 ### Every other tool takes it (PDK-271, 2026-12-26)
 
 - `src/site-lib/practiceOffers.ts` holds each page's sheet words and practice files; the hero's line is the subhead's own first
   sentence and that the file stays, so the words a page is found for keep their place (Shlomi: no SEO regression). A page with a row there has the
-  screen, on its English edition only; the page passes the row's `practice` to its island, which passes it on in
+  screen; the page passes the row's `practice` to its island, which passes it on in
   `BasePdfTool`'s `empty`. That is all another tool needs.
 - The page tools and Compress share one made-up booklet, four views of a hill through a day; Images to PDF takes three of
   the views and Compress Image a large one (`npm run generate:practice-booklet`). Merge takes the letter and the form, Unlock
@@ -384,6 +384,12 @@ tools' demos later. `src/shell/practice/` holds the button the three share.
 - Scan's sheet on a phone leads with Start scanning, then the practice page, then the picker as a quiet link.
 - An own file wins over a practice one still on its way in every tool: the button asks `fileArrival.ts` whether files
   have come since the press.
+
+### The Hebrew and Indonesian editions (PDK-271, 2026-12-26)
+
+The same screen on all nine pages, with the words in `localizedWords` (`practiceOffers.ts`). The practice files stay in
+English (Shlomi). The hero line is the edition's own first sentence, so titles, h1s and intros are untouched; a new edition
+needs a row there, or its unit test fails.
 
 ## Open questions
 

@@ -4,14 +4,10 @@ import PdfRedactTool from '../tools/redact/PdfRedactTool.tsx';
 import WatchDemo from '../site-lib/WatchDemo.tsx';
 import { toolsBySlug } from '../data/tools.js';
 import { toolVideos } from '../data/toolVideos.js';
-import { practiceOffers } from '../site-lib/practiceOffers';
+import { letterPictureFor, practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['redact'];
-const practice = {
-  ...practiceOffers['redact'].practice,
-  picture: '/images/redaction-guide/hero-letter.svg',
-  alt: 'A practice letter with its private details covered.',
-};
+const practice = { ...practiceOffers['redact'].practice, ...letterPictureFor() };
 ---
 
 <ToolPageLayout tool={tool}>

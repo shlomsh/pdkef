@@ -135,8 +135,7 @@ const prePaintScript = `
 // link to the localized page where there is one and mark the rest EN.
 const editionPaths = locale === 'en' ? [] : await getPublishedEditionPaths(locale as any);
 const video = locale === 'en' ? toolVideos[tool.slug] : undefined;
-// The quiet first screen offers practice files in English, so only the English edition has it.
-const heroLine = locale === 'en' ? heroLineOf(tool) : undefined;
+const heroLine = heroLineOf(tool, locale);
 if (heroLine) registerInlineStyle(Astro.csp, quietFirstScreenStyle);
 // The one page-level exception for the player: a frame, made only when a person presses play.
 if (video) {

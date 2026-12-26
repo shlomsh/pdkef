@@ -17,7 +17,7 @@ import { ownAppTime, passAppTime } from './support/appTime.js';
 // Playwright may spread them across workers and shards.
 test.describe.configure({ mode: 'parallel' });
 
-const ROUTES = ['/merge/', '/split/', '/compress/', '/compress-image/', '/pdf-to-image/', '/image-to-pdf/', '/scan-to-pdf/', '/highlight-pdf/', '/unlock/', '/organize-pdf/', '/sign/', '/redact/'];
+const ROUTES = ['/merge/', '/split/', '/compress/', '/compress-image/', '/pdf-to-image/', '/image-to-pdf/', '/scan-to-pdf/', '/highlight-pdf/', '/unlock/', '/organize-pdf/', '/sign/', '/redact/', '/he/sign/'];
 // Compress joined the other tools' sheet on 2026-10-15: its quality choices moved to after a file is
 // picked, so the side-by-side compact column they needed is gone.
 const ALL_SIZES = new Set(['/merge/', '/image-to-pdf/', '/split/', '/sign/', '/compress/', '/compress-image/']);
@@ -214,12 +214,11 @@ for (const route of ['/merge/', '/split/', '/sign/', '/redact/']) {
 // Below 1024px the page stays stacked (the grid is 1024px and up): the verb stays small,
 // Choose files is on the first screen and nothing overflows sideways, checked after the verb's
 // last frame (Split's decks are widest once parted; at 390px they once scrolled the page 32px).
-for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false], ['/compress/', 900, 800, false], ['/split/', 900, 800, false], ['/split/', 390, 844, false], ['/he/split/', 390, 844, true]]) {
+for (const [route, width, height] of [['/merge/', 900, 800], ['/compress/', 900, 800], ['/split/', 900, 800], ['/split/', 390, 844], ['/he/split/', 390, 844]]) {
   test(`${route} stacks at ${width}x${height} with a short verb and Choose files in view`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, route);
-    // On a phone an edition without a practice offer has a grid too, its first screen's: one column, no desktop hero.
-    await expect.poll(() => page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display === 'grid'), { message: 'stage is a grid' }).toBe(stageIsGrid);
+    await expect.poll(() => page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display === 'grid'), { message: 'stage is a grid' }).toBe(false);
     const verb = await page.locator('[data-empty-state] div[aria-hidden="true"]').first().boundingBox();
     expect(verb.height, 'verb box height').toBeLessThanOrEqual(340);
     await expectInViewport(page, picker(page), 'Choose files');
@@ -235,10 +234,10 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
 
 // HERO-05: Sign and Redact carry the desktop first screen's markup at every width (the static HTML is
 // one document), so below 1024px each of its rules must be off: the stage stays a stack, the hero is
-// the row it always was (name and rest read as one inline line), the airplane line sits below the
-// card as on every other tool (HERO-08, SNG-24; the quiet first screen leaves it out), and the How it works link is hidden.
-// The English editors have the quiet phone first screen (below), so the Hebrew Sign stands for the phone row here.
-for (const [route, sizes] of [['/he/sign/', [[390, 844]]], ['/sign/', [[768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
+// the row it always was (name and rest read as one inline line), the quiet first screen leaves
+// the airplane line out, and the How it works link is hidden.
+// A phone has the quiet first screen (below).
+for (const [route, sizes] of [['/sign/', [[768, 1024], [1023, 768]]], ['/redact/', [[768, 1024], [1023, 768]]]]) {
   for (const [width, height] of sizes) {
     test(`${route} below the desktop first screen is unchanged at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -265,7 +264,7 @@ for (const [route, sizes] of [['/he/sign/', [[390, 844]]], ['/sign/', [[768, 102
       expect(probe.stacked, 'data-hero-stacked stays off').toBe(false);
       expect(probe.name, 'name span').toBe('inline');
       expect(probe.rest, 'rest span').toBe('inline');
-      expect(probe.note, 'the airplane line under the card').toBe(route === '/he/sign/');
+      expect(probe.note, 'no airplane line').toBe(false);
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
       expect(probe.how, 'How it works link').toBe('none');
@@ -275,7 +274,7 @@ for (const [route, sizes] of [['/he/sign/', [[390, 844]]], ['/sign/', [[768, 102
 
 // PDK-271: on a phone the whole offer is one screen: the name, the demo where there is one, one line, the picture, and
 // the two ways in, and nothing else. The picture takes what the words leave, so a wider font makes it shorter, never the words.
-for (const route of ['/redact/', '/sign/', '/highlight-pdf/', '/merge/', '/add-page-numbers-to-pdf/', '/scan-to-pdf/']) {
+for (const route of ['/redact/', '/sign/', '/highlight-pdf/', '/merge/', '/add-page-numbers-to-pdf/', '/scan-to-pdf/', '/he/compress/', '/id/redact/']) {
   test(`${route} on a phone shows the name, the picture and both ways in on one screen`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
     const page = await context.newPage();
@@ -635,80 +634,4 @@ test('/compress-image/ sheet asks for photos, not a PDF', async ({ page }) => {
   const sheet = page.locator('[data-empty-state]').first();
   await expect(sheet).toContainText('Drop photos here');
   await expect(sheet).not.toContainText('PDF');
-});
-
-// On an edition with no practice offer, at 640px and under, the tool card is the first screen: the name, one line, then the card, whose foot
-// sits one gutter above the fold at any height, the verb's band taking what is spare. The description is
-// reordered below it (still in the page, so still read and indexed). Real rects and a real coarse pointer,
-// so not a jsdom matter. 375x560 is an iPhone SE with Safari's toolbars showing.
-const GUTTER = 16;
-const phoneProbe = () => {
-  const R = (e) => e.getBoundingClientRect();
-  const on = [...document.querySelectorAll('[data-empty-state] label')].filter((l) => l.getClientRects().length);
-  const line = document.querySelector('[data-hero-line]');
-  const band = R(document.querySelector('[data-verb-band]'));
-  const verb = R(document.querySelector('[data-verb-band] > *'));
-  const card = R(document.querySelector('[data-empty-state]'));
-  return {
-    labels: on.map((l) => l.textContent.trim()),
-    lowestControl: Math.max(...on.map((l) => R(l).bottom)),
-    lineRows: (() => { const r = document.createRange(); r.selectNodeContents(line); return r.getClientRects().length; })(),
-    lineBottom: R(line).bottom,
-    card: { top: card.top, bottom: card.bottom, left: card.left, right: card.right },
-    band: { left: band.left, right: band.right, top: band.top, height: band.height },
-    // Height-bound, centred both ways. It may be wider than the band: the scene draws in its middle 70%.
-    verbInBand: verb.top >= band.top - 0.5 && verb.bottom <= band.bottom + 0.5 && Math.abs((verb.left + verb.right) - (band.left + band.right)) <= 1,
-    verbHeight: verb.height,
-    subTop: R(document.querySelector('[data-hero-sub]')).top,
-    noteTop: R(document.querySelector('[data-airplane-note]')).top,
-    h1: document.querySelector('h1').textContent,
-    heading: document.querySelector('[data-empty-state] .drag-heading, [data-empty-state] p strong')?.checkVisibility() ?? false,
-    scrollsSideways: document.documentElement.scrollWidth > innerWidth,
-  };
-};
-
-test.describe('phone first screen', () => {
-  test.use({ viewport: { width: 375, height: 560 }, hasTouch: true, isMobile: true });
-
-  for (const [width, height] of [[375, 560], [390, 844]]) {
-    test(`/he/compress/ fills the screen at ${width}x${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await open(page, '/he/compress/');
-      const probe = await page.evaluate(phoneProbe);
-      expect(probe.labels).toEqual(['בחירת קובץ']);
-      expect(probe.lowestControl, 'the way in is on screen').toBeLessThanOrEqual(height);
-      expect(Math.abs(probe.card.bottom - (height - GUTTER)), 'the card ends one gutter above the fold').toBeLessThanOrEqual(1);
-      expect(probe.lineRows, 'the hero line is one line').toBe(1);
-      expect(probe.lineBottom, 'the line sits above the card').toBeLessThanOrEqual(probe.card.top);
-      expect(probe.band.top, 'the band starts at the card top').toBe(probe.card.top);
-      expect(probe.band.left, 'the band runs edge to edge').toBe(probe.card.left);
-      expect(probe.band.right, 'the band runs edge to edge').toBe(probe.card.right);
-      expect(probe.verbInBand, 'the verb fits its band').toBe(true);
-      expect(probe.verbHeight, 'the verb stays a hook, not a thumbnail').toBeGreaterThanOrEqual(120);
-      expect(probe.subTop, 'the description sits below the card').toBeGreaterThanOrEqual(probe.card.bottom);
-      expect(probe.noteTop, 'the airplane line follows the description').toBeGreaterThan(probe.subTop);
-      expect(probe.h1, 'the h1 stays whole').toBe('כיווץ קובץ PDF ל-100KB בחינם: הקטנת גודל קובץ');
-      expect(probe.heading, 'no drop heading on a touch screen').toBe(false);
-      expect(probe.scrollsSideways, 'sideways scroll').toBe(false);
-    });
-  }
-
-  // Merge's own condensed hero changes the card's height.
-  for (const route of ['/he/merge/']) {
-    test(`${route} fills the screen too`, async ({ page }) => {
-      await open(page, route);
-      const probe = await page.evaluate(phoneProbe);
-      expect(probe.lowestControl).toBeLessThanOrEqual(560);
-      expect(Math.abs(probe.card.bottom - (560 - GUTTER)), 'card foot').toBeLessThanOrEqual(1);
-      expect(probe.scrollsSideways, 'sideways scroll').toBe(false);
-    });
-  }
-
-  test('a loaded tool leaves the phone first screen for its own folded hero', async ({ page }) => {
-    await open(page, '/compress/');
-    await page.locator('[data-empty-state] input[type="file"]').setInputFiles({ name: 'num-1.pdf', mimeType: 'application/pdf', buffer: PDF });
-    await expect(page.locator('[data-tool-shell], [data-tool-loaded]').first()).toBeVisible({ timeout: 20_000 });
-    expect(await page.locator('.tool-hero').evaluate((el) => getComputedStyle(el).display)).not.toBe('contents');
-    await expect(page.locator('[data-hero-line]')).toBeHidden();
-  });
 });

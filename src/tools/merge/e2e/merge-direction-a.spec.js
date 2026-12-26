@@ -167,31 +167,6 @@ test.describe('Chromium only', () => {
     await expect(first).toHaveAttribute('data-rotation', '90');
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   });
-
-  test('the phone subhead has no clipped last line at 375x812', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/he/merge/'); // the English phone hero has no subhead
-    await waitForIsland(page);
-
-    const sentences = page.locator('[data-hero-sub] [data-hero-sentence]');
-    const total = await sentences.count();
-    const visible = [];
-    for (let i = 0; i < total; i += 1) {
-      if (await sentences.nth(i).isVisible()) visible.push(i);
-    }
-    // MERGE-06: on a phone, every sentence after the first is hidden outright
-    // (never line-clamped, which cut a sentence mid-word) - exactly one
-    // sentence remains, and it must be a whole thought, not a fragment.
-    expect(visible).toHaveLength(1);
-    const text = (await sentences.nth(visible[0]).innerText()).trim();
-    expect(text.endsWith('.')).toBe(true);
-
-    const sub = page.locator('[data-hero-sub]');
-    const [scrollHeight, clientHeight] = await sub.evaluate((el) => [el.scrollHeight, el.clientHeight]);
-    // No overflow clipping: the visible sentence's own box is not cut short by
-    // a fixed-height ancestor.
-    expect(scrollHeight).toBe(clientHeight);
-  });
 });
 
 /* Reported by Shlomi (2026-09-13): at 375px, after a reload, no thumbnails.
