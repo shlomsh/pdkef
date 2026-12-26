@@ -167,8 +167,11 @@ test('dragging over the page lights the stage', async ({ page }) => {
     return d;
   });
   const shadow = () => page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).boxShadow);
-  await page.locator('h1').first().dispatchEvent('dragenter', { dataTransfer: dt });
-  await expect.poll(shadow).toContain('inset');
+  // The tool listens a frame after it hydrates, so the drag comes again until it is heard. The leave below ends them all.
+  await expect.poll(async () => {
+    await page.locator('h1').first().dispatchEvent('dragenter', { dataTransfer: dt });
+    return shadow();
+  }).toContain('inset');
   await page.locator('h1').first().dispatchEvent('dragleave', { dataTransfer: dt });
   await expect.poll(shadow).not.toContain('inset');
 });
