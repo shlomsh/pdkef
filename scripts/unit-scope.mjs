@@ -368,9 +368,9 @@ export const WIDEN_RULES = [
   },
   {
     id: 'localized-tools-content',
-    reason: 'toolsH1Name.test.js and localizedToolPage.test.js walk src/content/localized-tools/',
+    reason: 'toolsH1Name.test.js, localizedToolPage.test.js and practiceOffers.test.ts walk src/content/localized-tools/',
     match: (f) => f.startsWith('src/content/localized-tools/'),
-    tests: ['src/i18n/toolsH1Name.test.js', 'src/site-lib/localizedToolPage.test.js'],
+    tests: ['src/i18n/toolsH1Name.test.js', 'src/site-lib/localizedToolPage.test.js', 'src/site-lib/practiceOffers.test.ts'],
   },
   {
     id: 'api-folder',

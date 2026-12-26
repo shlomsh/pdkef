@@ -46,7 +46,7 @@ interface PdfRedactToolProps {
   shellMessages?: Partial<ShellMessages>;
   /** Offered to someone new, on the English page only. */
   video?: OfferedVideo;
-  /** The letter the empty sheet draws and offers to open, on the English page only: it is in English. */
+  /** The letter the empty sheet draws and offers to open. It is in English on every edition. */
   practice?: PracticeOffer & { picture: string; alt: string };
 }
 

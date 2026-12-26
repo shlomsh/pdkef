@@ -2,10 +2,10 @@ import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { PRACTICE_DOCUMENTS } from './sampleDocument';
 
 /**
- * What each English tool page lets a person try it on. A tool here has the quiet first screen
+ * What each tool page lets a person try it on. A tool here has the quiet first screen
  * (ToolStage.astro): `heroLineOf` in the hero, where the whole subhead opens How it works instead, and the
- * offer on its empty sheet, which the page passes to its island as `practice`. The files are in English or show
- * English pages, so the other editions keep the earlier first screen.
+ * offer on its empty sheet, which the page passes to its island as `practice`. The files are in English on every
+ * edition; the words around them are the edition's own (`localizedWords` below).
  */
 interface ToolOffer {
   /** What the hero says after the first sentence of the subhead. */
@@ -64,8 +64,70 @@ export const practiceOffers: Record<string, ToolOffer> = {
   redact: { ...offer(FILE_STAYS, 'Drop a PDF or picture here', 'this letter', LETTER), line: `Cover what is private. ${FILE_STAYS}` },
 };
 
+interface OfferWords {
+  stays: string;
+  action: string;
+  drop: string;
+}
+
+const HE_STAYS = 'הקובץ נשאר אצלכם במכשיר.';
+const ID_STAYS = 'File Anda tetap di perangkat Anda.';
+
+/** The other editions' words for the same files. A new edition of a tool needs its row here (practiceOffers.test.ts). */
+const localizedWords: Record<string, { failed: string; failedMany: string; dropNote: string; tools: Record<string, OfferWords> }> = {
+  he: {
+    failed: 'קובץ התרגול לא נטען. נסו שוב, או בחרו קובץ משלכם.',
+    failedMany: 'קובצי התרגול לא נטענו. נסו שוב, או בחרו קבצים משלכם.',
+    dropNote: 'אפשר לשחרר בכל מקום בדף.',
+    tools: {
+      merge: { stays: 'הקבצים נשארים אצלכם במכשיר.', action: 'נסו על הקבצים האלה', drop: 'גררו לכאן קבצי PDF או תמונות' },
+      split: { stays: HE_STAYS, action: 'נסו על העמודים האלה', drop: 'גררו לכאן קובץ PDF' },
+      'pdf-to-image': { stays: HE_STAYS, action: 'נסו על העמודים האלה', drop: 'גררו לכאן קובץ PDF' },
+      compress: { stays: HE_STAYS, action: 'נסו על ה-PDF הזה', drop: 'גררו לכאן PDF או תמונה' },
+      'image-to-pdf': { stays: 'התמונות נשארות אצלכם במכשיר.', action: 'נסו על התמונות האלה', drop: 'גררו לכאן תמונות' },
+      sign: { stays: 'המסמך נשאר אצלכם במכשיר.', action: 'נסו על הטופס הזה', drop: 'גררו לכאן קובץ PDF' },
+    },
+  },
+  id: {
+    failed: 'File latihan gagal dimuat. Coba lagi, atau pilih file Anda sendiri.',
+    failedMany: 'File latihan gagal dimuat. Coba lagi, atau pilih file Anda sendiri.',
+    dropNote: 'Bisa dilepas di mana saja di halaman ini.',
+    tools: {
+      compress: { stays: ID_STAYS, action: 'Coba dengan PDF ini', drop: 'Letakkan PDF atau gambar di sini' },
+      sign: { stays: 'Dokumen Anda tetap ada di perangkat Anda.', action: 'Coba dengan formulir ini', drop: 'Letakkan PDF di sini' },
+      redact: { stays: ID_STAYS, action: 'Coba dengan surat ini', drop: 'Letakkan PDF atau gambar di sini' },
+    },
+  },
+};
+
+/** One edition's offer, or undefined where that edition has no words for it: it then keeps the earlier first screen. */
+export function offerFor(slug: string, locale = 'en'): ToolOffer | undefined {
+  const english = practiceOffers[slug];
+  if (locale === 'en' || !english) return english;
+  const edition = localizedWords[locale];
+  const words = edition?.tools[slug];
+  if (!words) return undefined;
+  const { files } = english.practice;
+  return {
+    stays: words.stays,
+    practice: { files, action: words.action, drop: words.drop, dropNote: edition.dropNote, failed: files.length > 1 ? edition.failedMany : edition.failed },
+  };
+}
+
+const letterAlt: Record<string, string> = {
+  en: 'A practice letter with its private details covered.',
+  id: 'Surat latihan dengan data pribadi yang sudah ditutupi.',
+};
+
+/** The picture Redact's sheet draws of its practice letter. */
+export function letterPictureFor(locale = 'en'): { picture: string; alt: string } {
+  const alt = letterAlt[locale];
+  if (!alt) throw new Error(`The practice letter has no description in ${locale}: add one to letterAlt`);
+  return { picture: '/images/redaction-guide/hero-letter.svg', alt };
+}
+
 /** The words the subhead opens with keep their place in the hero, so what a page is found for is still said first. */
-export function heroLineOf({ slug, subhead }: { slug: string; subhead: string }): string | undefined {
-  const row = practiceOffers[slug];
+export function heroLineOf({ slug, subhead }: { slug: string; subhead: string }, locale = 'en'): string | undefined {
+  const row = offerFor(slug, locale);
   return row && (row.line ?? `${subhead.split('. ')[0]}. ${row.stays}`);
 }

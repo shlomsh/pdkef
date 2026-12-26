@@ -27,6 +27,7 @@ import { documentationPath } from '../i18n/documentationLocales';
 import { getDocumentationShellMessages } from '../i18n/documentationMessages';
 import { getToolMessages, type ToolMessageSlug, type ToolMessagesFor } from './toolMessageRegistry';
 import { getShellMessages } from '#shell/shellMessages.ts';
+import { offerFor } from './practiceOffers';
 import { tools, toolsBySlug } from '../data/tools.js';
 
 export async function localizedToolPaths(toolSlug: string) {
@@ -83,7 +84,9 @@ async function loadLocalizedToolPageImpl(toolSlug: string, localeId: string, rou
       .filter(([, localized]) => published.has(localized)),
   );
 
-  return { toolSlug, context, tool, messages, stale, islandLocalized, shellMessages, toolMessages, handoffHrefs };
+  const practice = offerFor(toolSlug, context.effectiveLocale)?.practice;
+
+  return { toolSlug, context, tool, messages, stale, islandLocalized, shellMessages, toolMessages, handoffHrefs, practice };
 }
 
 /** Per-slug typing: the page's `toolMessages` is exactly that island's catalogue type. */
