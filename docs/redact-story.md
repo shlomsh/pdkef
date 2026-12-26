@@ -64,6 +64,14 @@ Few people turn their connection off because a page asks, so the scene helps:
 That heading shows only when a worker controls the page (MEM-39), or on the dev server. This page does not
 also render `OfflineProof`, nor the small airplane line above it.
 
+## The questions
+
+Below the story the FAQ goes back to its night (`RedactQuestions.astro`, styled by the `.rq` rules in
+`redactStory.css`). All answers start folded: eleven open ones, about 680 words, read as a wall. They are native
+`<details>`, so the text stays in the static HTML and nothing needs a script. Only the page with the story
+has this; the other tool pages keep `ToolFaqCard`. The stars keep off the words, and on a wide
+screen the heading stays in view and stops above the moon.
+
 ## Hazards met here
 
 - Safari draws a sliver of a panel turned exactly 90 degrees, so the latch and the tray are also hidden

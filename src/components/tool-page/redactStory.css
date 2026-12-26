@@ -238,6 +238,49 @@
 
 @keyframes rs-turn { 40% { translate: 3.4px 0; } }
 
+/* The questions below the story (RedactQuestions.astro), back in its night. */
+.rq { margin: clamp(4rem, 9vw, 7rem) 0; color: var(--color-bg); }
+.rq .rs-cap { background: none; }
+.rq-night { position: relative; margin-top: -1px; overflow-x: clip; background: var(--color-night); }
+.rq .rq-sky { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; width: auto; height: auto; }
+.rq-wide { display: none; }
+.rq-moon { position: absolute; right: 1.4rem; top: -0.9rem; width: 5.2rem; }
+.rq-lay { position: relative; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+.rq-tag { display: block; margin-bottom: 0.9rem; color: var(--color-citron); font-size: 1rem; font-weight: 700; }
+.rq h2 { max-width: 7em; margin: 0; font-size: clamp(2.9rem, 13vw, 3.6rem); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
+.rq-list { margin-top: 2.25rem; }
+.rq .faq-item { border-top: 1px solid color-mix(in srgb, var(--color-surface) 20%, transparent); }
+.rq .faq-item:last-child { border-bottom: 1px solid color-mix(in srgb, var(--color-surface) 20%, transparent); }
+.rq summary { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; min-height: 3.75rem; padding: 0.75rem 0; box-sizing: border-box; list-style: none; cursor: pointer; }
+.rq summary::-webkit-details-marker { display: none; }
+.rq summary:focus-visible { outline: 3px solid var(--color-citron); outline-offset: 4px; border-radius: 4px; }
+.rq h3 { margin: 0; font-size: 1.15rem; line-height: 1.3; letter-spacing: -0.02em; font-weight: 700; color: inherit; transition: color 0.2s; }
+.rq summary i { position: relative; flex: none; width: 1.1rem; aspect-ratio: 1; color: var(--color-citron); }
+.rq summary i::before, .rq summary i::after { content: ''; position: absolute; inset: calc(50% - 1.5px) 0; border-radius: 2px; background: currentColor; transition: rotate 0.3s var(--ease-out); }
+.rq summary i::after { rotate: 90deg; }
+.rq [open] summary i::after { rotate: 0deg; }
+.rq [open] h3 { color: var(--color-citron); }
+.rq .faq-item p { max-width: 62ch; margin: 0; padding: 0.1rem 2.5rem 1.5rem 0; font-size: 1.05rem; line-height: 1.6; color: color-mix(in srgb, var(--color-bg) 86%, var(--color-night)); }
+@media (hover: hover) { .rq summary:hover h3 { color: var(--color-citron); } }
+@media (prefers-reduced-motion: no-preference) {
+  .rq { interpolate-size: allow-keywords; }
+  .rq details::details-content { height: 0; overflow: clip; transition: height 0.3s var(--ease-out), content-visibility 0.3s allow-discrete; }
+  .rq details[open]::details-content { height: auto; }
+}
+/* Beside the moon: the heading stays in view while the list goes by. */
+@media (min-width: 1000px) {
+  .rq-lay { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4.5rem; padding: 4.5rem 2.5rem 7rem; }
+  .rq-night { overflow: clip; }
+  .rq-narrow { display: none; }
+  .rq-wide { display: block; }
+  .rq-head { position: sticky; top: 8rem; align-self: start; margin-bottom: 25rem; } /* it stops above the moon */
+  .rq h2 { font-size: clamp(3.6rem, 5.1vw, 4.6rem); }
+  .rq-list { margin-top: 0.4rem; }
+  .rq summary { min-height: 4.4rem; }
+  .rq h3 { font-size: 1.4rem; }
+  .rq-moon { right: auto; top: auto; left: calc(50% - 45rem); bottom: -8rem; width: 35rem; }
+}
+
 /* Motion: the stage pins and the scenes lie on top of each other. The query is repeated in
    redactStoryTimeline.ts. A phone on its side is too short for the scenes, so it stays still. */
 @supports (animation-timeline: view()) {
