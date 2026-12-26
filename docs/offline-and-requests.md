@@ -116,8 +116,9 @@ How the rule was applied:
 
 **Late-found scripts are named in the page (PDK-268).** `scripts/preloadLateScripts.mjs` adds a `modulepreload`
 link on each tool page for the shared scripts its tool imports, so they start with the tool's file, not after it.
-The same requests, only sooner: in the lab (2026-12-26) Redact responded 23% sooner on desktop and 10% on a slow
-phone. Only the files the page does not name already; preloading all of them delayed the first paint by 0.2 to 0.4 s.
+The same requests, only sooner: in the lab (2026-12-26, two rounds) Redact responded 10 to 23% sooner on desktop
+and 6 to 10% on a slow phone, for a first paint up to 0.25 s later there. Only the files the page does not name
+already; preloading all of them delayed the first paint by 0.2 to 0.4 s.
 
 Where the rule said no:
 
