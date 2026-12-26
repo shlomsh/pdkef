@@ -58,27 +58,6 @@ export default function DropzoneEmptyState({
   action, actionLeads = false, pickLabel, band,
 }: DropzoneEmptyStateProps) {
   const [isDragOver, setIsDragOver] = useState(false);
-  // `false` on the server and on this component's first client render, same
-  // agreement `recents` makes in FileDropzone.tsx and for the same reason:
-  // the server has no `navigator` to check, so deciding this from the render
-  // body (or a useState initializer that reads it) would make the client's
-  // first render disagree with the server's markup, and Preact repairs that
-  // mismatch by keeping the server's node and appending its own rather than
-  // replacing it. Only the mount effect below may read `navigator`.
-  const [isIOS, setIsIOS] = useState(false);
-  const [isPhone, setIsPhone] = useState(false);
-
-  useEffect(() => {
-    if (!showIosFilesHint) return;
-    setIsIOS(isIOSDevice(typeof navigator === 'undefined' ? undefined : navigator));
-  }, [showIosFilesHint]);
-
-  useEffect(() => {
-    if (!showCloudDriveHint) return;
-    const nav = typeof navigator === 'undefined' ? undefined : navigator;
-    setIsPhone(isIOSDevice(nav) || isAndroidDevice(nav));
-  }, [showCloudDriveHint]);
-
   const defaultHeading = message ?? (multiple ? messages.dropHereMany : messages.dropHereOne);
   // A tool's drag-and-paste wording only suits widths that have a pointer and a
   // keyboard; phones keep the plain message. Both are server-rendered and CSS
@@ -148,15 +127,7 @@ export default function DropzoneEmptyState({
     </p>
   );
 
-  const hints = (
-    <>
-      {isIOS && (
-        <p class={styles['ios-files-hint']}>{messages.iosFilesHint}</p>
-      )}
-
-      {isPhone && <CloudDriveHint messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} />}
-    </>
-  );
+  const hints = <PhoneHints messages={messages} pickWords={pickWords} aboutPdfs={!pickLabel && accept.includes('pdf')} ios={showIosFilesHint} cloudDrive={showCloudDriveHint} />;
 
   return (
     <div
@@ -218,6 +189,45 @@ function FilePlusIcon() {
       <rect x="16" y="26" width="22" height="16" rx="3" class={`${styles['dz-page']} ${styles['dz-page-front']}`} />
       <path d="M23 30v8M27 34h-8" class={styles['dz-plus']} />
     </svg>
+  );
+}
+
+interface PhoneHintsProps {
+  messages: ShellMessages;
+  pickWords: string;
+  aboutPdfs: boolean;
+  ios: boolean;
+  cloudDrive: boolean;
+}
+
+/** The sheet's lines for a phone, decided once the page runs. */
+function PhoneHints({ messages, pickWords, aboutPdfs, ios, cloudDrive }: PhoneHintsProps) {
+  // `false` on the server and on this component's first client render, same
+  // agreement `recents` makes in FileDropzone.tsx and for the same reason:
+  // the server has no `navigator` to check, so deciding this from the render
+  // body (or a useState initializer that reads it) would make the client's
+  // first render disagree with the server's markup, and Preact repairs that
+  // mismatch by keeping the server's node and appending its own rather than
+  // replacing it. Only the mount effect below may read `navigator`.
+  const [isIOS, setIsIOS] = useState(false);
+  const [isPhone, setIsPhone] = useState(false);
+
+  useEffect(() => {
+    if (!ios) return;
+    setIsIOS(isIOSDevice(typeof navigator === 'undefined' ? undefined : navigator));
+  }, [ios]);
+
+  useEffect(() => {
+    if (!cloudDrive) return;
+    const nav = typeof navigator === 'undefined' ? undefined : navigator;
+    setIsPhone(isIOSDevice(nav) || isAndroidDevice(nav));
+  }, [cloudDrive]);
+
+  return (
+    <>
+      {isIOS && <p class={styles['ios-files-hint']}>{messages.iosFilesHint}</p>}
+      {isPhone && <CloudDriveHint messages={messages} pickWords={pickWords} aboutPdfs={aboutPdfs} />}
+    </>
   );
 }
 

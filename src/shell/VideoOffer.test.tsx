@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
-import { toolVideos } from '../../../data/toolVideos.js';
-import { eventsFrom, SINK_HOST } from '../../../test/support/sinkEvents.ts';
-import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
+import { toolVideos } from '../data/toolVideos.js';
+import { eventsFrom, SINK_HOST } from '../test/support/sinkEvents.ts';
+import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import VideoOffer from './VideoOffer.tsx';
 
 const video = toolVideos.redact;

@@ -19,7 +19,7 @@ import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
 import DoneStrip from '#shell/DoneStrip.tsx';
-import type { OfferedVideo } from './VideoOffer.tsx';
+import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { reportVideoPlayed } from '#lib/telemetry/productAnalytics.ts';
 import type { AnalyticsTool, VideoPlace } from '#lib/telemetry/usageEventSchema.ts';
-import { useModalDialog } from '#shell/useModalDialog.ts';
+import { useModalDialog } from './useModalDialog.ts';
 import styles from './VideoOffer.module.css';
 
 /** What a tool's entry in src/data/toolVideos.js gives the offer. */

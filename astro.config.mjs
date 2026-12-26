@@ -66,6 +66,8 @@ function entryKind(id) {
   if (SITE_WIDE_ENTRY.test(id)) return 'site';
   if (/DriveOpen/.test(id)) return 'drive';
   if (/OpenWithChooser/.test(id)) return 'open';
+  // On /redact/ only, so its code stays in Redact's file and out of the one every island page loads (PDK-267).
+  if (/WatchDemo/.test(id)) return 'redact';
   return HOME_ENTRY.test(id) ? 'home' : 'widgets';
 }
 

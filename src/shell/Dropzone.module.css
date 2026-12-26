@@ -161,7 +161,6 @@
   min-height: 3.25rem;
   margin-top: 0;
   padding-inline: 1.75rem;
-  font-size: 1.0625rem;
 }
 
 .band-hints .ios-files-hint {
@@ -193,7 +192,7 @@
   }
 
   .band-row .dropzone-text {
-    font-size: 0.97rem;
+    font-size: var(--type-ui-strong);
   }
 }
 

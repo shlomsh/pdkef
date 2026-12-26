@@ -1,6 +1,6 @@
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { Search, Eye } from 'lucide-preact';
-import VideoOffer, { type OfferedVideo } from './VideoOffer.tsx';
+import VideoOffer, { type OfferedVideo } from '#shell/VideoOffer.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
 import EditorToolStatus from '#editor-ui/EditorToolStatus.tsx';
 import ArmHint from '#editor-ui/ArmHint.tsx';
