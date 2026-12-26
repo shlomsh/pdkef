@@ -19,14 +19,15 @@
  */
 export const DISPLAY_ONLY_FONTS = [
   {
-    file: 'CaveatDemo-Bold.ttf',
+    file: 'CaveatDemo-Bold.woff2',
     // The family already credited in THIRD_PARTY_LICENSES.md / /licenses/
     // (via FONT_MANIFEST) whose OFL 1.1 grant covers this file too - it is
     // the same upstream bytes, just subset.
     sourceFamily: 'Caveat',
     reason:
-      "A Latin-range (Basic Latin + Latin-1 Supplement + Latin Extended-A, " +
-      "plus common punctuation) subset of the bundled editor face " +
+      "A Latin-range (Basic Latin + Latin-1 Supplement, plus common " +
+      "punctuation) WOFF2 subset of the bundled editor face, without its " +
+      "alternate letterforms, " +
       "Caveat-Bold.ttf, built by scripts/fonts/build-demo-font-subset.py. " +
       "Declared under the CSS family name 'Caveat Demo' in " +
       "src/components/HeroDemo/HeroDemo.module.css and used only by the " +
