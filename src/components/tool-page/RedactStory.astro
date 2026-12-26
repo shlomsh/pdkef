@@ -254,6 +254,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const to = Number(watch.dataset.to);
     const watchLabel = watch.getAttribute('aria-label')!;
     const offlineLabel = find('.rs-press .rs-offline').textContent!;
+    const flip = find<HTMLButtonElement>('.rs-switch');
     const pinned = () => getComputedStyle(stage).position === 'sticky';
 
     // The switch and the Wi-Fi follow the real connection. Offline, the line sends people to the tool only when a
@@ -263,6 +264,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       story.toggleAttribute('data-offline', offline);
       story.toggleAttribute('data-works-offline', offline && (import.meta.env.DEV || !!navigator.serviceWorker?.controller));
       watch.setAttribute('aria-disabled', String(offline));
+      flip.setAttribute('aria-disabled', String(offline)); // there is nothing left to show how to do
       watch.setAttribute('aria-label', offline ? offlineLabel : watchLabel);
     };
     window.addEventListener('online', showNetwork);
@@ -271,20 +273,25 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     showNetwork();
 
     // A page cannot turn anyone's Wi-Fi off, so a pressed switch springs back and says where theirs is.
-    const flip = find<HTMLButtonElement>('.rs-switch');
     flip.addEventListener('click', () => {
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const way = getComputedStyle(flip).getPropertyValue('--way');
+        // Offline the knob rests at the other end, so it springs the other way.
+        const way = Number(getComputedStyle(flip).getPropertyValue('--way')) * (navigator.onLine ? 1 : -1);
         const to = (share: number) => `calc(var(--throw) * ${way} * ${share}) 0`;
         find('.rs-knob').animate({ translate: [to(0), to(0.75), to(-0.06), to(0)] }, { duration: 520, easing: 'ease-out' });
       }
-      if (navigator.onLine) find('.rs-hint').textContent = offlineHint(navigator);
+      if (navigator.onLine) find('.rs-hint').textContent = offlineHint(navigator, matchMedia('(hover: hover) and (pointer: fine)').matches);
     });
-    // Up to the tool with its file picker open. With a file already open there, only up to it.
+    // Up to the tool with its file picker open. With a file already open there, only up to it. The keyboard goes
+    // along, or the next Tab would throw the page back down here.
     find('.rs-go').addEventListener('click', (event) => {
       event.preventDefault();
       window.scrollTo({ top: 0, behavior: 'instant' });
-      document.querySelector<HTMLInputElement>('#app [data-empty-state] input[type="file"]')?.click();
+      const picker = document.querySelector<HTMLInputElement>('#app [data-empty-state] input[type="file"]');
+      const tool = document.querySelector<HTMLElement>('#app')!;
+      if (!picker) tool.tabIndex = -1;
+      (picker ?? tool).focus({ preventScroll: true });
+      picker?.click();
     });
 
     // How far the film shrinks to land on the seat's screen. redactStory.css works it out with

@@ -80,17 +80,45 @@ test('the Redact story plays its video on press only, inside the CSP', async ({ 
 // PDK-266: nobody can turn their Wi-Fi off from a page, so the switch says where theirs is, and the
 // way on to the tool is right there.
 test('the night answers a press on the switch, and its button opens the file picker', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 }); // short: the hint has the least room under the switch
   await page.goto('/redact/');
   await waitForIsland(page);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const go = page.locator('.rs-go');
+  const flip = page.locator('.rs-switch');
+
+  // Offline before the scroll gets to "It still works.": the way on is there, and a pressed switch stays in its pill.
+  await toShare(page, 5 / 76);
+  await expect(go).toHaveCSS('opacity', '0');
+  await page.context().setOffline(true);
+  await expect(page.getByRole('heading', { name: /Now open a PDF/ })).toBeVisible();
+  await expect(go).toHaveCSS('opacity', '1');
+  await expect(go).toHaveCSS('pointer-events', 'auto');
+  await flip.click({ force: true });
+  expect(await flip.evaluate((button) => {
+    const knob = button.querySelector('.rs-knob');
+    for (const animation of knob.getAnimations()) {
+      if (animation instanceof CSSTransition) animation.finish();
+      else if (!(animation instanceof CSSAnimation)) { animation.pause(); animation.currentTime = 173; }
+    }
+    const [pill, dot] = [button, knob].map((el) => el.getBoundingClientRect());
+    return dot.left >= pill.left && dot.right <= pill.right;
+  })).toBe(true);
+  await page.context().setOffline(false);
+
   await toShare(page, 0.2);
   await expect(page.getByRole('heading', { name: /^Turn off your Wi-Fi/ })).toBeVisible();
   await page.getByRole('button', { name: 'Show me how to go offline' }).click();
-  await expect(page.locator('.rs-hint')).toHaveText(/^This one's yours to flip\./);
+  const hint = page.locator('.rs-hint');
+  await expect(hint).toHaveText(/^This one's yours to flip\./);
+  await expect(hint).toBeInViewport({ ratio: 1 });
 
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('.rs-go').click();
+  await go.focus();
+  await page.keyboard.press('Enter');
   await chooser;
   await expect(page.locator('#app')).toBeInViewport();
+  await expect(page.locator('#app :focus')).toHaveCount(1); // the next Tab carries on in the tool, not down in the story
 });
 
 // The short clip is the site's own, so it plays with the Wi-Fi off, as the night just asked for.

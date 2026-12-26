@@ -178,8 +178,9 @@
   .rs-say { left: calc(50cqw + var(--u) * 187); top: calc(var(--u) * 128); width: calc(var(--u) * 500); }
   .rs .rs-night-line { font-size: calc(var(--u) * 74); }
   .rs .rs-go { min-height: max(calc(var(--u) * 58), 44px); margin-top: calc(var(--u) * 26); padding: 0 max(calc(var(--u) * 32), 18px); font-size: max(calc(var(--u) * 22), 16px); }
-  .rs-hint { right: auto; left: calc(50cqw + var(--u) * 155); bottom: auto; top: calc(var(--H) - var(--u) * 90); max-width: calc(var(--u) * 560); padding-block: max(calc(var(--u) * 8), 6px); font-size: max(calc(var(--u) * 19), 15px); }
-  .rs-hint::after { right: auto; left: calc(var(--u) * 60); bottom: auto; top: calc(var(--u) * -6); }
+  /* Under the switch, moved left or up only as far as its two lines need in a small window. */
+  .rs-hint { --under: calc(50cqw + var(--u) * 155); --at: min(var(--under), 100cqw - 408px); right: auto; left: var(--at); bottom: auto; top: min(var(--H) - var(--u) * 90, var(--H) - 56px); max-width: max(calc(var(--u) * 560), 400px); padding-block: max(calc(var(--u) * 8), 6px); font-size: max(calc(var(--u) * 19), 15px); }
+  .rs-hint::after { right: auto; left: calc(var(--under) - var(--at) + var(--u) * 60); bottom: auto; top: calc(var(--u) * -6); }
   .rs-switch { --sh: calc(var(--u) * 124); left: calc(50cqw + var(--u) * 155); top: calc(var(--H) - var(--u) * 224.9); }
   .rs-wifi { left: calc(50cqw + var(--u) * 438); top: calc(var(--H) - var(--u) * 230.9); width: calc(var(--u) * 148); height: calc(var(--u) * 123); }
   .rs-seat { --w: calc(var(--u) * 820); --clip-h: calc(var(--u) * 111); top: calc(var(--seat-y) + var(--u) * 26); }
@@ -286,7 +287,8 @@
     /* The lines light on a cue and fade in time, a third of a second. Browsers without style
        queries keep them shown. */
     :is(.rs-line-works, .rs-line-ask, .rs-line-keep) { transition: opacity 0.3s var(--ease-out); }
-    @container not style(--rs-works: 1) { .rs-line-works { opacity: 0; } .rs-go:not(:focus-visible) { pointer-events: none !important; } } /* over the scroll's own pointer-events */
+    /* Offline the button is the point of the line, so it does not wait for the cue. */
+    @container not style(--rs-works: 1) { :where(.rs:not([data-works-offline])) .rs-line-works { opacity: 0; } :where(.rs:not([data-works-offline])) .rs-go:not(:focus-visible) { pointer-events: none !important; } } /* over the scroll's own pointer-events */
     @container not style(--rs-ask: 1) { .rs-line-ask { opacity: 0; } }
     @container not style(--rs-keep: 1) { .rs-line-keep { opacity: 0; } }
 
