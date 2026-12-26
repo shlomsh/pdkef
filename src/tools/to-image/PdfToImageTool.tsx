@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useRef, useState } from 'preact/hooks';
 import { includedPageNumbers, planKey, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
@@ -39,6 +40,8 @@ import styles from './PdfToImageTool.module.css';
 // Nothing is handed off from here (Share only), but the shared flow's contract names the targets.
 
 export interface PdfToImageToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   /** Server-rendered by its src/pages/[locale]/<tool>.astro route for a localized
    * edition; every key not overridden keeps the English default. */
   messages?: Partial<ToImageMessages>;
@@ -55,7 +58,7 @@ function buildFromInputs(
   return buildImages(file as File, plan, options, onProgress, signal);
 }
 
-export default withIslandBoundary(function PdfToImageTool({ messages: messagesProp, shellMessages, quietPolicy }: PdfToImageToolProps = {}) {
+export default withIslandBoundary(function PdfToImageTool({ practice, messages: messagesProp, shellMessages, quietPolicy }: PdfToImageToolProps = {}) {
   const t: ToImageMessages = { ...englishToImageMessages, ...messagesProp };
   const sm: ShellMessages = { ...englishShellMessages, ...shellMessages };
   const resetDownloadFlowRef = useRef<() => void>(() => {});
@@ -168,7 +171,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
       onFilesAdded={handleFilesAdded}
       intake={{ multiple: false }}
       identity={{ file, label: file?.name, hidden: true }}
-      empty={{ art: <PdfToImageVerb /> }}
+      empty={{ art: <PdfToImageVerb />, practice }}
       // A password-locked file is the person's file, not a failed operation: it stays out of the failure count.
       analytics={{ tool: 'pdf-to-image', status: analyticsStatus }}
       shellMessages={shellMessages}

@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks';
 import { PHOTO_ACCEPT as ACCEPT } from '#lib/hooks/usePhotoTileList.ts';
 import { takeInputFiles, useAdoptPrePickedFiles } from '#shell/prePickedFiles.ts';
 import dropzoneStyles from '#shell/Dropzone.module.css';
+import { startWayIn } from '#lib/handoff/fileArrival.ts';
 import { canUseCamera } from '../lib/camera/canUseCamera.ts';
 import { loadViewfinder } from '../lib/camera/loadCamera.ts';
 import { englishScanMessages as t } from '../messages.ts';
@@ -18,6 +19,7 @@ export default function StartScanButton({ onFiles, onStart }: { onFiles: (files:
     if (files.length > 0) onFiles(files);
   };
   const onClick = (event: Event) => {
+    startWayIn();
     if (!canUseCamera()) return;
     event.preventDefault();
     onStart();

@@ -9,7 +9,7 @@
  * - a file was opened on this device before (`FILE_OPENED_KEY`),
  * - the page runs as an installed app,
  * - the page is the install page (a person there asked for offline use),
- * - the page is a tool page (MEM-43: every tool page says "airplane mode still works", so
+ * - the page is a tool page (MEM-43: a tool page says "Works offline", so
  *   it must be true for a first-time visitor who has not opened a file; the page carries
  *   a `data-tool-page` marker, no path list lives here), except on data saver or a 2g
  *   connection (MEM-44), where the install's 1-1.5 MB waits for a file like any other page,

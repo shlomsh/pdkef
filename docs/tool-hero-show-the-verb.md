@@ -355,24 +355,35 @@ file of your own, a document we already made, and a demo that is easy to notice.
   picture here". While a file is over the page the sheet lights up and a line takes the buttons' place, in the same room.
 - **The demo is the brightest thing there**: a citron button (`WatchDemo.tsx`, a small island in the hero), beside the name
   on a phone and under the line on a computer. It asks nothing of the player's host before a press.
-- **One line of text.** A phone reads the rest of the h1, a computer that and `heroLine` (`toolEntries/redact.js`). The
+- **One line of text.** A phone reads the rest of the h1, a computer that and Redact's own `line` (`practiceOffers.ts`). The
   h1 is in full sight at every width: its words were chosen for search, and Google reads the phone page. The intro is
   frozen (SEO-51), so it keeps every word and opens How it works instead.
 - **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
-- The layout is `quietFirstScreen.css`, emitted only on an English page whose tool has a `heroLine`, so no other tool carries it.
+- The layout is `quietFirstScreen.css`, emitted only on an English page with a practice offer, so no other tool carries it.
 
 ### Sign and Highlight take it (PDK-271, 2026-12-26)
 
 Same screen, with the tool's own verb as the picture (`VerbBand`) and **no demo button**: Shlomi chose to add the other
-tools' demos later. `src/shell/practice/` holds the sheet the three share; `useEditorFileSession` counts the
-person's own files, so one of theirs wins over a practice document still on its way.
+tools' demos later. `src/shell/practice/` holds the button the three share.
 
 - Sign offers the practice form the home page already ships; Highlight a two-column paper
   (`npm run generate:practice-paper`), since a mark should have a column to stop at.
 - The airplane line, the privacy line, and the phone lines about Drive and the Files app are left out. The app bar still
   says "Works offline" and "On-device".
 - `/he/sign/` and `/id/sign/` keep the earlier first screen: the form is in English.
-- To give another tool the screen: a `heroLine`, a practice document, and a `practice` prop wired as in `PdfSignTool.tsx`.
+
+### Every other tool takes it (PDK-271, 2026-12-26)
+
+- `src/site-lib/practiceOffers.ts` holds each page's sheet words and practice files; the hero's line is the subhead's own first
+  sentence and that the file stays, so the words a page is found for keep their place (Shlomi: no SEO regression). A page with a row there has the
+  screen, on its English edition only; the page passes the row's `practice` to its island, which passes it on in
+  `BasePdfTool`'s `empty`. That is all another tool needs.
+- The page tools and Compress share one made-up booklet, four views of a hill through a day; Images to PDF takes three of
+  the views and Compress Image a large one (`npm run generate:practice-booklet`). Merge takes the letter and the form, Unlock
+  the letter, Scan the photo from its guide. None is precached; each is asked for by the press.
+- Scan's sheet on a phone leads with Start scanning, then the practice page, then the picker as a quiet link.
+- An own file wins over a practice one still on its way in every tool: the button asks `fileArrival.ts` whether files
+  have come since the press.
 
 ## Open questions
 

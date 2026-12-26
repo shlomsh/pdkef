@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useReducer, useState } from 'preact/hooks';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { usePhotoTileList } from '#lib/hooks/usePhotoTileList.ts';
@@ -34,12 +35,14 @@ import styles from './PdfScanTool.module.css';
 import ScanVerb from './verb/ScanVerb.tsx';
 
 export interface PdfScanToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   quietPolicy?: QuietPolicy;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
 }
 
-export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }: PdfScanToolProps = {}) {
+export default withIslandBoundary(function PdfScanTool({ practice, quietPolicy, navigate }: PdfScanToolProps = {}) {
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [state, dispatch] = useReducer(reduceScan, initialScanState);
   const { selectedId, finding, findMissed, failedIds, splitting, splitFailed } = state;
@@ -134,7 +137,7 @@ export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }
       onFilesAdded={addFiles}
       intake={{ accept: SCAN_ACCEPT, needsPdfjs: false }}
       identity={{ label: pagesLabel(pages.length, englishShellMessages), hidden: true }}
-      empty={{ art: <ScanVerb />, action: <StartScanButton onFiles={addCameraFiles} onStart={openMany} />, actionLeads: true, pickLabel: t.choosePhotos, message: t.dropHere }}
+      empty={{ art: <ScanVerb />, action: <StartScanButton onFiles={addCameraFiles} onStart={openMany} />, actionLeads: true, pickLabel: t.choosePhotos, message: t.dropHere, practice }}
       draft={{ checking: pages.length === 0 && draft.checking }}
       clearAll={{ onClear: reset, summary: pagesLabel(pages.length, englishShellMessages) }}
       analytics={{ tool: 'scan-to-pdf', status: prepared.status === 'error' ? 'error' : downloadFlow.tap }}

@@ -364,8 +364,7 @@ test('does not vertically centre a short tool card below the hero on mobile', as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/compress-image/');
 
-  // The header has no box of its own on the phone first screen (display: contents); this is its last line above the card.
-  const hero = page.locator('[data-hero-line]');
+  const hero = page.locator('.tool-hero');
   const card = page.locator('[class*="tool-card"]').first();
   await expect(card).toBeVisible();
 
@@ -379,22 +378,23 @@ test('does not vertically centre a short tool card below the hero on mobile', as
 
 // DropzoneEmptyState server-renders a phone and a desktop wording and CSS shows one: at each
 // width exactly one span per slot (heading, privacy line) has a box, and it is the right one.
-test("Merge's sheet shows exactly one wording variant per width", async ({ page }) => {
+// The English page has a practice offer, whose sheet has one wording for every width.
+test("Hebrew Merge's sheet shows exactly one wording variant per width", async ({ page }) => {
   const cases = [
     {
       size: { width: 390, height: 844 },
-      heading: 'Drop PDFs or photos here',
-      body: 'Private. Files never leave your device.',
+      heading: 'גררו לכאן קבצי PDF או תמונות',
+      body: 'פרטי. הקבצים לא עוזבים את המכשיר שלכם.',
     },
     {
       size: { width: 1440, height: 820 },
-      heading: 'Drop PDFs or photos here, or paste',
-      body: 'Your pages appear here, in order, before you download. Files never leave your device.',
+      heading: 'גררו לכאן קבצי PDF או תמונות, או הדביקו אותם',
+      body: 'העמודים שלכם יופיעו כאן, לפי הסדר, לפני ההורדה. הקבצים לא עוזבים את המכשיר שלכם.',
     },
   ];
   for (const { size, heading, body } of cases) {
     await page.setViewportSize(size);
-    await page.goto('/merge');
+    await page.goto('/he/merge/');
     const sheet = page.locator('[data-empty-state]');
     await expect(sheet).toBeVisible();
     const slots = { heading: sheet.locator('strong > span'), body: sheet.locator('p > span') };

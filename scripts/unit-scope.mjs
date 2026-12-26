@@ -196,6 +196,12 @@ export const WIDEN_RULES = [
     tests: ['scripts/generate-practice-paper.test.mjs'],
   },
   {
+    id: 'practice-booklet-files',
+    reason: 'the committed practice booklet and pictures are read by path, not imported',
+    match: (f) => f.startsWith('public/images/practice/'),
+    tests: ['scripts/generate-practice-booklet.test.mjs', 'src/site-lib/practiceOffers.test.ts'],
+  },
+  {
     id: 'scoring-corpus',
     reason: 'baselines.json, its forms and ground-truth files are all read by path from scoring.test.js',
     match: (f) => f.startsWith('src/tools/sign/lib/fields/corpus/scoring/') || f.startsWith('scripts/spike/mobi-10/ground-truth/'),

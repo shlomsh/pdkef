@@ -333,6 +333,11 @@
     padding: 0.4rem 1rem;
   }
 
+  /* What to try the tool on is a button beside the lead, so the quiet picker goes under both. */
+  .pick-row[data-action-leads]:has([data-practice-open]) > .file-picker-button {
+    order: 1;
+  }
+
   .pick-row[data-action-leads] > .file-picker-button:hover,
   .pick-row[data-action-leads] > .file-picker-button:active {
     background: none;

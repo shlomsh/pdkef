@@ -16,8 +16,8 @@
   },
   {
     "file": "src/shell/practice/PracticeButton.tsx",
-    "includes": "await fetch(offer.href)",
-    "reason": "GET of a same-origin practice PDF the site ships (sampleDocument.ts), when a person presses it on the empty sheet. No request body; nothing leaves the device."
+    "includes": "await fetch(href)",
+    "reason": "GET of a same-origin practice file the site ships (practiceOffers.ts), when a person presses it on the empty sheet. No request body; nothing leaves the device."
   },
   {
     "file": "src/site-lib/ratingAggregate.ts",

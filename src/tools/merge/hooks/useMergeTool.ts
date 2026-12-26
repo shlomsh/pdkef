@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { ComponentProps, ComponentType } from 'preact';
 import { hasDraftHint } from '#lib/drafts/draftStore.ts';
@@ -48,6 +49,8 @@ function hasMergeDraftHint(): boolean {
 }
 
 export interface PdfMergeToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   /** LOC-02: server-rendered by its src/pages/[locale]/<tool>.astro route for a
    * localized edition; every key not overridden keeps the English default,
    * so a partial catalogue degrades to English rather than to `undefined`. */

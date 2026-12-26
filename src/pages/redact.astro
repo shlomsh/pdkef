@@ -4,19 +4,13 @@ import PdfRedactTool from '../tools/redact/PdfRedactTool.tsx';
 import WatchDemo from '../site-lib/WatchDemo.tsx';
 import { toolsBySlug } from '../data/tools.js';
 import { toolVideos } from '../data/toolVideos.js';
-import { PRACTICE_DOCUMENTS } from '../site-lib/sampleDocument';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['redact'];
-// The letter is in English, so only this edition's empty sheet offers it.
 const practice = {
-  fileName: PRACTICE_DOCUMENTS.redact.fileName,
-  href: PRACTICE_DOCUMENTS.redact.href,
+  ...practiceOffers['redact'].practice,
   picture: '/images/redaction-guide/hero-letter.svg',
   alt: 'A practice letter with its private details covered.',
-  action: 'Try it on this letter',
-  failed: "The practice letter didn't load. Try again, or choose your own file.",
-  drop: 'Drop a PDF or picture here',
-  dropNote: 'Anywhere on the page works.',
 };
 ---
 

@@ -58,7 +58,7 @@ export const PRECACHED_FONTS = [`fonts/${defaultFontEntry.faces.normal}`];
 // The Scan guide's photos (about 750 KB) are shown only on a controlled page and cached then, at runtime.
 // MEM-35: the redaction guide's sample PDF, its preview and the guide video poster are shown on demand and
 // cached then too; and the pdf.js codec wasm (`/pdfjs-dist-wasm/`) is fetched only when a file needs a codec.
-const RUNTIME_ONLY_IMAGE_DIRS = ['/images/scan-guide/', '/images/redaction-guide/', '/pdfjs-dist-wasm/'];
+const RUNTIME_ONLY_IMAGE_DIRS = ['/images/scan-guide/', '/images/redaction-guide/', '/images/practice/', '/images/paper-reader-guide/practice-paper.pdf', '/pdfjs-dist-wasm/'];
 
 // MERGE-25: /drive/ is an optional, online-only Google route. Its page, and so the chunks only it
 // reaches, stay out of the manifest; the Google script is never cached at install.

@@ -6,7 +6,7 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-height: 15rem;
+  min-height: 8.5rem;
   overflow: hidden;
   background: var(--color-primary-soft);
 }
@@ -30,7 +30,7 @@
 
 @media (min-width: 641px) and (max-width: 1023.98px) {
   .band {
-    min-height: 21rem;
+    min-height: 19rem;
   }
 }
 

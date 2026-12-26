@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useRef, useState } from 'preact/hooks';
 import type { QuietPolicy } from '#lib/output/quietPrepare.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
@@ -34,6 +35,8 @@ const TARGET_SIZE_PRESETS_KB = [100, 200, 500, 1000];
 export const IMAGE_TARGET_SIZE_PRESETS_KB = [50, 100, 200, 500];
 
 export interface PdfCompressToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   /** LOC-02: server-rendered by its src/pages/[locale]/<tool>.astro route for a
    * localized edition; every key not overridden keeps the English default. */
   messages?: Partial<CompressMessages>;

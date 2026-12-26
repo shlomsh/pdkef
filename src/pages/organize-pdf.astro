@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfEditPagesTool from '../tools/edit-pages/PdfEditPagesTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['organize-pdf'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfEditPagesTool client:load />
+  <PdfEditPagesTool client:load practice={practiceOffers['organize-pdf'].practice} />
 </ToolPageLayout>

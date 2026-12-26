@@ -17,7 +17,8 @@ test('a Merge restore marker with the island blocked still reveals the page with
     } catch { /* private mode */ }
   });
   await page.setViewportSize({ width: 430, height: 932 });
-  await page.goto('/merge/');
+  // The Hebrew edition, which has the airplane line under the card too.
+  await page.goto('/he/merge/');
   const main = page.locator('.tool-stage main').first();
   const airplane = page.locator('[data-airplane-note]').first();
   await expect(page.locator('html')).toHaveAttribute('data-merge-restore', '1');

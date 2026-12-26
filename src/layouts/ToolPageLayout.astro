@@ -26,6 +26,7 @@ import { documentationShellMessages, type DocumentationShellMessages } from '../
 import { getLocalizedToolContext, getPublishedEditionPaths } from '../i18n/localizedTools';
 import { toolFaqHeading } from '../i18n/faqHeading';
 import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
+import { heroLineOf } from '../site-lib/practiceOffers';
 import { quietFirstScreenStyle, redactStoryStyle, registerInlineStyle, registerToolPageStyles, toolQuestionsStyle } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
 import '../styles/toolPage.css';
@@ -134,9 +135,9 @@ const prePaintScript = `
 // link to the localized page where there is one and mark the rest EN.
 const editionPaths = locale === 'en' ? [] : await getPublishedEditionPaths(locale as any);
 const video = locale === 'en' ? toolVideos[tool.slug] : undefined;
-// The quiet first screen offers a practice document in English, so only the English edition has it.
-const quiet = locale === 'en' && Boolean(tool.heroLine);
-if (quiet) registerInlineStyle(Astro.csp, quietFirstScreenStyle);
+// The quiet first screen offers practice files in English, so only the English edition has it.
+const heroLine = locale === 'en' ? heroLineOf(tool) : undefined;
+if (heroLine) registerInlineStyle(Astro.csp, quietFirstScreenStyle);
 // The one page-level exception for the player: a frame, made only when a person presses play.
 if (video) {
   Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`);
@@ -213,7 +214,7 @@ if (video) {
     </aside>
   )}
 
-  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs} hasStory={Boolean(video)} quiet={quiet}>
+  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs} hasStory={Boolean(video)} heroLine={heroLine}>
     <slot />
     <slot name="hero-demo" slot="hero-demo" />
   </ToolStage>
@@ -267,7 +268,7 @@ if (video) {
   <ToolAboutCard
     icon={tool.icon}
     heading={tool.aboutHeading}
-    intro={quiet ? tool.subhead : undefined}
+    intro={heroLine ? tool.subhead : undefined}
     lead={tool.aboutLead}
     steps={tool.steps}
     freeNoteLead={tool.freeNoteLead}

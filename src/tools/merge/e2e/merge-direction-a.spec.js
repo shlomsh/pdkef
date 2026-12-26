@@ -170,7 +170,7 @@ test.describe('Chromium only', () => {
 
   test('the phone subhead has no clipped last line at 375x812', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/merge/');
+    await page.goto('/he/merge/'); // the English phone hero has no subhead
     await waitForIsland(page);
 
     const sentences = page.locator('[data-hero-sub] [data-hero-sentence]');

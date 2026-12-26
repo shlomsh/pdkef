@@ -13,7 +13,7 @@ export default withIslandBoundary(function PdfMergeTool(props: PdfMergeToolProps
   const ratingPrompt = <RatingPrompt {...rating.props} />;
 
   return (
-    <BasePdfTool {...base} empty={{ ...base.empty, art: <MergeVerb /> }}>
+    <BasePdfTool {...base} empty={{ ...base.empty, art: <MergeVerb />, practice: props.practice }}>
       {draft && <draft.Component {...draft.props} />}
 
       <MergeHints {...hints} />

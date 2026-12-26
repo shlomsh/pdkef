@@ -25,7 +25,6 @@ import { describeFile } from '#lib/text/format.js';
 import HighlightVerb from './verb/HighlightVerb.tsx';
 import VerbBand from '#shell/verb/VerbBand.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
-import { practiceSheet } from '#shell/practice/practiceSheet.tsx';
 import HighlightWorkspace from './components/HighlightWorkspace.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useHighlightOutput } from './hooks/useHighlightOutput.ts';
@@ -113,7 +112,7 @@ export default withIslandBoundary(function PdfHighlightTool({ practice }: {
       onFilesAdded={session.handleFilesAdded}
       intake={{ multiple: false, accept: '.pdf,application/pdf' }}
       identity={{ file, label: file ? parts.fileName : undefined, rename: identityRename, meta: describeFile(file, numPages, null) }}
-      empty={practice ? practiceSheet(practice, <VerbBand reaching><HighlightVerb /></VerbBand>, session) : { art: <HighlightVerb />, message: t.emptyMessage }}
+      empty={{ art: <HighlightVerb />, message: t.emptyMessage, practice, band: practice && <VerbBand reaching><HighlightVerb /></VerbBand> }}
       draft={{ saveState: session.draftSaveState, checking: session.isRestoring }}
       analytics={{ tool: 'highlight-pdf' }}
       owns={{ shell: true }}

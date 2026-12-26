@@ -5,6 +5,7 @@ import pdfToolStyles from './PdfTool.module.css';
 import dialogStyles from './Dialog.module.css';
 import ConfirmDialog from './ConfirmDialog.tsx';
 import SaveReadyDialog from './SaveReadyDialog.tsx';
+import type { PracticeOffer } from './practice/PracticeButton.tsx';
 import DropzoneEmptyState from './DropzoneEmptyState.tsx';
 import ToolShell, { FileActions, ToolShellContext, type IdentityRename } from './ToolShell.tsx';
 import { useOldBrowser } from './useOldBrowser.ts';
@@ -101,6 +102,8 @@ interface BasePdfToolProps {
     pickLabel?: string;
     /** A picture across the sheet's whole top, in place of `art`; `body` then shows only while a file is over the page. */
     band?: ComponentChild;
+    /** The files the page offers to try the tool on: `art` (or `band`) becomes the sheet's picture, over the ways in. */
+    practice?: PracticeOffer;
     /** MOBI-09: opt-in per tool page (currently the Sign tool only - see its
      * ticket for why the Files-app notice is scoped there rather than shown
      * shell-wide). Forwarded to DropzoneEmptyState, which still gates the
@@ -162,7 +165,7 @@ function BasePdfTool({
 }: BasePdfToolProps) {
   const { multiple = true, pickMany = false, accept = 'application/pdf', dropAnywhere = true, needsPdfjs = true } = intake ?? {};
   const { file = null, label: fileLabel, rename: fileRename, meta: fileMeta, metaExtra: fileMetaExtra, note: fileNote, hidden: hideIdentity = false } = identity ?? {};
-  const { message: emptyStateMessage, art: emptyArt, heading: emptyHeading, body: emptyBody, action: emptyAction, actionLeads: emptyActionLeads, pickLabel: emptyPickLabel, band: emptyBand } = empty ?? {};
+  const { message: emptyStateMessage, art: emptyArt, heading: emptyHeading, body: emptyBody, action: emptyAction, actionLeads: emptyActionLeads, pickLabel: emptyPickLabel, band: emptyBand, practice } = empty ?? {};
   const { iosFilesHint: showIosFilesHint = false, cloudDriveHint: showCloudDriveHint = true } = empty ?? {};
   /* True while a tool with draft persistence is still checking IndexedDB for a
      saved draft on mount (see useDraftPersistence.js's `isRestoring`). Renders
@@ -426,7 +429,7 @@ function BasePdfTool({
             art={emptyArt}
             heading={emptyHeading}
             body={emptyBody}
-            action={emptyAction} actionLeads={emptyActionLeads} pickLabel={emptyPickLabel} band={emptyBand}
+            action={emptyAction} actionLeads={emptyActionLeads} pickLabel={emptyPickLabel} band={emptyBand} practice={practice} onPractice={onFilesAdded}
           />
         )
       )}
