@@ -29,7 +29,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
     condensing keys off its own data attributes and OfflineProof renders
     after this wrapper closes. e2e/tool-layout.spec.js guards both. */}
 {/* MEM-43: `data-tool-page` is what the worker's registration reads (engagement.ts): a page that
-    shows a tool, and says the airplane-mode line, installs on its first visit. */}
+    shows a tool installs on its first visit. */}
 <div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-quiet={quiet || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
   {/* First, so nothing is painted without it. The CSP hash is registered by ToolPageLayout. */}
   {quiet && <style is:inline set:html={quietFirstScreenStyle}></style>}
