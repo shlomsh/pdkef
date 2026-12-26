@@ -121,7 +121,7 @@
    deliberately stays scoped to /sign/; this one font is the small, friendly
    note beside the desktop story, not a new default typeface.
 
-   This is a dedicated, separate file (CaveatDemo-Bold.ttf, ~136KB vs the
+   This is a dedicated, separate file (CaveatDemo-Bold.woff2, ~34KB vs the
    editor's Caveat-Bold.ttf at ~303KB) - see scripts/fonts/build-demo-font-subset.py
    and src/editor/text/displayOnlyFonts.js. The editor's file must never be
    touched: it is fontkit-subset per document on export and needs its full
@@ -143,7 +143,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/CaveatDemo-Bold.ttf') format('truetype');
+  src: url('/fonts/CaveatDemo-Bold.woff2') format('woff2');
 }
 
 /* Hebrew counterpart to 'Caveat Demo' above, same reasoning throughout this

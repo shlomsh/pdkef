@@ -166,8 +166,8 @@ Astro.csp?.insertScriptHash(cspSha256(savedFilesHintScript));
     <link
       rel="preload"
       as="font"
-      type="font/ttf"
-      href={dir === 'rtl' ? '/fonts/GveretLevinDemo-Regular.ttf' : '/fonts/CaveatDemo-Bold.ttf'}
+      type={dir === 'rtl' ? 'font/ttf' : 'font/woff2'}
+      href={dir === 'rtl' ? '/fonts/GveretLevinDemo-Regular.ttf' : '/fonts/CaveatDemo-Bold.woff2'}
       media="(min-width: 1024px)"
       crossorigin
     />

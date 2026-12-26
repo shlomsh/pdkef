@@ -1448,7 +1448,7 @@ The following fonts are distributed under the SIL Open Font License, Version 1.1
 - Mynerve (<https://fonts.google.com/specimen/Mynerve>)
 <!-- END GENERATED HANDWRITING FONT LIST -->
 
-The homepage hero demo additionally bundles `CaveatDemo-Bold.ttf`, a Latin-range subset of
+The homepage hero demo additionally bundles `CaveatDemo-Bold.woff2`, a Latin-range subset of
 Caveat-Bold.ttf built by `scripts/fonts/build-demo-font-subset.py` and used only by that demo's
 caption, and `GveretLevinDemo-Regular.ttf`, a Hebrew-range subset of GveretLevin-Regular.ttf built
 by `scripts/fonts/build-hebrew-demo-font-subset.py` and used only by the Hebrew edition of that

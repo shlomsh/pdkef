@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 Build the homepage hero demo's display-only 'Caveat Demo' font, a Latin-range
-subset of the bundled `public/fonts/Caveat-Bold.ttf`.
+subset of the bundled `public/fonts/Caveat-Bold.ttf`, written as WOFF2.
 
 This is a **build-time** tool, run by hand, following the same hand-run
 pattern as `scripts/fonts/build-cjk-subset.py` (see that file's own docstring
-for the general shape of this kind of script). The output TTF is committed to
+for the general shape of this kind of script). The output WOFF2 is committed to
 `public/fonts/` like every other bundled face.
 
 ## Why this font exists at all
@@ -20,7 +20,7 @@ homepage's critical rendering path, and PageSpeed flagged the full 157KB
 transfer sitting on it. **The editor's `Caveat-Bold.ttf` itself must never be
 modified, resubset, or re-encoded** - the export path subsets it per document
 with fontkit, so its glyph set has to stay the full file. This script instead
-produces a **second, separate** TTF that only the homepage demo references,
+produces a **second, separate** file that only the homepage demo references,
 leaving every editor reference to the original file untouched.
 
 ## Why a Latin range, not the exact caption text
@@ -44,10 +44,12 @@ by-name list of the General Punctuation / currency / symbol codepoints a
 marketing caption realistically reaches for (dashes, quotation marks,
 ellipsis, bullet, per mille, primes, guillemets, euro sign, trademark, minus
 sign) - each one individually verified present in the upstream font, not a
-guessed range. Ligature/stylistic-alternate glyphs (small caps, fractions,
-sub/superscript digits, `ss01`/`ss02`) are deliberately not retained: this is
-a short caption, not body text needing OpenType stylistic features, and
-dropping their GSUB features (see LAYOUT_FEATURES below) trims size.
+guessed range.
+
+Alternate letterforms are deliberately not retained, including the contextual
+ones (`calt`) that vary a repeated letter's shape. At caption size the
+difference is barely visible, and without them the file is about half the
+size on the wire (64KB as the compressed TTF, 34KB as this WOFF2).
 
 ## What this script does NOT need to worry about
 
@@ -58,16 +60,6 @@ Demo'`, which is not in the Sign editor's font catalogue
 is no editor-vs-export shaping-parity concern here (contrast
 `build-cjk-subset.py`'s GPOS-dropping rationale) - GPOS (kern/mark/mkmk) is
 kept, since only a browser ever rasterises this file.
-
-## `glyf` alignment
-
-`scripts/check-font-glyf-alignment.js` (`npm run test:fonts`) fails the build
-on any bundled TTF with an odd `loca` offset - see that script's own comment
-for why an unaligned `glyf` table silently corrupts a fontkit subset. This
-font is never subset by fontkit (see above), so that specific failure mode
-cannot recur here, but the alignment guard runs over every file in
-`public/fonts/` regardless of purpose, so this script still re-pads and
-verifies it, exactly like the CJK build script does.
 
 ## Attribution
 
@@ -81,7 +73,7 @@ selectable in the editor), it is registered instead in
 at the existing credited entry - see that file's own docstring.
 
 Usage:
-    pip install fonttools
+    pip install fonttools brotli
     python3 scripts/fonts/build-demo-font-subset.py --out public/fonts
 
 Requires fonttools. Verified with 4.63.0.
@@ -144,26 +136,12 @@ DEMO_PUNCTUATION_CODEPOINTS = {
 }
 
 SOURCE_FILE = "Caveat-Bold.ttf"
-OUTPUT_FILE = "CaveatDemo-Bold.ttf"
+OUTPUT_FILE = "CaveatDemo-Bold.woff2"
 
 # Kept minimal on purpose: kern/mark/mkmk (GPOS) for legible accent and pair
-# positioning, ccmp/liga/calt/locl (GSUB) for standard shaping. Stylistic
-# alternates and numeric-form features (aalt, case, dlig, frac, ordn, salt,
-# ss01, ss02, subs, sups) are dropped - not needed for a short caption, and
-# dropping their GSUB features trims glyphs and lookups those features alone
-# would otherwise keep reachable.
-LAYOUT_FEATURES = "ccmp,locl,liga,calt,kern,mark,mkmk"
-
-
-def assert_glyf_aligned(font, path):
-    """Fail loudly if any `loca` offset is odd - mirrors
-    scripts/check-font-glyf-alignment.js and scripts/fonts/build-cjk-subset.py's
-    identically named check. See either file's comments for why an unaligned
-    `glyf` table matters."""
-    offsets = font["loca"].locations
-    odd = sum(1 for o in offsets if o % 2)
-    if odd:
-        sys.exit(f"{path}: {odd} of {len(offsets)} loca offsets are odd - re-run with padding fixed")
+# positioning, ccmp/liga/locl (GSUB) for standard shaping. `calt` and the
+# stylistic and numeric-form features are dropped, which drops their glyphs.
+LAYOUT_FEATURES = "ccmp,locl,liga,kern,mark,mkmk"
 
 
 def main() -> None:
@@ -171,7 +149,7 @@ def main() -> None:
     from fontTools import subset
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True, type=Path, help="Directory to write the subset TTF into (normally public/fonts)")
+    ap.add_argument("--out", required=True, type=Path, help="Directory to write the subset WOFF2 into (normally public/fonts)")
     ap.add_argument("--source-dir", default=Path("public/fonts"), type=Path,
                      help="Directory containing the full Caveat-Bold.ttf to subset from (default: public/fonts)")
     args = ap.parse_args()
@@ -203,6 +181,7 @@ def main() -> None:
             f"--output-file={dest}",
             f"--layout-features={LAYOUT_FEATURES}",
             "--name-IDs=*", "--name-legacy", "--notdef-outline",
+            "--flavor=woff2",
         ])
     finally:
         charfile.unlink(missing_ok=True)
@@ -217,19 +196,9 @@ def main() -> None:
     for name_id, value in RENAMES.items():
         t["name"].setName(value, name_id, 3, 1, 0x409)  # Windows, Unicode BMP, English (US)
         t["name"].setName(value, name_id, 1, 0, 0)      # Mac, Roman, English
-    t.save(dest)
-
-    # Point 4 from build-cjk-subset.py's docstring: pyftsubset preserves
-    # upstream loca alignment, and an odd offset silently corrupts a later
-    # fontkit subset. Not reachable via fontkit here (see module docstring),
-    # but the repo-wide glyf-alignment guard checks every bundled font
-    # regardless, so keep this file honest the same way.
-    t = TTFont(dest)
-    t["glyf"].padding = 4
-    t.save(dest)
+    t.save(dest)  # keeps the WOFF2 flavor it was read with
 
     t = TTFont(dest)
-    assert_glyf_aligned(t, dest)
     cmap = set(t.getBestCmap())
     gaps = [c for c in chars if ord(c) not in cmap]
     assert not gaps, f"{len(gaps)} requested characters missing from the subset: {''.join(gaps[:40])!r}"
