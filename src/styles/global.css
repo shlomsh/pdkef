@@ -83,9 +83,6 @@
   /* The palette's one near-black: the home page's night-flight window beat
      (TheO.astro), a deeper step of the text teal. */
   --color-night: #062b2b;
-  /* The sunny sky by day over the Redact page's scroll story and every tool page's questions
-     (tool-page/sky.css), deep enough for white and citron words. Nowhere else. */
-  --color-sky: #1173ae;
   /* The phone's airplane-mode orange, for the one toggle that turns it on
      in the same beat and its burst when it really is on (TheO.astro).
      Nowhere else. */

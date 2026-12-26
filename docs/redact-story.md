@@ -36,11 +36,12 @@ it. If the tool changes, change the story. The page's words are in the same orde
 
 ## Day or night
 
-The sky is the visitor's own: sun, blue and drifting clouds by day, moon and stars by night, from their
+The sky is the visitor's own: sun and drifting clouds over the site's own teal by day, moon and stars by night, from their
 clock with the home page's `skyAt` (its golden hour counts as day). The idea is offline, safe, fast and
 private; the night is only one of its two skies. Day is what the static page shows until the script sets
-`data-sky` on `<html>`. The sun is the moon without its craters, and `--color-sky` is deep enough for the
-white and citron words, so nothing else changes. On the dev server `?sky=day` or `?sky=night` shows either.
+`data-sky` on `<html>`. The sun is the moon without its craters, and `--color-primary` is deep enough
+for the white and citron words, so nothing else changes. The day was sky blue for its first hours; Shlomi took it
+back because the blue is not in the theme. On the dev server `?sky=day` or `?sky=night` shows either.
 
 ## Colours
 
