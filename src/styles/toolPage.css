@@ -47,7 +47,6 @@
 @source "../components/SeoSchema.astro";
 @source "../components/ToolAboutCard.astro";
 @source "../components/ToolCrossLinks.astro";
-@source "../components/ToolFaqCard.astro";
 @source "../components/ToolHero.astro";
 @source "../components/ToolLanguagesCard.astro";
 @source "../components/tool-page";

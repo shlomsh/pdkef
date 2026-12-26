@@ -23,7 +23,7 @@ reviewNotes: >-
   read the first screen. 12-08: new seoTitle tail, PDK-128 CTR test (Shlomi).
 # 12-08 (PDK-128), before Google showed that tail: it becomes אין גרסה בתשלום and the description says מוצר ישראלי, Shlomi's pick and wording. The lead איחוד ומיזוג stays: in 28 days איחוד queries had 5,396 impressions, מיזוג 2,616.
 # 12-08: the description ends בלי הרשמה ובלי אותיות קטנות instead of בלי סימן מים, Shlomi's wording.
-sourceHash: 'fnv1a64:032cb8203f4a7c78'
+sourceHash: 'fnv1a64:d9acf2be70f0f43c'
 # 12-17 (PDK-128): tail becomes כחול-לבן ובלי הרשמה (531px), Shlomi's pick; Google shows aboutLead, never seoDescription, so מוצר ישראלי never reached the results page.
 seoTitle: 'איחוד ומיזוג קבצי PDF בחינם, כחול-לבן ובלי הרשמה | PDkef'
 seoDescription: >-
@@ -55,22 +55,6 @@ steps:
       סמנו "הוספת מספרי עמודים" אם רוצים בכך, ואז לחצו על הורדה. הקובץ המאוחד
       נבנה על המכשיר שלכם תוך כדי, אז הוא מוכן כשאתם מוכנים.
 faq:
-  - question: 'האם PDkef באמת חינמי?'
-    answer: >-
-      כן. PDkef חינמי לגמרי, בלי הגבלות, בלי הרשמה ובלי סימן מים על ה-PDF
-      המאוחד.
-  - question: 'האם הקבצים שלי מועלים לשרת?'
-    answer: >-
-      לא. PDkef רץ כולו בדפדפן. קבצי ה-PDF לא נשלחים לשום שרת, הם נשארים
-      במכשיר שלכם לאורך כל הדרך.
-  - question: 'האם PDkef עובד בנייד?'
-    answer: >-
-      כן. PDkef עובד ב-Chrome באנדרואיד וב-iOS, וגם בדפדפנים במחשבי Mac
-      ו-Windows.
-  - question: 'יש הגבלה על גודל הקובץ או מספר העמודים?'
-    answer: >-
-      PDkef לא מציב שום מגבלה מלאכותית. המגבלה היחידה היא הזיכרון הפנוי
-      במכשיר שלכם, כי האיחוד מתבצע מקומית.
   - question: 'אפשר לאחד קבלות סרוקות או דוחות לקובץ PDF אחד?'
     answer: >-
       כן, זה אחד השימושים הנפוצים. הוסיפו כל עמוד סרוק או דוח PDF, סדרו
@@ -99,3 +83,19 @@ faq:
     answer: >-
       כן. הוסיפו תמונות JPEG או PNG לצד קבצי ה-PDF, וכל תמונה הופכת לעמוד
       אחד, בגודל התמונה, לפי הסדר שקבעתם. הכול קורה על המכשיר שלכם.
+  - question: 'האם PDkef עובד בנייד?'
+    answer: >-
+      כן. PDkef עובד ב-Chrome באנדרואיד וב-iOS, וגם בדפדפנים במחשבי Mac
+      ו-Windows.
+  - question: 'יש הגבלה על גודל הקובץ או מספר העמודים?'
+    answer: >-
+      PDkef לא מציב שום מגבלה מלאכותית. המגבלה היחידה היא הזיכרון הפנוי
+      במכשיר שלכם, כי האיחוד מתבצע מקומית.
+  - question: 'האם PDkef באמת חינמי?'
+    answer: >-
+      כן. PDkef חינמי לגמרי, בלי הגבלות, בלי הרשמה ובלי סימן מים על ה-PDF
+      המאוחד.
+  - question: 'האם הקבצים שלי מועלים לשרת?'
+    answer: >-
+      לא. PDkef רץ כולו בדפדפן. קבצי ה-PDF לא נשלחים לשום שרת, הם נשארים
+      במכשיר שלכם לאורך כל הדרך.

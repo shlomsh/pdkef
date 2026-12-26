@@ -41,6 +41,8 @@ export interface FileDropzoneMessages {
   practiceDocumentCaption: string;
   /** The first-screen link to the Drive app. */
   openFromDrive: string;
+  /** What stands in the link's place on iPhone and iPad. */
+  driveInPicker: string;
 }
 
 export const englishFileDropzoneMessages: FileDropzoneMessages = {
@@ -59,6 +61,7 @@ export const englishFileDropzoneMessages: FileDropzoneMessages = {
   unsupportedFiles: 'Choose PDFs, or JPEG and PNG photos.',
   practiceDocumentCaption: 'Practice document · opens in {tool}',
   openFromDrive: 'Open from Google Drive',
+  driveInPicker: 'Google Drive? Choose files, then Browse',
 };
 
 // LOC-09's launcher strings, drafted with src/content/localized-home/he.yaml and
@@ -80,6 +83,7 @@ const hebrewFileDropzoneMessages: FileDropzoneMessages = {
   unsupportedFiles: 'בחרו קבצי PDF, או תמונות JPEG ו-PNG.',
   practiceDocumentCaption: 'מסמך לתרגול · נפתח בכלי {tool}',
   openFromDrive: 'פתיחה מ-Google Drive',
+  driveInPicker: 'ב-Google Drive? בחרו קבצים ואז „עיון”',
 };
 
 // LOC-20: Indonesian, glossary from LOC-19 (file, Unduh, Pilih file, seret, perangkat).
@@ -99,6 +103,7 @@ const indonesianFileDropzoneMessages: FileDropzoneMessages = {
   unsupportedFiles: 'Pilih PDF, atau foto JPEG dan PNG.',
   practiceDocumentCaption: 'Dokumen latihan · dibuka di {tool}',
   openFromDrive: 'Buka dari Google Drive',
+  driveInPicker: 'Di Google Drive? Pilih file, lalu Telusuri',
 };
 
 const fileDropzoneMessages: Partial<Record<DocumentationLocaleId, FileDropzoneMessages>> = {

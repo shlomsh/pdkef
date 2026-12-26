@@ -4,7 +4,7 @@
 // video, and the tray under it folds down with a document whose watermark the brush takes off.
 //
 // - When things happen is one table, src/site-lib/redactStoryTimeline.ts; shapes and layout are
-//   redactStory.css. Scroll is the only clock, one thing moves at a time.
+//   redactStory.css, over sky.css. Scroll is the only clock, one thing moves at a time.
 // - Two layouts, tall and wide, both counted in --u, one design pixel at 390 and at 1440 wide.
 // - Still version (reduced motion, no scroll timelines, a phone on its side): the same sky,
 //   seat and tray, one under the other, with the brush halfway along the watermark.
@@ -234,15 +234,10 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
 <script>
   import { offlineHint } from '../../site-lib/offlineHint';
-  import { skyAt } from '../../site-lib/theOSky';
 
   const story = document.querySelector<HTMLElement>('[data-redact-story]');
   const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
   if (story) {
-    // Sun and clouds or moon and stars, by the visitor's clock, for the story and the questions below it.
-    const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('sky');
-    document.documentElement.dataset.sky = preview || (skyAt(new Date()) === 'night' ? 'night' : 'day');
-
     const track = find<HTMLElement>('.rs-track');
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');

@@ -9,7 +9,7 @@
 import BaseLayout from './BaseLayout.astro';
 import SeoSchema from '../components/SeoSchema.astro';
 import ToolStage from '../components/tool-page/ToolStage.astro';
-import RedactQuestions from '../components/tool-page/RedactQuestions.astro';
+import ToolQuestions from '../components/tool-page/ToolQuestions.astro';
 import RedactStory from '../components/tool-page/RedactStory.astro';
 import { toolVideos } from '../data/toolVideos.js';
 import AppBar from '../components/AppBar.astro';
@@ -17,7 +17,6 @@ import TrustChips from '../components/TrustChips.astro';
 import ToolLanguagesCard from '../components/ToolLanguagesCard.astro';
 import ToolAboutCard from '../components/ToolAboutCard.astro';
 import ToolExamplesCard from '../components/ToolExamplesCard.astro';
-import ToolFaqCard from '../components/ToolFaqCard.astro';
 import RelatedGuides from '../components/RelatedGuides.astro';
 import ToolCrossLinks from '../components/ToolCrossLinks.astro';
 import RatingBoard from '../components/RatingBoard.astro';
@@ -27,7 +26,7 @@ import { documentationShellMessages, type DocumentationShellMessages } from '../
 import { getLocalizedToolContext, getPublishedEditionPaths } from '../i18n/localizedTools';
 import { toolFaqHeading } from '../i18n/faqHeading';
 import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
-import { quietFirstScreenStyle, redactStoryStyle, registerInlineStyle, registerToolPageStyles } from '../components/inlineStyles';
+import { quietFirstScreenStyle, redactStoryStyle, registerInlineStyle, registerToolPageStyles, toolQuestionsStyle } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
 import '../styles/toolPage.css';
 
@@ -94,6 +93,7 @@ const variants = Astro.props.variants ?? resolved.variants;
 const rating = await appRating();
 // English-only like the languages card: the figures' captions are English.
 const showExamples = Boolean(tool.examples) && locale === 'en';
+registerInlineStyle(Astro.csp, toolQuestionsStyle);
 if (showExamples) registerToolPageStyles(Astro.csp, tool);
 const toolId = TOOL_PAGES.find((page) => page.slug === tool.slug)?.id;
 const { editorLayout: isEditor, unlimitedNote } = layoutOf(tool.slug);
@@ -278,9 +278,7 @@ if (video) {
 
   {showExamples && <ToolExamplesCard examples={tool.examples} sketch={tool.aboutSketch} iconPos={tool.aboutIconPos} icon={tool.icon} />}
 
-  {video
-    ? <RedactQuestions faq={tool.faq} heading={toolFaqHeading(messages, locale, tool.slug)} />
-    : <ToolFaqCard faq={tool.faq} labels={{ tag: messages.faqTag, heading: toolFaqHeading(messages, locale, tool.slug) }} />}
+  <ToolQuestions faq={tool.faq} heading={toolFaqHeading(messages, locale, tool.slug)} moreLabel={messages.moreQuestions} locale={locale} />
 
   <RelatedGuides currentSlug={tool.slug} locale={locale} labels={{ relatedHeading: messages.relatedHeading, guideRead: messages.guideRead, guidesAlso: messages.guidesAlso, inEnglish: messages.inEnglish }} editionPaths={editionPaths} />
 
