@@ -9,5 +9,6 @@
 /* Under both buttons, whichever way they stand. No width of its own, or it would widen their columns. */
 .failed { grid-row: 2; grid-column: 1 / span 2; width: 0; min-width: 100%; margin: 0; color: var(--color-danger-ink); font-size: var(--type-ui); text-align: center; text-wrap: balance; }
 @media (max-width: 640px) {
+  .action { padding-inline: .5rem; }
   .failed { grid-row: auto; grid-column: auto; }
 }

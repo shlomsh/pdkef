@@ -48,7 +48,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
 
-  const session = useEditorFileSession<RedactElement>({
+  return useEditorFileSession<RedactElement>({
     tool: 'redact',
     file,
     pdfDocument,
@@ -92,6 +92,4 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       isElement: isRedactElement,
     },
   });
-
-  return session;
 }

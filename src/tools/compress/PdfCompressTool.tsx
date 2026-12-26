@@ -43,7 +43,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
       onFilesAdded={handleFilesAdded}
       intake={{ multiple: false, pickMany, accept: 'application/pdf,image/jpeg,image/png', needsPdfjs: needsPdfjs(isImageMode, batch.active) }}
       identity={batch.active ? { file: batch.cover, label: batchName, metaExtra: sizesExtra, hidden: true } : { file, label: file?.name, hidden: true }}
-      empty={{ art: <CompressVerb subject={analyticsTool === 'compress-image' ? 'photo' : 'page'} />, message: emptyStateMessage ?? t.dropHint }}
+      empty={{ art: <CompressVerb subject={analyticsTool === 'compress-image' ? 'photo' : 'page'} />, message: emptyStateMessage ?? t.dropHint, practice: props.practice }}
       analytics={{ tool: analyticsTool, status: analyticsStatus(batch.active, batch.phase, status, flow.tap, retryTap) }}
       shellMessages={shellMessages}
     >

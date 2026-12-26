@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { dropHasDirectory, filesFromDataTransfer } from './dropFiles.js';
 import type { ComponentChild, Ref } from 'preact';
 import styles from './Dropzone.module.css';
+import PracticeButton, { type PracticeOffer } from './practice/PracticeButton.tsx';
+import VerbBand from './verb/VerbBand.tsx';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { isAndroidDevice, isIOSDevice } from '#lib/app/platform.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -39,6 +41,9 @@ interface DropzoneEmptyStateProps {
   /** A picture across the sheet's whole top, in place of `art`; under it only the heading and the ways in
    * (Redact's practice letter). */
   band?: ComponentChild;
+  /** The files to try the tool on: a second way in. The sheet is then a `band`, of `art` unless one is given. */
+  practice?: PracticeOffer;
+  onPractice?: (files: File[]) => void;
 }
 
 /** Empty-state file picker shared by the PDF tool pages. */
@@ -54,11 +59,13 @@ export default function DropzoneEmptyState({
   showCloudDriveHint = false,
   art,
   heading,
-  body,
-  action, actionLeads = false, pickLabel, band,
+  body: bodyLine,
+  action, actionLeads = false, pickLabel, band: picture, practice, onPractice = onFiles,
 }: DropzoneEmptyStateProps) {
+  const band = picture ?? (practice && <VerbBand>{art}</VerbBand>);
+  const body = practice ? practice.dropNote : bodyLine;
   const [isDragOver, setIsDragOver] = useState(false);
-  const defaultHeading = message ?? (multiple ? messages.dropHereMany : messages.dropHereOne);
+  const defaultHeading = practice?.drop ?? message ?? (multiple ? messages.dropHereMany : messages.dropHereOne);
   // A tool's drag-and-paste wording only suits widths that have a pointer and a
   // keyboard; phones keep the plain message. Both are server-rendered and CSS
   // shows one, so nothing is read twice and no JS decides.
@@ -119,7 +126,7 @@ export default function DropzoneEmptyState({
   const headingEl = (
     <p class={styles['dropzone-text']} data-sheet-heading>
       {band && <DropIcon />}
-      <strong class={styles['drag-heading']}>{twoWidths(defaultHeading, heading)}</strong>
+      <strong class={styles['drag-heading']}>{twoWidths(defaultHeading, practice ? undefined : heading)}</strong>
       {/* Shown instead of the heading while a file is dragged over the page
           (BasePdfTool's `data-dragging`), by CSS alone. */}
       <strong class={styles['drag-caption']} data-drag-caption>
@@ -128,8 +135,10 @@ export default function DropzoneEmptyState({
     </p>
   );
 
+  const practiceEl = practice && <PracticeButton offer={practice} onOpen={onPractice} />;
+
   // A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side.
-  const waysIn = action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl;
+  const waysIn = action || practice ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl, practiceEl] : [pickerEl, action, practiceEl]}</div> : pickerEl;
 
   return (
     <div

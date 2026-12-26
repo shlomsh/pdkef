@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfCompressTool from '../tools/compress/PdfCompressTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['compress'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfCompressTool client:load />
+  <PdfCompressTool client:load practice={practiceOffers['compress'].practice} />
 </ToolPageLayout>

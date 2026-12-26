@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfToImageTool from '../tools/to-image/PdfToImageTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['pdf-to-image'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfToImageTool client:load />
+  <PdfToImageTool client:load practice={practiceOffers['pdf-to-image'].practice} />
 </ToolPageLayout>

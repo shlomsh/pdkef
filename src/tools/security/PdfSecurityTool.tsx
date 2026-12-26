@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useRef, useState } from 'preact/hooks';
 import { protectPdf, ProtectFailed, unlockPdf, UnlockFailed, unreadablePick, unsupportedEncryption, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
@@ -63,7 +64,9 @@ const flowMessages = (t: SecurityMessages, unlocked: boolean) => ({
   shareError: t.shareError,
 });
 
-export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine, chunkFailureTarget }: {
+interface PdfSecurityToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   intent?: string;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
@@ -71,7 +74,9 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   shellMessages?: Partial<ShellMessages>; isOnline?: () => boolean;
   /** Tests only: where the PDK-134 chunk-failure hand-off is dispatched (default window). */
   chunkFailureTarget?: EventTarget;
-}) {
+}
+
+export default withIslandBoundary(function PdfSecurityTool({ practice, intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine, chunkFailureTarget }: PdfSecurityToolProps) {
   const t: SecurityMessages = { ...englishSecurityMessages, ...messages };
   const WRONG_PASSWORD = t.wrongPassword;
   const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
@@ -253,7 +258,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       onFilesAdded={(files: FileList | File[]) => handleFilesAdded(files)}
       intake={{ multiple: false }}
       identity={{ file, label: file?.name, meta: describeFile(file), hidden: true }}
-      empty={{ art: <UnlockVerb />, message: intent === 'unlock' ? t.emptyUnlock : t.emptyProtect }}
+      empty={{ art: <UnlockVerb />, message: intent === 'unlock' ? t.emptyUnlock : t.emptyProtect, practice }}
       analytics={{
         tool: mode === 'protect' ? 'protect' : mode === 'unlock' ? 'unlock' : undefined,
         pageTool: intent === 'protect' ? 'protect' : 'unlock',

@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { defaultOutputName, moveEntry, orderKey, reorderEntries, sortEntries } from '#lib/pages/pageOrder.js';
 import LeftOutNotes from './components/LeftOutNotes.tsx';
@@ -54,6 +55,8 @@ function toEntry(file: File): ImageEntry {
 }
 
 export interface PdfImageToPdfToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   quietPolicy?: QuietPolicy;
   /** Server-rendered by its src/pages/[locale]/<tool>.astro route for a localized
    * edition; every key not overridden keeps the English default. */
@@ -66,7 +69,7 @@ export interface PdfImageToPdfToolProps {
 // True while a ready link's tap runs: the flow records that download itself.
 let readyTapping = false;
 
-export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, messages: messagesProp, shellMessages, navigate = (href) => { window.location.href = href; } }: PdfImageToPdfToolProps = {}) {
+export default withIslandBoundary(function PdfImageToPdfTool({ practice, quietPolicy, messages: messagesProp, shellMessages, navigate = (href) => { window.location.href = href; } }: PdfImageToPdfToolProps = {}) {
   const t: ImageToPdfMessages = { ...englishImageToPdfMessages, ...messagesProp };
   const [scanBusy, setScanBusy] = useNavigatingAway();
   const [scanFailed, setScanFailed] = useState(false);
@@ -275,7 +278,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
         meta: isolateLtr(formatFileSize(entries.reduce((total, entry) => total + entry.file.size, 0)), t.dir),
         hidden: true,
       }}
-      empty={{ art: <ImageToPdfVerb />, message: t.dropHere }}
+      empty={{ art: <ImageToPdfVerb />, message: t.dropHere, practice }}
       clearAll={{ onClear: reset, summary: fileSummary }}
       analytics={{ tool: 'image-to-pdf', status }}
       shellMessages={shellMessages}

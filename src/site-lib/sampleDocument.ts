@@ -24,10 +24,4 @@ export const PRACTICE_DOCUMENTS = {
   },
 } satisfies Record<string, PracticeDocument>;
 
-/** The paper Highlight's empty sheet offers. The home page does not, so it has no picture. */
-export const PRACTICE_PAPER = {
-  fileName: 'PDkef practice paper.pdf',
-  href: '/images/paper-reader-guide/practice-paper.pdf',
-} satisfies Omit<PracticeDocument, 'preview'>;
-
 export type PracticeTool = keyof typeof PRACTICE_DOCUMENTS;

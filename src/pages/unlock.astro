@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfSecurityTool from '../tools/security/PdfSecurityTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['unlock'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfSecurityTool client:load intent="unlock" />
+  <PdfSecurityTool client:load practice={practiceOffers['unlock'].practice} intent="unlock" />
 </ToolPageLayout>

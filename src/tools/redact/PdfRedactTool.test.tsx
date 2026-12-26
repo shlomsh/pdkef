@@ -10,7 +10,7 @@ import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 
 const letter = {
-  fileName: 'letter.pdf', href: 'http://localhost:3000/letter.pdf', picture: '/letter.svg',
+  files: [{ fileName: 'letter.pdf', href: 'http://localhost:3000/letter.pdf', type: 'application/pdf' }], picture: '/letter.svg',
   alt: 'Practice letter.', action: 'Try it on this letter', failed: '',
   drop: 'Drop a PDF or picture here', dropNote: 'Anywhere on the page works.',
 };
@@ -42,7 +42,7 @@ describe('PdfRedactTool before a file is opened', () => {
     document.body.appendChild(container);
     resetFileArrivalForTests();
     const answer = Promise.withResolvers<Response>();
-    const asked = answerInTurn('get', letter.href, () => answer.promise);
+    const asked = answerInTurn('get', letter.files[0]!.href, () => answer.promise);
     act(() => render(<PdfRedactTool practice={letter} />, container));
     await waitUntil(() => container.querySelector('input[type="file"]') !== null);
     const button = container.querySelector<HTMLElement>('[data-practice-open]')!;

@@ -12,10 +12,10 @@ interface Props {
   handoffHrefs?: Record<string, string>;
   /** A scroll story follows (RedactStory.astro): it opens with the airplane line and in the stage's mint. */
   hasStory?: boolean;
-  /** The quiet first screen (quietFirstScreen.css): the tool's `heroLine` for its intro, and no airplane line. */
-  quiet?: boolean;
+  /** The quiet first screen (quietFirstScreen.css): this line for the intro, and no airplane line. */
+  heroLine?: string;
 }
-const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = false, quiet = false } = Astro.props;
+const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = false, heroLine } = Astro.props;
 ---
 {/* The hero and the tool card flow at their own height. This wrapper used
     to carry `min-h-[calc(100svh-3.5rem)]` and #app below used to centre
@@ -30,10 +30,10 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
     after this wrapper closes. e2e/tool-layout.spec.js guards both. */}
 {/* MEM-43: `data-tool-page` is what the worker's registration reads (engagement.ts): a page that
     shows a tool installs on its first visit. */}
-<div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-quiet={quiet || undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
+<div class="tool-stage edge-to-edge flex flex-col" data-layout="hero" data-tool-page data-tool-slug={tool.slug} data-editor={isEditor || undefined} data-story={hasStory || undefined} data-quiet={heroLine ? '' : undefined} data-handoff-hrefs={handoffHrefs && JSON.stringify(handoffHrefs)}>
   {/* First, so nothing is painted without it. The CSP hash is registered by ToolPageLayout. */}
-  {quiet && <style is:inline set:html={quietFirstScreenStyle}></style>}
-  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={quiet ? tool.heroLine : tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={isEditor ? undefined : messages.heroPhoneLine} condenseOnLoad>
+  {heroLine && <style is:inline set:html={quietFirstScreenStyle}></style>}
+  <ToolHero icon={tool.icon} title={tool.h1} titleName={tool.h1Name} subhead={heroLine ?? tool.subhead} subheadAccent={messages.heroAccent} slug={tool.slug} condensable={tool.condenseOnLoad !== false} phoneCondensed={tool.heroPhoneCondensed === true} phoneLine={isEditor || heroLine ? undefined : messages.heroPhoneLine} condenseOnLoad>
     {hasStory && <div data-hero-demo><slot name="hero-demo" /></div>}
   </ToolHero>
 
@@ -68,7 +68,7 @@ const { tool, messages, isEditor, toolControlsEnglish, handoffHrefs, hasStory = 
       It stays a bare <p>: e2e/tool-layout.spec.js's `body > div > div` locator
       must keep resolving to the app bar only. The quiet first screen leaves it out,
       to keep to one line of text. */}
-  {!quiet && (
+  {!heroLine && (
     <p data-tool-restore-followup={isEditor ? '' : undefined} data-airplane-note class="type-body mx-auto w-full max-w-[1280px] px-4 pb-1 text-center text-[var(--color-muted)] min-[560px]:px-6">
       {messages.airplaneModeNotice}
     </p>

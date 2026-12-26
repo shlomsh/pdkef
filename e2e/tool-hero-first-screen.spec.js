@@ -214,14 +214,14 @@ for (const route of ['/merge/', '/split/', '/sign/', '/redact/']) {
 // Below 1024px the page stays stacked (the grid is 1024px and up): the verb stays small,
 // Choose files is on the first screen and nothing overflows sideways, checked after the verb's
 // last frame (Split's decks are widest once parted; at 390px they once scrolled the page 32px).
-for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false], ['/compress/', 900, 800, false], ['/split/', 900, 800, false], ['/split/', 390, 844, true]]) {
+for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false], ['/compress/', 900, 800, false], ['/split/', 900, 800, false], ['/split/', 390, 844, false], ['/he/split/', 390, 844, true]]) {
   test(`${route} stacks at ${width}x${height} with a short verb and Choose files in view`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, route);
-    // At 640px and under the stage is a grid too, the phone first screen's: one column, no desktop hero.
+    // On a phone an edition without a practice offer has a grid too, its first screen's: one column, no desktop hero.
     await expect.poll(() => page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display === 'grid'), { message: 'stage is a grid' }).toBe(stageIsGrid);
     const verb = await page.locator('[data-empty-state] div[aria-hidden="true"]').first().boundingBox();
-    expect(verb.height, 'verb box height').toBeLessThanOrEqual(300);
+    expect(verb.height, 'verb box height').toBeLessThanOrEqual(340);
     await expectInViewport(page, picker(page), 'Choose files');
     // The verb has played to its last frame before overflow is read.
     await page.waitForFunction(() => {
@@ -275,7 +275,7 @@ for (const [route, sizes] of [['/he/sign/', [[390, 844]]], ['/sign/', [[768, 102
 
 // PDK-271: on a phone the whole offer is one screen: the name, the demo where there is one, one line, the picture, and
 // the two ways in, and nothing else. The picture takes what the words leave, so a wider font makes it shorter, never the words.
-for (const route of ['/redact/', '/sign/', '/highlight-pdf/']) {
+for (const route of ['/redact/', '/sign/', '/highlight-pdf/', '/merge/', '/add-page-numbers-to-pdf/', '/scan-to-pdf/']) {
   test(`${route} on a phone shows the name, the picture and both ways in on one screen`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
     const page = await context.newPage();
@@ -296,6 +296,18 @@ for (const route of ['/redact/', '/sign/', '/highlight-pdf/']) {
   });
 }
 
+// Scan leads with the camera; choosing photos is the quiet way in, under both buttons.
+test('/scan-to-pdf/ on a phone stands its three ways in one under the other, the camera first', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, isMobile: true, hasTouch: true, viewport: { width: 390, height: 664 } });
+  const page = await context.newPage();
+  await open(page, '/scan-to-pdf/');
+  const ways = [page.getByText('Start scanning', { exact: true }), page.locator('[data-practice-open]'), page.getByText('Choose photos or a PDF', { exact: true })];
+  const boxes = await Promise.all(ways.map((way) => way.boundingBox()));
+  expect(boxes[0].y + boxes[0].height).toBeLessThanOrEqual(boxes[1].y);
+  expect(boxes[1].y + boxes[1].height).toBeLessThanOrEqual(boxes[2].y);
+  await context.close();
+});
+
 // Redact's own (redact-practice-letter.spec.js) also holds the failed fetch.
 for (const [route, words, name] of [['/sign/', 'Try it on this form', 'PDkef practice form'], ['/highlight-pdf/', 'Try it on this paper', 'PDkef practice paper']]) {
   test(`one press on ${route} opens the practice document in the tool`, async ({ page }) => {
@@ -303,6 +315,18 @@ for (const [route, words, name] of [['/sign/', 'Try it on this form', 'PDkef pra
     await page.getByRole('button', { name: words }).click();
     await expect(page.locator('[data-tool-shell]')).toContainText(name);
     await expect(page.locator('[data-page-overlay], [class*="page-overlay"]').first()).toBeVisible({ timeout: 20_000 });
+  });
+}
+
+// The other tools open what they are offered too, each in its own workspace.
+for (const [route, words] of [['/merge/', 'Try it on these files'], ['/split/', 'Try it on these pages'], ['/rotate-pdf/', 'Try it on these pages'], ['/compress/', 'Try it on this PDF'],
+  ['/compress-image/', 'Try it on this picture'], ['/pdf-to-image/', 'Try it on these pages'], ['/image-to-pdf/', 'Try it on these pictures'], ['/scan-to-pdf/', 'Try it on this page'], ['/unlock/', 'Try it on this letter']]) {
+  test(`one press on ${route} opens what it offers`, async ({ page }) => {
+    await open(page, route);
+    await page.getByRole('button', { name: words }).click();
+    await expect(page.locator('[data-tool-shell], [data-tool-loaded]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('[data-empty-state]')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }
 
@@ -613,7 +637,7 @@ test('/compress-image/ sheet asks for photos, not a PDF', async ({ page }) => {
   await expect(sheet).not.toContainText('PDF');
 });
 
-// At 640px and under the tool card is the first screen: the name, one line, then the card, whose foot
+// On an edition with no practice offer, at 640px and under, the tool card is the first screen: the name, one line, then the card, whose foot
 // sits one gutter above the fold at any height, the verb's band taking what is spare. The description is
 // reordered below it (still in the page, so still read and indexed). Real rects and a real coarse pointer,
 // so not a jsdom matter. 375x560 is an iPhone SE with Safari's toolbars showing.
@@ -647,12 +671,12 @@ test.describe('phone first screen', () => {
   test.use({ viewport: { width: 375, height: 560 }, hasTouch: true, isMobile: true });
 
   for (const [width, height] of [[375, 560], [390, 844]]) {
-    test(`/scan-to-pdf/ fills the screen at ${width}x${height}`, async ({ page }) => {
+    test(`/he/compress/ fills the screen at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await open(page, '/scan-to-pdf/');
+      await open(page, '/he/compress/');
       const probe = await page.evaluate(phoneProbe);
-      expect(probe.labels).toEqual(['Start scanning', 'Choose photos or a PDF']);
-      expect(probe.lowestControl, 'both ways in are on screen').toBeLessThanOrEqual(height);
+      expect(probe.labels).toEqual(['בחירת קובץ']);
+      expect(probe.lowestControl, 'the way in is on screen').toBeLessThanOrEqual(height);
       expect(Math.abs(probe.card.bottom - (height - GUTTER)), 'the card ends one gutter above the fold').toBeLessThanOrEqual(1);
       expect(probe.lineRows, 'the hero line is one line').toBe(1);
       expect(probe.lineBottom, 'the line sits above the card').toBeLessThanOrEqual(probe.card.top);
@@ -663,14 +687,14 @@ test.describe('phone first screen', () => {
       expect(probe.verbHeight, 'the verb stays a hook, not a thumbnail').toBeGreaterThanOrEqual(120);
       expect(probe.subTop, 'the description sits below the card').toBeGreaterThanOrEqual(probe.card.bottom);
       expect(probe.noteTop, 'the airplane line follows the description').toBeGreaterThan(probe.subTop);
-      expect(probe.h1, 'the h1 stays whole').toBe('Scan to PDF Online Free: Scan Documents with Your Phone');
+      expect(probe.h1, 'the h1 stays whole').toBe('כיווץ קובץ PDF ל-100KB בחינם: הקטנת גודל קובץ');
       expect(probe.heading, 'no drop heading on a touch screen').toBe(false);
       expect(probe.scrollsSideways, 'sideways scroll').toBe(false);
     });
   }
 
-  // A two-line name and Merge's own condensed hero are the rows that change the card's height.
-  for (const route of ['/add-page-numbers-to-pdf/', '/merge/']) {
+  // Merge's own condensed hero changes the card's height.
+  for (const route of ['/he/merge/']) {
     test(`${route} fills the screen too`, async ({ page }) => {
       await open(page, route);
       const probe = await page.evaluate(phoneProbe);

@@ -335,8 +335,9 @@ const sentences = subhead.split(/(?<=\. )/);
        frontmatter above), so instead of clamping lines we hide every
        sentence after the first outright, leaving exactly one complete
        sentence on a phone. Content authors keep this working by writing a
-       phone-length first sentence (see src/data/tools.js). */
-    .tool-hero[data-hero-phone-condensed] [data-hero-sub] [data-hero-sentence]:not(:first-child) {
+       phone-length first sentence (see src/data/tools.js). The quiet first screen's
+       line is short already, and its second sentence says the file stays. */
+    :global(.tool-stage:not([data-quiet])) .tool-hero[data-hero-phone-condensed] [data-hero-sub] [data-hero-sentence]:not(:first-child) {
       display: none;
     }
   }

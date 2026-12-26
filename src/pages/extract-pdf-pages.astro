@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfSplitTool from '../tools/split/PdfSplitTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['extract-pdf-pages'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfSplitTool client:load />
+  <PdfSplitTool client:load practice={practiceOffers['extract-pdf-pages'].practice} />
 </ToolPageLayout>

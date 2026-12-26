@@ -72,11 +72,24 @@ const arrivedFiles = new WeakMap<File, { by: ArrivedBy; at: number }>();
 export function noteFileArrival(files: File[], by: ArrivedBy): File[] {
   const at = performance.now();
   for (const file of files) arrivedFiles.set(file, { by, at });
+  startWayIn();
   if (files.length) inHand = { by, at, files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0), largest: Math.max(...files.map((file) => file.size)) };
   return files;
 }
 
 let inHand: { by: ArrivedBy; at: number; files: number; bytes: number; largest: number } | null = null;
+
+let wayIn: object | null = null;
+
+/** The person has set out on a way in of their own (Scan's camera), before any file comes of it. */
+export function startWayIn(): void {
+  wayIn = {};
+}
+
+/** The last way in taken, by identity only: a different answer means the person has given or gone for another file since. */
+export function lastWayIn(): unknown {
+  return wayIn;
+}
 
 /** The files that last came in on this page, for every error report: how, how long ago, how many and how big, in bands. Empty before the first. */
 export function filesInHand(): Record<string, string | number> {
@@ -95,6 +108,7 @@ export const fileArrivalOf = (file: File): { by: ArrivedBy; at: number } | undef
 
 export function resetFileArrivalForTests(): void {
   inHand = null;
+  wayIn = null;
   pending = null;
   pendingAt = undefined;
 }

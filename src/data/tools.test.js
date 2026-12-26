@@ -26,12 +26,4 @@ describe('tool registry helpers', () => {
       expect(t.href).toBe(`/${t.slug}/`);
     }
   });
-
-  // The quiet first screen moves the subhead down to How it works, so the words it opens with stay in the hero.
-  // Redact's line is its own: its frozen intro (SEO-51) was moved whole.
-  it('a heroLine opens with the first sentence of the subhead', () => {
-    for (const { slug, heroLine, subhead } of tools.filter((tool) => tool.heroLine && tool.slug !== 'redact')) {
-      expect(heroLine.startsWith(subhead.split('. ')[0] + '. '), slug).toBe(true);
-    }
-  });
 });

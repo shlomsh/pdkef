@@ -423,8 +423,8 @@ test.describe('the worker waits for a file on pages that show no tool (MEM-39, M
   });
 });
 
-// MEM-43: "Turn on airplane mode and give it a try. It still works." is on most tool pages, so it
-// must hold for a first-time visitor who has not opened a file: the page installs the worker on
+// MEM-43: "Turn on airplane mode and give it a try. It still works." is on the tool pages of the
+// other editions, and "Works offline" is in the bar of every page, so it must hold for a first-time visitor who has not opened a file: the page installs the worker on
 // that first visit, the person goes offline, and only then picks a file. Each case is a fresh
 // context. PDF engine, workers and lazy chunks all have to come from the install.
 const grid = 'ul[data-page-grid]';

@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useCallback, useRef, useState } from 'preact/hooks';
 import { FileSignature, Shrink } from 'lucide-preact';
 import { editPages } from './lib/editPages.js';
@@ -47,7 +48,7 @@ async function buildEdited(
   return { blob, pageCount: outputPageCount(plan) };
 }
 
-export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }: { job?: PageJob }) {
+export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize', practice }: { job?: PageJob; practice?: PracticeOffer }) {
   const Verb = VERBS[job];
   // The download flow is made after this callback, so it reaches its reset through a ref.
   const resetDownloadFlowRef = useRef<() => void>(() => {});
@@ -145,7 +146,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
       onFilesAdded={handleFilesAdded}
       intake={{ multiple: false }}
       identity={{ file, label: file?.name, hidden: true }}
-      empty={{ art: <Verb /> }}
+      empty={{ art: <Verb />, practice }}
       analytics={{ tool: 'edit-pdf', status: analyticsStatus }}
     >
       <SkippedFilesNote names={rejectedFiles} messages={t} dir="ltr" />

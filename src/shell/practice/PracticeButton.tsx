@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
+import { lastWayIn, markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { codeFailed } from '#lib/telemetry/failed.ts';
 import styles from './PracticeButton.module.css';
 
-/** The document a page offers to try its tool on, and the words of the sheet that offers it (src/pages/<tool>.astro). */
+/** What a page offers to try its tool on, and the words of the sheet that offers it (src/site-lib/practiceOffers.ts). */
 export interface PracticeOffer {
-  fileName: string;
-  href: string;
+  files: { fileName: string; href: string; type: string }[];
   /** What a press does. */
   action: string;
   failed: string;
@@ -18,16 +17,15 @@ export interface PracticeOffer {
   dropNote: string;
 }
 
-/** Beside Choose file: opens the practice document in the tool. The PDF is asked for by the press, never by the visit. */
-export default function PracticeButton({ offer, ownPicks, onOpen }: {
+/** Beside Choose file: opens the practice files in the tool. They are asked for by the press, never by the visit. */
+export default function PracticeButton({ offer, onOpen }: {
   offer: PracticeOffer;
-  /** How many times the person has given the tool a file of their own; one given after the press wins over it. */
-  ownPicks: { readonly current: number };
   onOpen: (files: File[]) => void;
 }) {
   const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
-  const run = useLatestRun(() => [ownPicks.current]);
-  // The sheet goes when a file opens; before that, while one is still being read, `ownPicks` has moved.
+  const run = useLatestRun(() => [lastWayIn()]);
+  // A file of the person's own given after the press wins: the sheet goes when it opens, and before that, while it
+  // is still being read, `lastWayIn` has moved.
   useEffect(() => () => { run.invalidate(); }, []);
 
   const open = async () => {
@@ -36,14 +34,18 @@ export default function PracticeButton({ offer, ownPicks, onOpen }: {
     setState('busy');
     let status: number | 'unknown' = 'unknown';
     try {
-      const response = await fetch(offer.href);
-      status = response.status;
-      if (!response.ok) throw new Error('sample');
-      const file = new File([await response.blob()], offer.fileName, { type: 'application/pdf' });
+      const files = await Promise.all(offer.files.map(async ({ href, fileName, type }) => {
+        const response = await fetch(href);
+        if (!response.ok) {
+          status = response.status;
+          throw new Error('sample');
+        }
+        return new File([await response.blob()], fileName, { type });
+      }));
       setState('ready');
       if (!ticket.isCurrent()) return;
       markArrival('practice');
-      onOpen(noteFileArrival([file], 'practice'));
+      onOpen(noteFileArrival(files, 'practice'));
     } catch (err) {
       setState('ready');
       if (!ticket.isCurrent()) return;

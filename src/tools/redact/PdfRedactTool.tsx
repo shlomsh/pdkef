@@ -16,7 +16,6 @@ import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 import LetterPicture from './components/LetterPicture.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
-import { practiceSheet } from '#shell/practice/practiceSheet.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
@@ -83,7 +82,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, openPractice, ownPicks, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
   });
@@ -118,9 +117,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         // RED-77: a picture is one page by nature, so its line is the size alone.
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={practice
-        ? practiceSheet(practice, <LetterPicture picture={practice.picture} alt={practice.alt} />, { openPractice, ownPicks })
-        : { art: <RedactVerb />, message: t.emptyMessage }}
+      empty={{ art: <RedactVerb />, message: t.emptyMessage, practice, band: practice && <LetterPicture picture={practice.picture} alt={practice.alt} /> }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}

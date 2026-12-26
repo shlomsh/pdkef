@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfEditPagesTool from '../tools/edit-pages/PdfEditPagesTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['remove-pages'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfEditPagesTool client:load job="remove" />
+  <PdfEditPagesTool client:load practice={practiceOffers['remove-pages'].practice} job="remove" />
 </ToolPageLayout>

@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfEditPagesTool from '../tools/edit-pages/PdfEditPagesTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['add-page-numbers-to-pdf'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfEditPagesTool client:load job="numbers" />
+  <PdfEditPagesTool client:load practice={practiceOffers['add-page-numbers-to-pdf'].practice} job="numbers" />
 </ToolPageLayout>

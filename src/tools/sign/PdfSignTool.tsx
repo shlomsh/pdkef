@@ -6,9 +6,7 @@ import type {
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import SignVerb from './verb/SignVerb.tsx';
-import VerbBand from '#shell/verb/VerbBand.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
-import { practiceSheet } from '#shell/practice/practiceSheet.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import { englishSignMessages } from './messages';
@@ -176,7 +174,7 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, openPractice, ownPicks, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -265,8 +263,8 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
         file, label: file?.name, rename: identityRename,
         meta: describeFile(file, numPages, isFullscreenActive ? currentPage : null, shellMessages),
       }}
-      empty={practice ? practiceSheet(practice, <VerbBand><SignVerb /></VerbBand>, { openPractice, ownPicks }) : {
-        art: <SignVerb />,
+      empty={{
+        art: <SignVerb />, practice,
         // MOBI-09: iOS has no Web Share Target, so the Android share-sheet path
         // the rest of this tool's mobile handling assumes doesn't exist there.
         // Scoped to Sign only, per the ticket - Sign is where the "someone

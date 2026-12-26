@@ -1,3 +1,4 @@
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useCallback, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { FileSignature, Shrink } from 'lucide-preact';
@@ -43,6 +44,8 @@ function withSlot(template: string, slot: string, node: ComponentChildren) {
 }
 
 export interface PdfSplitToolProps {
+  /** What the empty sheet offers to try the tool on (src/site-lib/practiceOffers.ts). */
+  practice?: PracticeOffer;
   /** Server-rendered by its src/pages/[locale]/<tool>.astro route for a localized
    * edition; every key not overridden keeps the English default. */
   messages?: Partial<SplitMessages>;
@@ -60,7 +63,7 @@ const buildFromInputs = (
 ) => buildSplit(workingFile as File, plan, mode, onProgress, signal);
 
 export default withIslandBoundary(function PdfSplitTool({
-  messages: messagesProp,
+  practice, messages: messagesProp,
   shellMessages,
   navigate,
   quietPolicy,
@@ -186,7 +189,7 @@ export default withIslandBoundary(function PdfSplitTool({
       onFilesAdded={handleFilesAdded}
       intake={{ multiple: false }}
       identity={{ file, label: file?.name, hidden: true }}
-      empty={{ art: <SplitVerb /> }}
+      empty={{ art: <SplitVerb />, practice }}
       // A protected file is the person's file, not a failed operation: it stays out of the failure count.
       analytics={{ tool: 'split', status: analyticsStatus }}
       shellMessages={shellMessages}

@@ -2,9 +2,10 @@
 //
 // This one array feeds: the home-page tool grid + hero card (index.astro), each
 // tool page (via ToolPageLayout.astro, keyed by slug), and the generated
-// sitemap (src/pages/sitemap.xml.js), so all three stay in sync. The interactive
-// island is intentionally NOT stored here: each tool page imports its own, so the
-// home grid never pulls in island code it does not render.
+// sitemap (src/pages/sitemap.xml.js). Add or change a tool here and all three
+// stay in sync. The interactive island component is intentionally NOT stored
+// here - each tool page imports its own island so the home grid never pulls in
+// island code it does not render.
 //
 // Order = SEO priority (search volume x winnability x client-side fit); the
 // highest-opportunity tools surface first on the home page.
@@ -55,7 +56,6 @@ export const tools = [
     h1Name: 'Sign PDF',
     subhead:
       'Fill out and sign a PDF on your phone or computer, no printing or scanning. Add text, check marks, and a signature in 20 languages and scripts, or fill a printed row of boxes one letter per box. Free, open source, and your document stays on your device.',
-    heroLine: 'Fill out and sign a PDF on your phone or computer, no printing or scanning. Your document stays on your device.',
     ariaLabel: 'PDF sign tool',
     aboutHeading: 'How to fill and sign PDF files',
     aboutLead:

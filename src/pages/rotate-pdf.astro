@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfEditPagesTool from '../tools/edit-pages/PdfEditPagesTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['rotate-pdf'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfEditPagesTool client:load job="rotate" />
+  <PdfEditPagesTool client:load practice={practiceOffers['rotate-pdf'].practice} job="rotate" />
 </ToolPageLayout>

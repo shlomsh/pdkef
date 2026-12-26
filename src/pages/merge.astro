@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfMergeTool from '../tools/merge/PdfMergeTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['merge'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfMergeTool client:load />
+  <PdfMergeTool client:load practice={practiceOffers['merge'].practice} />
 </ToolPageLayout>

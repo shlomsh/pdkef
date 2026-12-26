@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfScanTool from '../tools/scan/PdfScanTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['scan-to-pdf'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfScanTool client:load />
+  <PdfScanTool client:load practice={practiceOffers['scan-to-pdf'].practice} />
 </ToolPageLayout>
