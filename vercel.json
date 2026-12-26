@@ -53,6 +53,16 @@
       "permanent": true
     },
     {
+      "source": "/edit-pdf/",
+      "destination": "/organize-pdf/",
+      "permanent": true
+    },
+    {
+      "source": "/edit-pdf",
+      "destination": "/organize-pdf/",
+      "permanent": true
+    },
+    {
       "source": "/about",
       "destination": "/about/",
       "permanent": true

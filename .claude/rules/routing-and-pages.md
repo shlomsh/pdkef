@@ -30,9 +30,9 @@ through the content collection in [content-and-copy], not `tools.js`.
 All twelve tools are implemented and indexed; `src/data/tools.js` is the registry (title, description,
 FAQ, href), and `src/pages/sitemap.xml.js` generates `/sitemap.xml` from it. Retired routes stay as
 redirects: `/protect` → `/unlock/` (one tool covers both intents by auto-detecting encryption),
-`/edit-pdf/` → `/organize-pdf/` (SEO-47's rename; dropped on 2026-10-26, put back on 2026-10-27 while
-Vercel Analytics still listed the path, and dropped for good on 2026-12-07 after a 30-day read showed no
-visits; Google never indexed it and nothing links to it, so it now answers 404 like any unknown path). `/offline-pdf-form-filler/` was retired to `/install-pdf-app/` for a
+`/edit-pdf/` → `/organize-pdf/` (SEO-47's rename; keep it: it was dropped on 2026-12-07 after 30 days
+with no visits, and restored on 2026-12-26 because Search Console still listed the old URL as
+discovered and waiting to be crawled, which a 404 does not forward). `/offline-pdf-form-filler/` was retired to `/install-pdf-app/` for a
 while, then relaunched as its own content page (commit `b4ffd96`) without removing the old redirect,
 which silently 301'd the live page away for weeks. A route's build output and its `vercel.json` entry
 can disagree on whether it's retired with no build error, and the redirect always wins, so check
