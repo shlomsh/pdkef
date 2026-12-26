@@ -55,4 +55,11 @@
   .rq .rs-c1 { inset-inline-start: min(50% + 30rem, 100% - 10rem); inset-inline-end: auto; top: auto; bottom: 1.2rem; width: 11rem; }
   .rq .rs-c3 { inset-inline-start: calc(50% - 49rem); bottom: 1.5rem; width: 24rem; }
   .rq .rs-c4 { inset-inline-start: calc(50% - 20rem); inset-inline-end: auto; bottom: 5rem; width: 13rem; }
+  /* A short list: two lines of words over a smaller sun, so the section is no taller than its list needs. */
+  .rq-short .rq-head { margin-bottom: 14rem; }
+  .rq-short .rq-words { font-size: clamp(3rem, 4.6vw, 3.9rem); }
+  .rq-short .rq-words span { display: inline; }
+  .rq-short .rq-moon { inset-inline-start: calc(50% - 38rem); bottom: -9rem; width: 22rem; }
+  .rq-short .rs-c3 { inset-inline-start: calc(50% - 44rem); width: 15rem; }
+  .rq-short .rs-c4 { bottom: 4rem; width: 10rem; }
 }

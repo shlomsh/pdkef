@@ -80,7 +80,7 @@ Below the story the FAQ goes back to its sky, with one big line, "Offline. Safe.
 sets day or night for the story too. All answers start folded: eleven open ones, about 680 words, read as a
 wall, and Sign & Fill's 23 were nine phone screens. They are native `<details>`, so the text stays in the
 static HTML and folding needs no script. Past twelve questions the list shows eight, with the rest behind one
-more fold. The big line is English; in another language the heading takes its place. The stars keep off the
+more fold; on a wide screen a list of eight or fewer gets a smaller sky, so the section is not taller than its list. The big line is English; in another language the heading takes its place. The stars keep off the
 words, and on a wide screen the heading stays in view and stops above the sun or moon. Guide pages keep
 `ToolFaqCard`.
 

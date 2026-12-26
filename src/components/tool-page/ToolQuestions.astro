@@ -21,6 +21,8 @@ const LONG = 12;
 const FIRST = 8;
 const shown = faq.length > LONG ? faq.slice(0, FIRST) : faq;
 const folded = faq.slice(shown.length);
+// Up to eight rows are shorter than the words over the full-size sun, so those pages get a smaller sky.
+const short = faq.length <= 8;
 // Kept off the words: beside the moon on a phone, around the heading and the moon on a wide screen.
 const skies = [
   { name: 'narrow', width: 390, height: 150, paths: stars(390, 150, 34, [[0, 24, 280, 150], [270, 0, 375, 78]]) },
@@ -30,7 +32,7 @@ const skies = [
 
 {/* The CSP hash for this style is registered by ToolPageLayout, which owns the <head>. */}
 <style is:inline set:html={toolQuestionsStyle}></style>
-<section class="rq" aria-labelledby="questions">
+<section class:list={['rq', short && 'rq-short']} aria-labelledby="questions">
   <div class="rs-cap" aria-hidden="true"></div>
   <div class="rq-night">
     {skies.map((sky) => (
