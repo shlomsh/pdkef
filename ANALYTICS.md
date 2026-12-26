@@ -39,10 +39,10 @@ blocked, offline, or unavailable.
 - **Performance:** Vercel Speed Insights. It is enabled in the base layout and
   reports real-user Core Web Vitals; it does not change PDF processing.
 - **Collection:** production only, best effort, no
-  sampling at current traffic. Our own test traffic sends nothing: a build opened at its
+  sampling at current traffic. Our own test traffic sends no events: a build opened at its
   `vercel.app` address, or a browser driven by automation (`testTraffic.ts`). An event made offline
-  waits on the device for up to 24 hours and is sent, with the time it happened, when the connection
-  is back or on the next visit (`unsentEvents.ts`). Revisit sampling only after volume makes the
+  waits on the device and is sent, with the time it happened, when the connection is back or on the
+  next visit; one older than 24 hours is dropped then, never sent (`unsentEvents.ts`). Revisit sampling only after volume makes the
   dashboard materially noisier or creates cost pressure.
 
 The six tool lifecycle events (see the vocabulary below, each with `{tool}` and the few closed

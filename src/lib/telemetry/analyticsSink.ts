@@ -2,11 +2,11 @@
  * MEM-45: an optional second destination for usage and maintenance events, an analytics host named
  * by build-time variables. With either unset nothing is sent. Since PDK-149 it is the only place error
  * reports go: each as a count (area, step, type name, build) and as its exception event (frames in our own built
- * files, the scrubbed message, the error's pillar and facts); a dropped report as a count only. Ratings never do. The capture carries the event, a random id that lives only in this page
- * load's memory, the page's origin and path, and four coarse buckets (device class, browser family,
+ * files, the scrubbed message, the error's pillar and facts); a dropped report as a count only. Ratings never do. The capture carries the event, a random id made for this page
+ * load, the page's origin and path, and four coarse buckets (device class, browser family,
  * operating system, kind of referrer): no query, fragment, referrer address or user agent string.
  * An event made offline waits on the device for up to a day (`unsentEvents.ts`) and goes out when the page is
- * back online, or with the first event of a later visit. Our own test traffic sends and keeps nothing.
+ * back online, or after the first event of a later visit. Our own test traffic sends no event and keeps none.
  */
 
 import { type ClientBuckets, clientBuckets } from './clientBuckets.ts';
@@ -130,8 +130,9 @@ export function sendToSink(event: SinkEvent, at?: Date): boolean {
       // Its own id lets the host count it once if two tabs send the list at the same moment.
       return keepUnsent({ ...capture, uuid: makeId() });
     }
-    sendKept();
-    return beacon(config.host, capture);
+    const taken = beacon(config.host, capture);
+    sendKept(); // after it, so a long list never crowds out the event of now
+    return taken;
   } catch {
     // expected: telemetry never throws and never blocks a tool
     return false;

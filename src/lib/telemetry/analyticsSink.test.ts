@@ -165,7 +165,7 @@ describe('sendToSink', () => {
       expect(recorder.calls).toHaveLength(1);
     });
 
-    it('sends what an earlier, closed page kept ahead of the next page\'s own first event', async () => {
+    it('sends what an earlier, closed page kept, right after the next page\'s own first event', async () => {
       configure();
       const comeOnline = goOffline();
       sendToSink({ name: 'tool_result_ready', properties: { tool: 'merge' } }, THEN);
@@ -173,7 +173,7 @@ describe('sendToSink', () => {
       resetSinkForTests();
       comeOnline();
       sendToSink(EVENT);
-      expect((await names()).map(([name]) => name)).toEqual(['tool_result_ready', 'tool_page_viewed']);
+      expect((await names()).map(([name]) => name)).toEqual(['tool_page_viewed', 'tool_result_ready']);
       expect((await body(0)).distinct_id).not.toBe((await body(1)).distinct_id);
     });
 

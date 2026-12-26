@@ -1,6 +1,6 @@
 /**
  * Events made offline, kept on the device until the connection is back. They hold only what would have
- * been sent, wait at most a day, and leave the list the moment they are taken. Without storage nothing is kept.
+ * been sent and leave the list the moment they are taken. One over a day old is never sent: the next read drops it. Without storage nothing is kept.
  */
 
 interface UnsentEvent {
