@@ -12,6 +12,15 @@ test('one press on the letter opens it in the tool, and only the press asks for 
   await expect.poll(() => page.locator('[data-letter-picture] img').first().evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   expect(asked).toEqual([]);
 
+  // A failed letter says so without moving the button about to be pressed again.
+  const before = await letter.boundingBox();
+  await page.route('**/practice-letter.pdf', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await letter.click();
+  await expect(page.locator('[data-empty-state] [role="alert"]')).toBeVisible();
+  const after = await letter.boundingBox();
+  expect([after.x, after.width]).toEqual([before.x, before.width]);
+  asked.length = 0;
+
   await letter.click();
   await expect(page.locator('[data-redact-workspace-ready="true"]')).toBeVisible();
   await expect(page.locator('[data-tool-shell]')).toContainText('PDkef practice letter');

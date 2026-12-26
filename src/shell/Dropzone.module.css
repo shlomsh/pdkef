@@ -180,12 +180,14 @@
   visibility: hidden;
 }
 
-:global([data-dragging]) .drop-note {
-  visibility: visible;
-}
+@media (min-width: 641px) {
+  :global([data-dragging]) .drop-note {
+    visibility: visible;
+  }
 
-:global([data-dragging]) .band-foot .pick-row {
-  opacity: 0;
+  :global([data-dragging]) .band-foot:has(.drop-note) .pick-row {
+    opacity: 0;
+  }
 }
 
 :global([data-dragging]) .dropzone[data-band] {
@@ -211,10 +213,6 @@
   .band-foot .pick-row {
     grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .drop-note {
-    display: none;
   }
 }
 

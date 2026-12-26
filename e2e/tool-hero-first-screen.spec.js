@@ -322,6 +322,10 @@ test('a file over /redact/ says where to let go, and the sheet keeps its shape',
   }).toPass();
   await expect(page.locator('[data-pick-row]')).toHaveCSS('opacity', '0');
   expect(await rects()).toEqual(before);
+  // A narrow window has no line, so its buttons stay.
+  await page.setViewportSize({ width: 600, height: 820 });
+  await expect(note).toBeHidden();
+  await expect(page.locator('[data-pick-row]')).toHaveCSS('opacity', '1');
 });
 
 test('/merge/ on a landscape phone keeps Choose files within two screens', async ({ page }) => {
