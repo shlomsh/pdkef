@@ -3,6 +3,8 @@ import type {
   EditorElement,
   SignToolType,
 } from '#editor/model/editorModel.ts';
+// Sign is the one editor that checks text against its font; Redact and Highlight leave the table out.
+import './lib/fontCoverageData.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import SignVerb from './verb/SignVerb.tsx';

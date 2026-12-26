@@ -32,6 +32,7 @@ import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FONT_COVERAGE_FILES } from '../src/editor/text/fontCoverageTable.js';
+import '../src/tools/sign/lib/fontCoverageData.ts';
 import { fontFileHasGlyph } from '../src/editor/text/fontCoverageLookup.js';
 import { HANDWRITING_FONTS, TEXT_FONTS, requestedFontFile } from '../src/editor/text/fonts.js';
 import { LANGUAGES, CYRILLIC_ANCHOR_LANGUAGES, NAMED_COMBINATIONS } from '../src/editor/text/languageAlphabets.js';

@@ -88,7 +88,8 @@ export default defineConfig({
   test: {
     // QUAL-52: a worker stuck in a loop that never yields would otherwise outlive its parent for good.
     execArgv: ['--import', new URL('./scripts/vitest-worker-watchdog.mjs', import.meta.url).href],
-    setupFiles: ['./src/test/support/setup.js'],
+    // The app registers the glyph table from PdfSignTool.tsx; unit tests call text checking directly.
+    setupFiles: ['./src/test/support/setup.js', './src/tools/sign/lib/fontCoverageData.ts'],
     server: {
       deps: {
         inline: [/@floating-ui/]

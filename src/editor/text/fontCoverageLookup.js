@@ -7,12 +7,20 @@
  *
  * fonts.js (the editor and exporter's shared resolver) and
  * generate-font-coverage-report.mjs both import fontFileHasGlyph from here.
+ *
+ * This module does not import the table. Redact and Highlight load fonts.js
+ * through the element registry but never check any text, so the table is
+ * registered by fontCoverageData.ts, which only the code that checks text
+ * imports (PdfSignTool.tsx, the report generator, vitest.config.js).
  */
-import {
-  COVERAGE_BITMAP_BLOCKS,
-  FONT_COVERAGE,
-  FONT_COVERAGE_BITMAPS,
-} from './fontCoverageTable.js';
+
+/** @type {typeof import('./fontCoverageTable.js') | null} */
+let table = null;
+
+/** @param {typeof import('./fontCoverageTable.js')} data */
+export function registerFontCoverage(data) {
+  table = data;
+}
 
 /**
  * Binary search over one file's range list. Ranges are sorted and
@@ -63,6 +71,9 @@ function decodeBitmap(base64) {
  * (src/editor/text/fontCoverageTable.js) themselves.
  */
 export function fontFileHasGlyph(fileName, codePoint) {
+  // A missing import must fail loudly: "no glyph" would silently swap fonts.
+  if (!table) throw new Error('Font coverage is not loaded: import src/tools/sign/lib/fontCoverageData.ts');
+  const { COVERAGE_BITMAP_BLOCKS, FONT_COVERAGE, FONT_COVERAGE_BITMAPS } = table;
   const ranges = FONT_COVERAGE[fileName];
   if (!ranges) return false;
   const bitmaps = FONT_COVERAGE_BITMAPS[fileName];

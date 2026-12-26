@@ -220,6 +220,20 @@ export function driveBundleErrors(view) {
   return [`/drive/ loads ${tool.join(', ')} on first paint (PDK-37). The Drive panel now imports a module the tools share: add it to UI_DRIVE_SHARED in astro.config.mjs, or import() it where it is used.`];
 }
 
+/**
+ * The glyph table of src/editor/text/fontCoverageTable.js is for checking text, which only Sign does. It was 12 KB
+ * brotli of editor-core.js on Redact and Highlight too, until Sign began registering it (src/tools/sign/lib/fontCoverageData.ts).
+ */
+export const COVERAGE_TABLE_MARK = /Arimo-Regular\.ttf"?:\[\[/;
+
+export function coverageTableErrors(view) {
+  const holders = [...view.files]
+    .filter(([relative, text]) => relative.endsWith('.js') && COVERAGE_TABLE_MARK.test(text))
+    .map(([relative]) => relative);
+  if (holders.join() === 'shared/sign-tool.js') return [];
+  return [`The font coverage table is in ${holders.map((file) => `dist/${file}`).join(', ') || 'no built file'}, expected dist/shared/sign-tool.js alone. Only fontCoverageData.ts imports the table, and only Sign imports that.`];
+}
+
 /** Dist as the pure closure functions see it: every text file, plus the list of all paths. */
 function readDist(dist) {
   const files = new Map();
@@ -292,6 +306,7 @@ export function main(argv = [], io = {}) {
   errors.push(...signalsErrors(view));
   errors.push(...pageCopyErrors(view));
   errors.push(...driveBundleErrors(view));
+  errors.push(...coverageTableErrors(view));
 
   for (const page of PAGES) {
     const html = view.files.get(path.posix.join(page, 'index.html'));

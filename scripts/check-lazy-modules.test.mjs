@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { driveBundleErrors, homeBundleErrors, homePagesOf, PAGE_COPY_MARK, pageCopyErrors, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
+import { coverageTableErrors, driveBundleErrors, homeBundleErrors, homePagesOf, PAGE_COPY_MARK, pageCopyErrors, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
 import { tools } from '../src/data/tools.js';
 
 const MARK = '<main id="home-content"></main>';
@@ -121,5 +121,19 @@ describe('driveBundleErrors (PDK-37: /drive/ downloads no tool code on first pai
 
   it('fails when there is no /drive/ page to look at', () => {
     expect(driveBundleErrors({ files: new Map(), paths: [] }).join()).toMatch(/drive\/index\.html is missing/);
+  });
+});
+
+describe('coverageTableErrors (only Sign checks text, so only Sign downloads the glyph table)', () => {
+  const view = (entries) => ({ files: new Map(entries), paths: entries.map(([name]) => name) });
+  const table = 'var t={"Arimo-Regular.ttf":[[0,0]]}';
+
+  it('passes when the table is in sign-tool.js alone', () => {
+    expect(coverageTableErrors(view([['shared/sign-tool.js', table], ['shared/editor-core.js', 'Arimo-Regular.ttf']]))).toEqual([]);
+  });
+
+  it('fails when the table is back in a shared file, or is not found at all', () => {
+    expect(coverageTableErrors(view([['shared/editor-core.js', table]])).join()).toContain('dist/shared/editor-core.js');
+    expect(coverageTableErrors(view([['shared/sign-tool.js', '']])).join()).toContain('no built file');
   });
 });
