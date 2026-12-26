@@ -79,7 +79,7 @@ Below the story the FAQ goes back to its sky, with one big line, "Offline. Safe.
 `redactStory.css`). All answers start folded: eleven open ones, about 680 words, read as a wall. They are native
 `<details>`, so the text stays in the static HTML and nothing needs a script. Only the page with the story
 has this; the other tool pages keep `ToolFaqCard`. The stars keep off the words, and on a wide
-screen the heading stays in view and stops above the moon.
+screen the heading stays in view and stops above the sun or moon.
 
 ## Hazards met here
 
@@ -87,9 +87,9 @@ screen the heading stays in view and stops above the moon.
   while edge-on.
 - Playwright's headless WebKit paints the opening tray as a slanted parallelogram. Safari on iOS paints the
   perspective right, so judge the tray in the Simulator.
-- The button lies behind the night for a third of the story. It takes no presses there
+- The button lies behind the sky for a third of the story. It takes no presses there
   (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
-- The clip is fetched whole as the night arrives and played from memory, because the night asks people to go
+- The clip is fetched whole as the sky arrives and played from memory, because the first scene asks people to go
   offline before they reach it, and a video tag's own requests come in pieces the worker cannot keep. Never
   with data saving on, never at page load, and it stays out of the precache
   (`/images/redaction-guide/` is a runtime-only folder).

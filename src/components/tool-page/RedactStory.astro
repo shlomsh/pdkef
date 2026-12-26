@@ -1,17 +1,17 @@
 ---
 // The scroll story under the Redact tool (docs/redact-story.md): the hoopoe turns on airplane
-// mode, the night turns out to be a film on the seat in front, that screen plays the tool's
+// mode, the sky turns out to be a film on the seat in front, that screen plays the tool's
 // video, and the tray under it folds down with a document whose watermark the brush takes off.
 //
 // - When things happen is one table, src/site-lib/redactStoryTimeline.ts; shapes and layout are
 //   redactStory.css. Scroll is the only clock, one thing moves at a time.
 // - Two layouts, tall and wide, both counted in --u, one design pixel at 390 and at 1440 wide.
-// - Still version (reduced motion, no scroll timelines, a phone on its side): the same night,
+// - Still version (reduced motion, no scroll timelines, a phone on its side): the same sky,
 //   seat and tray, one under the other, with the brush halfway along the watermark.
 // - The bird is the logo's own file, so the two never drift apart.
 // - The envelope steps are what the tool does: Whiteout's box starts on Auto, the brush paints
 //   white, and Auto on the finished stroke takes the color around it.
-// - The clip is ours, silent, and plays offline once the night has been seen; the full video comes from its
+// - The clip is ours, silent, and plays offline once the sky has been seen; the full video comes from its
 //   host only on a press, like every video on this site.
 import logo from '../../assets/logo/logo.svg';
 import logoSource from '../../assets/logo/logo.svg?raw';
@@ -308,8 +308,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       story.removeAttribute('data-restart');
     };
 
-    // The clip plays while the screen is the scene. It is asked for as the night arrives, whole and once, and played
-    // from memory: the night asks people to go offline, and it has to play for them too.
+    // The clip plays while the screen is the scene. It is asked for as the sky arrives, whole and once, and played
+    // from memory: the first scene asks people to go offline, and it has to play for them too.
     const lessData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const scrolled = () => (stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / (track.offsetHeight - stage.offsetHeight);
     let asked = false;
@@ -346,7 +346,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
     new ResizeObserver(() => { fit(); restart(); queue(); }).observe(stage);
 
-    // The night can still cover the button when a keyboard or a screen reader gets to it: go to its scene.
+    // The sky can still cover the button when a keyboard or a screen reader gets to it: go to its scene.
     const showScreen = () => {
       if (!pinned()) return;
       const at = scrolled();

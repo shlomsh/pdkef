@@ -3,7 +3,7 @@
    Every length is in --u, one design pixel (390 wide for the tall layout, 1440 for the wide),
    so the scene keeps its proportions; text never goes below 15px.
 
-   Outside the motion block the story is still: the night, then the seat, then its tray, in
+   Outside the motion block the story is still: the sky, then the seat, then its tray, in
    normal flow, each in its finished shape. The motion block only pins them on top of each other. */
 @property --rs-works { syntax: '<integer>'; inherits: true; initial-value: 0; }
 @property --rs-ask { syntax: '<integer>'; inherits: true; initial-value: 0; }
@@ -22,7 +22,7 @@
 
 .rs {
   --rs-nav: calc(3.5rem + 1px); /* the app bar and its hairline */
-  /* The logo's ink, for the screen's frame and his glasses: the night with a little light in it. */
+  /* The logo's ink, for the screen's frame and his glasses: the night colour with a little light in it. */
   --rs-ink: color-mix(in srgb, color-mix(in srgb, var(--color-night) 40%, var(--color-black)) 94%, var(--color-surface));
   position: relative;
   color: var(--color-text);
@@ -71,6 +71,7 @@
 .rs-hint::after { content: ''; position: absolute; right: calc(var(--u) * 36); bottom: calc(var(--u) * -6); width: calc(var(--u) * 14); aspect-ratio: 1; rotate: 45deg; background: inherit; }
 .rs-hint:empty, .rs[data-offline] .rs-hint { display: none; }
 .rs-switch { --sh: calc(var(--u) * 52); --way: 1; padding: 0; border: 0; cursor: pointer; position: absolute; left: calc(50cqw + var(--u) * 89); top: calc(var(--H) - var(--u) * 101.6); width: calc(var(--sh) * 1.865); height: var(--sh); border-radius: var(--sh); background: var(--color-muted); }
+:root:not([data-sky='night']) .rs-switch { background: var(--color-night); }
 .rs-switch-on { position: absolute; inset: 0; border-radius: inherit; background: var(--color-airplane-mode); }
 .rs-on { opacity: 0; }
 .rs-knob { --throw: calc(var(--sh) * 0.865); position: absolute; right: calc(var(--sh) * 0.096); top: calc(var(--sh) * 0.096); width: calc(var(--sh) * 0.808); height: calc(var(--sh) * 0.808); border-radius: 50%; background: var(--color-surface); display: grid; place-items: center; transform: translateX(calc(var(--throw) * -1)); }
@@ -266,7 +267,7 @@
 .rq-wide { display: none; }
 .rq-moon { position: absolute; right: 1.4rem; top: -0.9rem; width: 5.2rem; }
 .rq-lay { position: relative; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
-.rq h2 { margin: 0 0 0.9rem; color: var(--color-citron); font-size: 1rem; line-height: 1.5; letter-spacing: 0; font-weight: 700; }
+.rq h2 { margin: 0 0 0.9rem; padding-right: 5.4rem; /* the moon's */ color: var(--color-citron); font-size: 1rem; line-height: 1.5; letter-spacing: 0; font-weight: 700; }
 .rq .rq-words { margin: 0; font-size: clamp(2.9rem, 13vw, 3.6rem); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
 .rq-list { margin-top: 2.25rem; }
 .rq .faq-item { border-top: 1px solid color-mix(in srgb, var(--color-surface) 20%, transparent); }
@@ -290,21 +291,21 @@
 .rq .rs-c1 { left: auto; right: -0.6rem; top: 2.3rem; width: 5rem; }
 .rq .rs-c3 { left: -1.4rem; top: auto; bottom: 0.6rem; width: 7rem; }
 .rq .rs-c4 { left: auto; right: 1.5rem; top: auto; bottom: 0.9rem; width: 4.4rem; }
-/* Beside the moon: the words stays in view while the list goes by. */
+/* Above the sun or moon, the words stay in view while the list goes by. */
 @media (min-width: 1000px) {
   .rq-lay { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4.5rem; padding: 4.5rem 2.5rem 7rem; }
   .rq-night { overflow: clip; }
   .rq-narrow { display: none; }
   .rq-wide { display: block; }
-  .rq-head { position: sticky; top: 8rem; align-self: start; margin-bottom: 25rem; } /* it stops above the moon */
-  .rq h2 { font-size: 1.1rem; }
+  .rq-head { position: sticky; top: 8rem; align-self: start; margin-bottom: 25rem; } /* it stops above the sun or moon */
+  .rq h2 { padding-right: 0; font-size: 1.1rem; }
   .rq .rq-words { font-size: clamp(3.8rem, 5.6vw, 5rem); }
   .rq-words span { display: block; }
   .rq-list { margin-top: 0.4rem; }
   .rq summary { min-height: 4.4rem; }
   .rq h3 { font-size: 1.4rem; }
   .rq-moon { right: auto; top: auto; left: calc(50% - 45rem); bottom: -11rem; width: 33rem; }
-  .rq .rs-c1 { left: calc(50% + 30rem); right: auto; top: auto; bottom: 1.2rem; width: 11rem; }
+  .rq .rs-c1 { left: min(50% + 30rem, 100% - 10rem); right: auto; top: auto; bottom: 1.2rem; width: 11rem; }
   .rq .rs-c3 { left: calc(50% - 49rem); bottom: 1.5rem; width: 24rem; }
   .rq .rs-c4 { left: calc(50% - 20rem); right: auto; bottom: 5rem; width: 13rem; }
 }
@@ -322,7 +323,7 @@
       --tray-y: min(var(--u) * 92, max(0px, (var(--H) - var(--u) * 560) * 0.32));
       --look-y: max(var(--tray-y), var(--H) * 0.4); /* where the hinge stands while the tray opens */
       --film-w: min(100cqw, var(--H) * 16 / 9);
-      --film-y: min(var(--H) - var(--film-w) * 9 / 32, var(--H) - var(--u) * 148); /* the middle of the part of the night the screen shows */
+      --film-y: min(var(--H) - var(--film-w) * 9 / 32, var(--H) - var(--u) * 148); /* the middle of the part of the sky the screen shows */
       --film-side: calc((100cqw - var(--film-w)) / 2);
       --film-top: calc(var(--film-y) - var(--film-w) * 9 / 32);
       --film-bottom: calc(var(--H) - var(--film-y) - var(--film-w) * 9 / 32);
