@@ -151,6 +151,28 @@ describe('FileDropzone', () => {
       expect(link.hidden).toBe(false);
     });
 
+    it('on iPhone, points at the file picker instead of linking to /drive/', () => {
+      // Forced: jsdom cannot be an iPhone
+      const userAgent = vi.spyOn(navigator, 'userAgent', 'get');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot be an iPhone
+      userAgent.mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15');
+      mount();
+      expect(container.querySelector('a[href^="/drive/"]')).toBeNull();
+      const hint = container.querySelector('[data-drive-hint]');
+      expect(hint.textContent).toBe('Google Drive? Choose files, then Browse');
+      expect(hint.previousElementSibling?.tagName).toBe('INPUT');
+      // A <p> would bring the browser's own bottom margin and move the tile when it replaces the link.
+      expect(hint.tagName).toBe('DIV');
+      // Forced: jsdom cannot go offline
+      const onLine = vi.spyOn(navigator, 'onLine', 'get');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot go offline
+      onLine.mockReturnValue(false);
+      act(() => { window.dispatchEvent(new Event('offline')); });
+      expect(hint.hidden).toBe(true);
+      onLine.mockRestore();
+      userAgent.mockRestore();
+    });
+
     it('is absent from the closing launcher', () => {
       mount({ final: true });
       expect(container.querySelector('a[href^="/drive/"]')).toBeNull();

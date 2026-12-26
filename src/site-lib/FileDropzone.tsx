@@ -433,7 +433,7 @@ function FileDropzone({
         const files = Array.from(event.currentTarget.files || []);
         event.currentTarget.value = '';
         void handleFiles(files); // reason: readCopies settles every read and handOff catches its own failure
-      }} />{!final && <DriveLink label={messages.openFromDrive} onFiles={handleFiles} />}
+      }} />{!final && <DriveLink label={messages.openFromDrive} pickerHint={messages.driveInPicker} onFiles={handleFiles} />}
       {/* Always present, so a screen reader hears them fill in; visually hidden. Failures interrupt, the rest waits its turn. */}
       <span class="sr-only" aria-live="assertive">{live.alert}</span>
       <span class="sr-only" aria-live="polite">{live.status}</span>
