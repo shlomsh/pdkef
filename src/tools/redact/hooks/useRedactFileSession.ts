@@ -93,11 +93,5 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     },
   });
 
-  // The practice letter comes over the network: a file of the person's own given meanwhile wins over it (PracticeLetter).
-  const ownPicks = useRef(0);
-  const handleFilesAdded: typeof session.handleFilesAdded = (...given) => {
-    ownPicks.current += 1;
-    return session.handleFilesAdded(...given);
-  };
-  return { ...session, handleFilesAdded, openPractice: session.handleFilesAdded, ownPicks };
+  return session;
 }

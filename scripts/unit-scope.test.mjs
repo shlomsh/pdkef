@@ -221,6 +221,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'src/tools/compress/__fixtures__/sample.pdf',
       'public/images/redaction-guide/sample.pdf',
       'public/images/redaction-guide/practice-letter.pdf',
+      'public/images/paper-reader-guide/practice-paper.pdf',
       'src/tools/sign/lib/fields/corpus/scoring/baselines.json',
       'scripts/spike/mobi-10/ground-truth/x.json',
       'public/fonts/NewFont-Regular.ttf',

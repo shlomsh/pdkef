@@ -37,6 +37,7 @@ export const EM_DASH_ALLOW = JSON.parse(readFileSync(new URL('./never-say-em-das
 
 export const FILES = [
   'src/data/tools.js',
+  'src/data/toolEntries/*.js',
   'src/data/homeContent.js',
   'src/content/content-pages/*.yaml',
   'src/i18n/*Messages.ts',

@@ -45,7 +45,7 @@ describe('PdfRedactTool before a file is opened', () => {
     const asked = answerInTurn('get', letter.href, () => answer.promise);
     act(() => render(<PdfRedactTool practice={letter} />, container));
     await waitUntil(() => container.querySelector('input[type="file"]') !== null);
-    const button = container.querySelector<HTMLElement>('[data-practice-letter]')!;
+    const button = container.querySelector<HTMLElement>('[data-practice-open]')!;
 
     act(() => { button.click(); });
     await asked.arrived(1);

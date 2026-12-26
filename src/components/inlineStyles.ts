@@ -16,7 +16,7 @@ import comparisonCss from './comparison.css?inline';
 import skyCss from './tool-page/sky.css?inline';
 import toolQuestionsCss from './tool-page/toolQuestions.css?inline';
 import redactStoryBase from './tool-page/redactStory.css?inline';
-import redactFirstScreenCss from './tool-page/redactFirstScreen.css?inline';
+import quietFirstScreenCss from './tool-page/quietFirstScreen.css?inline';
 import { cspSha256 } from '../site-lib/cspHash.js';
 import { theOTimelineCss } from '../site-lib/theOTimeline';
 import { redactStoryCss } from '../site-lib/redactStoryTimeline';
@@ -39,8 +39,8 @@ export const toolQuestionsStyle = skyCss + toolQuestionsCss;
 /** What RedactStory.astro emits: the sky, the static rules and the scroll-timed ones. */
 export const redactStoryStyle = skyCss + redactStoryBase + redactStoryCss();
 
-/** What ToolStage.astro emits on a page with a story. */
-export const redactFirstScreenStyle = redactFirstScreenCss;
+/** What ToolStage.astro emits on a page with the quiet first screen. */
+export const quietFirstScreenStyle = quietFirstScreenCss;
 
 // The slice of `Astro.csp` this needs; it is undefined without the CSP feature on.
 type StyleHashSink = { insertStyleHash: (hash: `sha256-${string}`) => void } | undefined;

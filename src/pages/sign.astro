@@ -2,14 +2,24 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfSignTool from '../tools/sign/PdfSignTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { PRACTICE_DOCUMENTS } from '../site-lib/sampleDocument';
 // Only /sign/ renders text in the bundled font catalogue (typed signatures,
 // text elements, the font picker) - see editorFonts.css's header comment.
 // Scoped here, not in ToolPageLayout, so the other 19 pages don't inline it.
 import '../styles/editorFonts.css';
 
 const tool = toolsBySlug['sign'];
+// The form is in English, so only this edition's empty sheet offers it.
+const practice = {
+  fileName: PRACTICE_DOCUMENTS.sign.fileName,
+  href: PRACTICE_DOCUMENTS.sign.href,
+  action: 'Try it on this form',
+  failed: "The practice form didn't load. Try again, or choose your own file.",
+  drop: 'Drop a PDF here',
+  dropNote: 'Anywhere on the page works.',
+};
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfSignTool client:load />
+  <PdfSignTool client:load practice={practice} />
 </ToolPageLayout>

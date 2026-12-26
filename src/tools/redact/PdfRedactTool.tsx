@@ -15,7 +15,8 @@ import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 import LetterPicture from './components/LetterPicture.tsx';
-import PracticeLetter, { type OfferedLetter } from './components/PracticeLetter.tsx';
+import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
+import { practiceSheet } from '#shell/practice/practiceSheet.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
@@ -47,7 +48,7 @@ interface PdfRedactToolProps {
   /** Offered to someone new, on the English page only. */
   video?: OfferedVideo;
   /** The letter the empty sheet draws and offers to open, on the English page only: it is in English. */
-  practice?: OfferedLetter;
+  practice?: PracticeOffer & { picture: string; alt: string };
 }
 
 /** Merges each table over its English one, so a partial edition falls back word by word. */
@@ -118,7 +119,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
       empty={practice
-        ? { band: <LetterPicture picture={practice.picture} alt={practice.alt} />, message: practice.drop, body: practice.dropNote, action: <PracticeLetter letter={practice} ownPicks={ownPicks} onOpen={openPractice} /> }
+        ? practiceSheet(practice, <LetterPicture picture={practice.picture} alt={practice.alt} />, { openPractice, ownPicks })
         : { art: <RedactVerb />, message: t.emptyMessage }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
