@@ -66,7 +66,7 @@ async function openRedactTool(page, buffer = null) {
   // dropped and the workspace never renders (the intermittent 10s timeout).
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles({
     name: 'redact-e2e.pdf',

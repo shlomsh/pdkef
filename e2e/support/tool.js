@@ -30,7 +30,8 @@ export async function openTool(page, route, { clearStorage = false, file, overla
   await waitForIsland(page);
   if (file) {
     const fileChooserPromise = page.waitForEvent('filechooser');
-    await page.getByText('Choose file', { exact: true }).click();
+    // Inside the tool: the Redact page's scroll story has a Choose file of its own.
+    await page.locator('#app').getByText('Choose file', { exact: true }).click();
     const fileChooser = await fileChooserPromise;
     await fileChooser.setFiles({ name: file.name, mimeType: 'application/pdf', buffer: file.buffer });
   }

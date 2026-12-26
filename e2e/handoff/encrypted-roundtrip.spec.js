@@ -12,7 +12,7 @@ const fixture = (name) => readFileSync(new URL(`../../src/lib/__fixtures__/encry
 
 async function chooseInRedact(page, name, buffer) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name, mimeType: 'application/pdf', buffer });
 }
 

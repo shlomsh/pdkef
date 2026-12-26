@@ -25,7 +25,7 @@ test.describe('selected box pill fits the window (RED-53)', () => {
         await page.goto('/redact');
         await waitForIsland(page);
         const chooser = page.waitForEvent('filechooser');
-        await page.getByText('Choose file', { exact: true }).click();
+        await page.locator('#app').getByText('Choose file', { exact: true }).click();
         await (await chooser).setFiles({ name: 'pill.pdf', mimeType: 'application/pdf', buffer: await makeTwoPagePdf() });
         await expect(page.locator('.redact-draw-area').first()).toBeVisible();
 

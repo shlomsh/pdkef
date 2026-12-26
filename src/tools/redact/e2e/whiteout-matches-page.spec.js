@@ -75,7 +75,7 @@ async function openRedactTool(page, buffer, rememberedStyle) {
   // Wait for hydration before touching the file input (see redact-editor.spec.js).
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles({
     name: 'whiteout-match-e2e.pdf',

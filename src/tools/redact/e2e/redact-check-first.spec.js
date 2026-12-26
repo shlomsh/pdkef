@@ -27,7 +27,7 @@ async function coverFirstName(page, buffer) {
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'letter.pdf', mimeType: 'application/pdf', buffer });
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
   await toolbar.getByRole('button', { name: 'Blackout', exact: true }).click();

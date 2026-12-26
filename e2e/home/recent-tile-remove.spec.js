@@ -32,7 +32,7 @@ async function openWithWork(page) {
   await page.reload();
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   (await fileChooserPromise).setFiles({
     name: FILE_NAME, mimeType: 'application/pdf',
     buffer: await buildPdf('remove me', { title: false, lines: [{ text: 'remove me' }] }),
@@ -57,7 +57,7 @@ test('a tab with the file open empties when it is removed, and cannot write it b
   await waitForIsland(home);
   await removeFromHome(home);
 
-  await expect(page.getByText('Choose file', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#app').getByText('Choose file', { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[class*="redact-box"]')).toHaveCount(0);
 
   await home.reload();
@@ -72,7 +72,7 @@ test('going Back to the tool after removing its file shows it empty', async ({ p
   await removeFromHome(page);
 
   await page.goBack();
-  await expect(page.getByText('Choose file', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#app').getByText('Choose file', { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[class*="redact-box"]')).toHaveCount(0);
 });
 
@@ -133,7 +133,7 @@ test('removing a file from its tile takes it and its work off the device', async
 
   await page.goto('/redact/');
   await waitForIsland(page);
-  await expect(page.getByText('Choose file', { exact: true })).toBeVisible();
+  await expect(page.locator('#app').getByText('Choose file', { exact: true })).toBeVisible();
   await expect(page.locator('[class*="redact-box"]')).toHaveCount(0);
 
   const left = await page.evaluate(() => new Promise((resolve) => {

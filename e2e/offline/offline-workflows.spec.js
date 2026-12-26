@@ -81,7 +81,7 @@ async function openSignToolWithFile(page, buffer, name = 'offline-e2e.pdf') {
   await page.goto('/sign/?next=0');
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles({ name, mimeType: 'application/pdf', buffer });
   await expect(page.locator('[class*="page-wrapper"]')).toBeVisible();

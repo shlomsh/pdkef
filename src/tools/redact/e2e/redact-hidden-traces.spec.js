@@ -28,7 +28,7 @@ async function openAndMark(page) {
   await page.goto('/redact/');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'lease.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });

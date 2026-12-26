@@ -22,7 +22,7 @@ async function openWithOneBox(page, { from, to }, { askedAlready = false } = {})
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'done-strip.pdf', mimeType: 'application/pdf', buffer: await makePdfBuffer() });
   await expect(page.locator('.redact-draw-area').first()).toBeVisible();
 

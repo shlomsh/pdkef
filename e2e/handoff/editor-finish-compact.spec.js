@@ -26,7 +26,7 @@ for (const tool of [{ name: 'Sign', path: '/sign/?next=0', chip: 'Redact it' }, 
     await page.goto(tool.path);
     await waitForIsland(page);
     const chooser = page.waitForEvent('filechooser');
-    await page.getByText('Choose file', { exact: true }).click();
+    await page.locator('#app').getByText('Choose file', { exact: true }).click();
     await (await chooser).setFiles({ name: 'finish.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
 
     const pageArea = page.locator('[class*="page-wrapper"]').first();

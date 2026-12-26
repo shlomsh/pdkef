@@ -15,7 +15,7 @@ test('a file that needs a password goes to Unlock from Compress and comes back u
   await openTool(page, '/compress/');
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'needs-password.pdf', mimeType: 'application/pdf', buffer: fixture('needs-password') });
 
   await expect(page.getByRole('heading', { name: 'This PDF has a password' })).toBeVisible();

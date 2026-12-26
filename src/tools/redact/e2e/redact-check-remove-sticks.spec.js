@@ -36,7 +36,7 @@ test('a place removed from the saved file stays removed on the next Download', a
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'remove-sticks.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
 

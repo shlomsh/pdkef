@@ -25,7 +25,7 @@ async function openRedactTool(page, buffer) {
   await page.goto('/redact/');
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles({
     name: '77-page-saved-redactions.pdf',

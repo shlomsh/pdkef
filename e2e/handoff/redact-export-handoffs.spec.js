@@ -13,7 +13,7 @@ test('Sign it exports the redacted file without a download and carries it on', a
   await page.goto('/redact?next=0');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'handoff.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Compress it' })).toHaveCount(0);

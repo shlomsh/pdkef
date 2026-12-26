@@ -55,7 +55,7 @@ test('reopening a document from the home page thumbnail brings its work back', a
   await page.reload();
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   (await fileChooserPromise).setFiles({
     name: fileName, mimeType: 'application/pdf', buffer: await makePdfBuffer('recent tile'),
   });

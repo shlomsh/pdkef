@@ -18,7 +18,7 @@ async function openRedactTool(page, buffer, fileName) {
   await page.goto('/redact/');
   await waitForIsland(page);
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   const fileChooser = await fileChooserPromise;
   await fileChooser.setFiles({ name: fileName, mimeType: 'application/pdf', buffer });
   await expect(page.locator('.redact-draw-area')).toBeVisible();

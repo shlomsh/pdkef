@@ -20,7 +20,7 @@ async function openFixture(page, width) {
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'toolbar-fit.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
 }

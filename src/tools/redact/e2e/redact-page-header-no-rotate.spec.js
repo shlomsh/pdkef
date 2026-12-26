@@ -12,7 +12,7 @@ test('Redact\'s page header has no Rotate button', async ({ page }) => {
   await page.goto('/redact/?next=0');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByText('Choose file', { exact: true }).click();
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'plain.pdf', mimeType: 'application/pdf', buffer: await makePdfBuffer('plain', { lines: [{ text: 'Plain' }] }) });
   await expect(page.locator('[data-editor-page-header]').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
