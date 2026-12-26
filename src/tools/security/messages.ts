@@ -29,7 +29,6 @@ export interface SecurityMessages {
   damaged: string;
   unlockFailed: string;
   protectFailed: string;
-  errorFallback: string;
   readErrorTitle: string;
   openFailed: string;
   unreadable: string;
@@ -104,7 +103,6 @@ export const englishSecurityMessages: SecurityMessages = {
   damaged: 'This file could not be unlocked. It may be damaged.',
   unlockFailed: 'Something went wrong while unlocking this file. Please try again.',
   protectFailed: 'The file might already be encrypted or corrupted.',
-  errorFallback: 'An error occurred.',
   readErrorTitle: 'This file could not be read.',
   openFailed: 'Something went wrong while opening it. Please try again.',
   unreadable: 'Make sure it is a PDF and is not damaged.',

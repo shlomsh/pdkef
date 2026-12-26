@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { hrefInPageLanguage } from './pageLanguage.ts';
+import { hrefInPageLanguage, linkInPageLanguage } from './pageLanguage.ts';
 
 describe('hrefInPageLanguage', () => {
   afterEach(() => { document.body.innerHTML = ''; });
@@ -20,5 +20,11 @@ describe('hrefInPageLanguage', () => {
     expect(hrefInPageLanguage('/unlock/')).toBe('/unlock/');
     page({ '/sign/': '/he/sign/' });
     expect(hrefInPageLanguage('/unlock/')).toBe('/unlock/');
+  });
+
+  it('a plain link goes to the English page offline, where the language page may not be on the device', () => {
+    page({ '/unlock/': '/he/unlock/' });
+    expect(linkInPageLanguage('/unlock/')).toBe('/he/unlock/');
+    expect(linkInPageLanguage('/unlock/', true)).toBe('/unlock/');
   });
 });

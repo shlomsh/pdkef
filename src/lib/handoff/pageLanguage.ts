@@ -11,3 +11,7 @@ export function hrefInPageLanguage(href: string): string {
   if (!localized) return href;
   return query ? `${localized}?${query}` : localized;
 }
+
+/** `hrefInPageLanguage` for a plain link: offline it goes to the English page, the one every device has, since language pages are not precached. */
+export const linkInPageLanguage = (href: string, offline = globalThis.navigator?.onLine === false): string =>
+  offline ? href : hrefInPageLanguage(href);

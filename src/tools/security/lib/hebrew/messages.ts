@@ -19,7 +19,6 @@ export const hebrewSecurityMessages: SecurityMessages = {
   damaged: 'לא הצלחנו להסיר את הנעילה מהקובץ הזה. ייתכן שהוא פגום.',
   unlockFailed: 'משהו השתבש בהסרת הנעילה מהקובץ הזה. נסו שוב.',
   protectFailed: 'ייתכן שהקובץ כבר מוצפן או פגום.',
-  errorFallback: 'אירעה שגיאה.',
   readErrorTitle: 'לא הצלחנו לקרוא את הקובץ הזה.',
   openFailed: 'משהו השתבש בפתיחה. נסו שוב.',
   unreadable: 'ודאו שזה קובץ PDF ושהוא לא פגום.',

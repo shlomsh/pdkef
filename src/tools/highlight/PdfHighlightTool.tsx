@@ -7,7 +7,7 @@ import { editorLoadLines, englishShellMessages, type ShellMessages } from '#shel
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import NeedsUnlock, { type NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
-import { hrefInPageLanguage } from '#lib/handoff/pageLanguage.ts';
+import { linkInPageLanguage } from '#lib/handoff/pageLanguage.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { useEditorFileSession } from '#editor-ui/hooks/useEditorFileSession.ts';
@@ -183,7 +183,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
 function LoadErrorBody({ t, keptLine }: { t: HighlightMessages; keptLine: string | null }) {
   return (
     <>
-      {t.loadErrorLead} <a href={hrefInPageLanguage('/unlock/')}>{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
+      {t.loadErrorLead} <a href={linkInPageLanguage('/unlock/')}>{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
       <FileActions />
     </>
   );

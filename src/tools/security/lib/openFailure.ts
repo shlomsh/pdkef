@@ -17,7 +17,6 @@ interface RunFailureLines {
   damaged: string;
   unlockFailed: string;
   protectFailed: string;
-  errorFallback: string;
   incorrectPassword: string;
   offline: string;
 }
@@ -29,7 +28,5 @@ export function describeRunFailure(error: unknown, mode: string, kind: 'offline'
     : mode !== 'unlock' ? lines.protectFailed
       : error instanceof WrongPasswordError ? lines.wrongPassword : unlockText;
   if (error instanceof WrongPasswordError) return { text, announcement: lines.incorrectPassword };
-  const announcement = kind === 'offline' ? lines.offline
-    : mode === 'unlock' ? unlockText : (error as Error).message || lines.errorFallback;
-  return { text, announcement };
+  return { text, announcement: text };
 }
