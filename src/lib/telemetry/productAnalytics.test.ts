@@ -6,7 +6,7 @@ import { drainPromises } from '../../test/support/drainPromises.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { markArrival } from '../handoff/fileArrival.ts';
 import { finishLoading, startLoading } from './loadingPage.test-helper.ts';
-import { eventsFrom, SINK_HOST, SINK_URL } from '../../test/support/sinkEvents.ts';
+import { eventsFrom, SINK_HOST, SINK_URL, addressOf } from '../../test/support/sinkEvents.ts';
 import { sendToSink } from './analyticsSink.ts';
 import * as pagePerformance from './pagePerformance.ts';
 const { navigationType, pageViewMeasures, parseBuildCommit } = pagePerformance;
@@ -75,7 +75,7 @@ describe('where usage events go (PDK-150)', () => {
     reportToolLifecycleEvent('tool_file_accepted', 'merge');
     reportFileSize('redact', { bytes: 100, pages: 1 });
     expect((await sentEvents()).map((event) => event.name)).toEqual(['tool_page_viewed', 'tool_file_accepted', 'tool_file_size']);
-    expect(new Set(rec.urls())).toEqual(new Set([SINK_URL]));
+    expect(new Set(rec.urls().map(addressOf))).toEqual(new Set([SINK_URL]));
   });
 
   it('with no analytics address sends nothing, and does not add the tool to the tools-opened list', async () => {
@@ -619,7 +619,7 @@ describe('worker downloads (MEM-45)', () => {
     onReport()({ install: '2-5', unmeasured: true });
     expect(sunk()).toEqual([{ name: 'worker_downloads', properties: { tool: 'sign', install: '2-5', unmeasured: true } }]);
     expect(rec.calls).toHaveLength(1);
-    expect(rec.urls()[0]).toBe(SINK_URL);
+    expect(addressOf(rec.urls()[0]!)).toBe(SINK_URL);
   });
 
   it('names the home page as the tool', async () => {

@@ -6,6 +6,8 @@
 
 export const SINK_HOST = 'https://sink.test';
 export const SINK_URL = `${SINK_HOST}/i/v0/e/`;
+/** A beacon's address without its query: the sink adds when it sent (`?_=`), which no test can know beforehand. */
+export const addressOf = (url: string) => url.split('?')[0]!;
 
 export interface SinkCapture {
   event: string;

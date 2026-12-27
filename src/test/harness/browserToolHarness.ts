@@ -6,7 +6,7 @@ import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { ERROR_REPORT_PATH } from '#lib/telemetry/errorReportSchema.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
-import { eventsFrom, reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
+import { eventsFrom, reportsFrom, SINK_HOST, SINK_URL, addressOf } from '../support/sinkEvents.ts';
 import type { BeaconRecord, ToolHarness } from './toolHarness.ts';
 
 export type BrowserToolHarness = Omit<ToolHarness, 'settle' | 'blobForUrl' | 'restore' | 'beaconNamed'> & {
@@ -42,7 +42,7 @@ export async function installBrowserToolHarness() {
   const landed = ({ request }: { request: Request }) => {
     if (request.method !== 'POST') return;
     const { href, pathname } = new URL(request.url);
-    const url = href === SINK_URL ? SINK_URL : pathname === ERROR_REPORT_PATH ? ERROR_REPORT_PATH : undefined;
+    const url = addressOf(href) === SINK_URL ? SINK_URL : pathname === ERROR_REPORT_PATH ? ERROR_REPORT_PATH : undefined;
     if (!url) return;
     const record: BeaconRecord = { url, payload: undefined };
     records.push(record);

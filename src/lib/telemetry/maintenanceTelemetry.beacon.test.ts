@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
-import { eventsFrom, SINK_HOST, SINK_URL } from '../../test/support/sinkEvents.ts';
+import { eventsFrom, SINK_HOST, SINK_URL, addressOf } from '../../test/support/sinkEvents.ts';
 import { setReportingEnabledForTests } from './errorReport.ts';
 import {
   beaconMaintenanceTransport,
@@ -33,7 +33,7 @@ const sent = async () => eventsFrom(await beacons.bodies());
 describe('beaconMaintenanceTransport', () => {
   it('sends to the analytics address only, never to /api/report (PDK-150)', async () => {
     beaconMaintenanceTransport(signFormDetectionNotStarted());
-    expect(beacons.urls()).toEqual([SINK_URL]);
+    expect(beacons.urls().map(addressOf)).toEqual([SINK_URL]);
     expect(await sent()).toEqual([NOT_STARTED]);
   });
   it('sends nothing with no analytics address', () => {

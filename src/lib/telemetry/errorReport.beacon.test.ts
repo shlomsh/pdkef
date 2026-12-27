@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
+import { addressOf } from '../../test/support/sinkEvents.ts';
 import {
   MAX_DROPS_PER_PAGE,
   MAX_REPORTS_PER_PAGE,
@@ -30,7 +31,7 @@ const reportControl = () => reportError('drafts', errorAt('Control.js:1:1'), CON
 
 let beacons: BeaconRecorder;
 const everything = async () => (await beacons.bodies()) as Body[];
-const sinkBodies = async () => (await everything()).filter((_, i) => beacons.calls[i]!.url === SINK);
+const sinkBodies = async () => (await everything()).filter((_, i) => addressOf(beacons.calls[i]!.url) === SINK);
 const props = (body: Body) => body.properties as Body;
 /** The $exception events, one per distinct report: they carry the step, actions and open facts. */
 const exceptions = async () => (await sinkBodies()).filter((body) => body.event === '$exception');
@@ -211,13 +212,13 @@ describe('reportError drop records (DEBT-44)', () => {
 describe('error reports and drops go to the analytics sink only, never to /api/report (PDK-147)', () => {
   it('an error report is a count then an $exception, and no /api/report request', () => {
     reportError('drafts', errorAt('A.js:1:2'), 'save_draft');
-    expect(beacons.urls()).toEqual([SINK, SINK]);
+    expect(beacons.urls().map(addressOf)).toEqual([SINK, SINK]);
   });
   it('a drop is one error_dropped, and no /api/report request', async () => {
     reportError('redact', frameless(), 'export');
     reportControl();
     expect(reportRequests()).toEqual([]);
-    expect(beacons.urls()).toEqual([SINK, SINK, SINK]);
+    expect(beacons.urls().map(addressOf)).toEqual([SINK, SINK, SINK]);
     expect((await sinkBodies())[0]).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'no_frame' } });
   });
   it('a repeated error sends no second count: the page\'s de-duplication bounds the sink too', async () => {

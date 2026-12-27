@@ -13,7 +13,7 @@ import { recordAction, resetActionTrailForTests } from '#lib/telemetry/actionTra
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { HttpResponse } from 'msw';
-import { reportsFrom, SINK_HOST, SINK_URL } from '../../../test/support/sinkEvents.ts';
+import { reportsFrom, SINK_HOST, SINK_URL, addressOf } from '../../../test/support/sinkEvents.ts';
 
 vi.mock('#lib/telemetry/actionTrail.ts', { spy: true });
 vi.mock('../lib/scanPipeline.ts', { spy: true });
@@ -54,7 +54,7 @@ const finished = async (step: (...args: never[]) => unknown) => {
 const read = (step: (...args: never[]) => unknown, call = 0) => vi.mocked(step).mock.results[call].value;
 let seen: ReturnType<typeof answerInTurn>;
 const reports = async () => {
-  const bodies = vi.mocked(navigator.sendBeacon).mock.calls.filter(([url]) => url === SINK_URL).map(([, body]) => body as Blob);
+  const bodies = vi.mocked(navigator.sendBeacon).mock.calls.filter(([url]) => addressOf(String(url)) === SINK_URL).map(([, body]) => body as Blob);
   await seen.arrived(bodies.length);
   return reportsFrom(await Promise.all(bodies.map(async (body) => JSON.parse(await body.text()))));
 };

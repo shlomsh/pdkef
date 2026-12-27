@@ -131,8 +131,8 @@ Sign performance/compatibility diagnostic, not a second product-event schema.
 `answer` is what they got: `home` (the home page instead), `error` (the browser's own offline page) or
 `held_back` (a hand-off between tools that stayed where it was). `page` is a `tool` value, `home` or
 `other`, never an address; `build`, when known, is the public seven-character commit of the pages on
-the device. The service worker only notes the first two on the device; a later page sends them, dated
-when they happened, and drops any over a week old.
+the device. All three are only noted on the device when they happen; a later page sends them once our
+server answers, dated when they happened, and drops any over a week old.
 
 The Save to Google Drive pilot (MERGE-26) adds four events, each with `{tool}` and the optional
 `build` and `first` (`nav` on a page load's first), nothing from the file or the Google account.

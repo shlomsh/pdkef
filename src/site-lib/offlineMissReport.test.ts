@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { answerNetwork, server } from '../test/support/network.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import { eventsFrom, SINK_HOST } from '../test/support/sinkEvents.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
@@ -29,8 +31,16 @@ function fakeCaches(initial: Record<string, string> = {}, exists = true) {
 const send = (event: MaintenanceEvent, at: Date) => reportMaintenanceEvent(event, beaconMaintenanceTransport, at);
 const rec = (over: Record<string, unknown> = {}) => JSON.stringify({ v: 1, page: '/sign/', at: Date.now() - HOUR, answer: 'home', build: 'abc1234', ...over });
 
+answerNetwork();
+// Our own server, asked before anything is sent; `asked` holds the methods it saw.
+let asked: string[];
+const ourServer = (answer: () => Response) =>
+  server.use(http.all(new URL('/', location.href).href, ({ request }) => { asked.push(request.method); return answer(); }));
+
 let beacons: BeaconRecorder;
 beforeEach(() => {
+  asked = [];
+  ourServer(() => new HttpResponse(null, { status: 200 }));
   beacons = installBeaconRecorder();
   vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
   vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
@@ -67,7 +77,7 @@ describe('reportOfflineMisses (PDK-287)', () => {
     ['older than a week', rec({ at: Date.now() - 8 * 24 * HOUR })],
     ['from the future', rec({ at: Date.now() + HOUR })],
     ['of another version', rec({ v: 2 })],
-    ['with an unknown answer', rec({ answer: 'held_back' })],
+    ['with an unknown answer', rec({ answer: 'blank' })],
     ['with no time', rec({ at: 'yesterday' })],
     ['with no page', rec({ page: 3 })],
     ['unreadable', '{'],
@@ -75,6 +85,48 @@ describe('reportOfflineMisses (PDK-287)', () => {
     const { caches, store } = fakeCaches({ [REC + 'a']: body });
     await reportOfflineMisses({ caches, send });
     expect(beacons.calls).toEqual([]);
+    expect(store.size).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it('sends a held hand-off', async () => {
+    const { caches } = fakeCaches({ [REC + 'a']: rec({ page: '/compress-image/', answer: 'held_back' }) });
+    await reportOfflineMisses({ caches, send });
+    expect(eventsFrom(await beacons.bodies()).map((e) => e.properties)).toEqual([{ page: 'compress-image', answer: 'held_back', build: 'abc1234' }]);
+  });
+
+  it('asks our own server with a HEAD before sending, once however many records wait', async () => {
+    const { caches } = fakeCaches({ [REC + 'a']: rec(), [REC + 'b']: rec() });
+    await reportOfflineMisses({ caches, send });
+    expect(asked).toEqual(['HEAD']);
+    expect(beacons.calls).toHaveLength(2);
+  });
+
+  it('keeps every record when the browser says online but nothing answers', async () => {
+    ourServer(() => HttpResponse.error());
+    const { caches, store } = fakeCaches({ [REC + 'a']: rec() });
+    await reportOfflineMisses({ caches, send });
+    expect(beacons.calls).toEqual([]);
+    expect(store.size).toBe(1);
+  });
+
+  it('takes any answer as reachable', async () => {
+    ourServer(() => new HttpResponse(null, { status: 500 }));
+    const { caches, store } = fakeCaches({ [REC + 'a']: rec() });
+    await reportOfflineMisses({ caches, send });
+    expect(store.size).toBe(0);
+  });
+
+  it('asks nothing when no record waits', async () => {
+    const { caches } = fakeCaches({ '/__maint/sw-install/b1': '{}' });
+    await reportOfflineMisses({ caches, send });
+    expect(asked).toEqual([]);
+  });
+
+  it('sends each record once when two tabs read them together', async () => {
+    const { caches, store } = fakeCaches({ [REC + 'a']: rec(), [REC + 'b']: rec() });
+    await Promise.all([reportOfflineMisses({ caches, send }), reportOfflineMisses({ caches, send })]);
+    expect(beacons.calls).toHaveLength(2);
     expect(store.size).toBe(0);
   });
 

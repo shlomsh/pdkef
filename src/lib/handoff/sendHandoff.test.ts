@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { caches as cacheStorage, Response as UndiciResponse } from 'undici';
 import { peekHandoff, saveHandoff } from '../drafts/draftStore.ts';
 import { holdDraftStore } from '../drafts/heldStore.test-helper.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
@@ -13,9 +14,6 @@ vi.mock('../drafts/draftStore.ts', { spy: true });
 import './handoffPending.ts';
 import { HandoffPageUnavailable } from './handoffRoute.ts';
 import { sendHandoff } from './sendHandoff.ts';
-import { installBeaconRecorder } from '../../test/support/beaconRecorder.ts';
-import { eventsFrom, SINK_HOST } from '../../test/support/sinkEvents.ts';
-import { setReportingEnabledForTests } from '../telemetry/errorReport.ts';
 
 const bytes = () => new TextEncoder().encode('%PDF-1.7 hand-off').buffer as ArrayBuffer;
 const payload = () => ({ fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: bytes() });
@@ -43,38 +41,6 @@ describe('sendHandoff', () => {
     await expect(sendHandoff('scan-to-pdf', payload(), { navigate, device })).rejects.toBeInstanceOf(HandoffPageUnavailable);
     expect(navigate).not.toHaveBeenCalled();
     expect(await peekHandoff('scan-to-pdf')).toBeNull();
-  });
-
-  it('counts the refusal as an offline dead end, naming only the target tool (PDK-287)', async () => {
-    const beacons = installBeaconRecorder();
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
-    setReportingEnabledForTests(true);
-    try {
-      const device = { offline: () => false, has: async () => false, canOpen: async () => false };
-      await expect(sendHandoff('scan-to-pdf', payload(), { navigate, device })).rejects.toBeInstanceOf(HandoffPageUnavailable);
-      expect(eventsFrom(await beacons.bodies())).toEqual([{ name: 'offline_dead_end', properties: { page: 'scan-to-pdf', answer: 'held_back' } }]);
-    } finally {
-      beacons.restore();
-      vi.unstubAllEnvs();
-      setReportingEnabledForTests(false);
-    }
-  });
-
-  it('names the page it was held from opening, not the key it parks under (PDK-287)', async () => {
-    const beacons = installBeaconRecorder();
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
-    setReportingEnabledForTests(true);
-    try {
-      const device = { offline: () => false, has: async () => false, canOpen: async () => false };
-      await expect(sendHandoff('compress', payload(), { navigate, device, href: '/compress-image/?from=a' })).rejects.toThrow();
-      expect(eventsFrom(await beacons.bodies()).map((e) => e.properties.page)).toEqual(['compress-image']);
-    } finally {
-      beacons.restore();
-      vi.unstubAllEnvs();
-      setReportingEnabledForTests(false);
-    }
   });
 
   it('downloads the target page before leaving only when the caller asks', async () => {
@@ -192,5 +158,49 @@ describe('sendHandoff', () => {
     await sendHandoff('elsewhere', payload(), { navigate });
     expect(await peekHandoff('elsewhere')).not.toBeNull();
     expect(navigate).toHaveBeenCalledWith('/elsewhere/');
+  });
+});
+
+describe('a refused hand-off is noted for later (PDK-287)', () => {
+  const navigate = vi.fn();
+  const refuse = { offline: () => false, has: async () => false, canOpen: async () => false };
+  const records = async () => {
+    const cache = await cacheStorage.open('maint-sw-v1');
+    return Promise.all((await cache.keys()).map(async (key) => ({ path: new URL(key.url).pathname, body: (await (await cache.match(key))!.json()) as Record<string, unknown> })));
+  };
+  beforeEach(() => {
+    indexedDB = new IDBFactory();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no CacheStorage; this is undici's real one.
+    vi.stubGlobal('caches', cacheStorage);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undici's cache takes only its own Response.
+    vi.stubGlobal('Response', UndiciResponse);
+  });
+  afterEach(async () => {
+    await cacheStorage.delete('maint-sw-v1');
+    vi.unstubAllGlobals();
+  });
+
+  it('writes the address it tried to open, not the key it parks under, without the query', async () => {
+    const before = Date.now();
+    await expect(sendHandoff('compress', payload(), { navigate, device: refuse, href: '/compress-image/?from=a' })).rejects.toBeInstanceOf(HandoffPageUnavailable);
+    await vi.waitFor(async () => expect(await records()).toHaveLength(1));
+    const [{ path, body }] = await records();
+    expect(body).toEqual({ v: 1, page: '/compress-image/', at: body.at, answer: 'held_back', build: '' });
+    expect(body.at).toBeGreaterThanOrEqual(before);
+    expect(path).toMatch(new RegExp(`^/__maint/offline-miss/${body.at}-[0-9a-z]+$`));
+  });
+
+  it('keeps the ten newest', async () => {
+    for (let i = 0; i < 12; i++) {
+      await expect(sendHandoff('compress', payload(), { navigate, device: refuse, href: `/p${i}/` })).rejects.toThrow();
+      await vi.waitFor(async () => expect((await records()).at(-1)?.body.page).toBe(`/p${i}/`));
+    }
+    await vi.waitFor(async () => expect((await records()).map((r) => r.body.page)).toEqual(Array.from({ length: 10 }, (_, i) => `/p${i + 2}/`)));
+  });
+
+  it('refuses all the same when storage never answers', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a CacheStorage that hangs cannot be had on cue.
+    vi.stubGlobal('caches', { open: () => new Promise(() => {}) });
+    await expect(sendHandoff('compress', payload(), { navigate, device: refuse })).rejects.toBeInstanceOf(HandoffPageUnavailable);
   });
 });

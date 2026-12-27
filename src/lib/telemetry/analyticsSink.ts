@@ -86,7 +86,8 @@ export function resetSinkForTests(): void {
 }
 
 function beacon(host: string, capture: object): boolean {
-  return navigator.sendBeacon(`${host}/i/v0/e/`, new Blob([JSON.stringify({ ...capture, sent_at: new Date().toISOString() })], { type: 'text/plain' }));
+  // `_` is when it goes, in milliseconds: the host reads that only from the address, and uses it to correct a wrong clock.
+  return navigator.sendBeacon(`${host}/i/v0/e/?_=${Date.now()}`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
 }
 
 /** Sends what was kept while offline. What the browser refuses goes back, for the next try. */

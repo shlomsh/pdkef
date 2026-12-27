@@ -90,7 +90,7 @@ describe('sendToSink', () => {
     expect(sendToSink(EVENT)).toBe(true);
     expect(sendToSink(EVENT)).toBe(true);
     expect(recorder.calls).toHaveLength(2);
-    expect(recorder.calls[0].url).toBe('https://e.example.test/i/v0/e/');
+    expect(recorder.calls[0].url).toMatch(/^https:\/\/e\.example\.test\/i\/v0\/e\/\?_=\d+$/);
     expect(recorder.calls[0].blob.type).toBe('text/plain');
     const first = await body(0);
     expect(first).toMatchObject({ event: 'tool_page_viewed', api_key: 'k', properties: { $process_person_profile: false, device: 'phone', browser: 'safari', os: 'ios', ref: 'search' } });
@@ -122,10 +122,12 @@ describe('sendToSink', () => {
     vi.setSystemTime(new Date('2026-01-03T03:00:00.000Z'));
     sendToSink(EVENT);
     vi.useRealTimers();
-    expect([await body(0), await body(1)].map((sent) => [sent.timestamp, sent.sent_at])).toEqual([
-      ['2026-01-03T03:00:00.000Z', '2026-01-03T03:00:00.000Z'],
-      ['2026-01-02T03:00:00.000Z', '2026-01-03T03:00:00.000Z'],
-    ]);
+    // The host reads the send time from the address only, in milliseconds.
+    const sentAt = recorder.calls.map((call) => new URL(call.url).searchParams.get('_'));
+    const later = String(Date.parse('2026-01-03T03:00:00.000Z'));
+    expect(sentAt).toEqual([later, later]);
+    expect([(await body(0)).timestamp, (await body(1)).timestamp]).toEqual(['2026-01-03T03:00:00.000Z', '2026-01-02T03:00:00.000Z']);
+    expect(await body(1)).not.toHaveProperty('sent_at');
   });
 
   it.each([
