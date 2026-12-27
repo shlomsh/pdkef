@@ -13,7 +13,7 @@ import { noteEvent } from './timeline.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
@@ -263,6 +263,11 @@ export function reportHoldAnswer(tool: AnalyticsTool, answer: HoldAnswer, reason
 /** A press that opened the tool's video inside the tool. */
 export function reportVideoPlayed(tool: AnalyticsTool, place: VideoPlace): void {
   reportFileEvent('tool_video_played', tool, { place });
+}
+
+/** PDK-280: where the work on the file stood when the page was hidden, as bands only. */
+export function reportLeft(tool: AnalyticsTool, left: LeftWork): void {
+  reportFileEvent('tool_left', tool, { ...arrivalProps('tool_operation_started', current), ...left });
 }
 
 /** An event about the file in front of the person, with the build and `first`. Never throws. */

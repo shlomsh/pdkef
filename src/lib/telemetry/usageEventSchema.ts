@@ -107,8 +107,35 @@ const VIDEO_PLAYED_EVENT = 'tool_video_played';
 const VIDEO_PLACES = ['start', 'tip'] as const;
 export type VideoPlace = (typeof VIDEO_PLACES)[number];
 
-export type UsageEventName = typeof VIDEO_PLAYED_EVENT | ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, VIDEO_PLAYED_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
+/**
+ * `tool_left` (PDK-280): where the work on a file stood when its page was hidden: the tab closed, switched away from or
+ * navigated off. Sent again on a later hide only when something in it changed, so read the last one of a page load.
+ * `reached`: the furthest step for this file. `chosen` (picked, its pages never shown), `opened`, `armed` (a tool
+ * picked up), `marked` (something placed), `asked` (Download or Share pressed, and the question about the same words
+ * elsewhere came up), `pressed` (a copy started), `saved`.
+ * `marks`: how many marks are on the file now, as a band, so `marked` with `0` is work taken back. `kind`: which tool
+ * they are from, `mixed` for several, left out when there are none. `stay`: time with the page in view since the file
+ * was chosen, as a band. Never a page, a place, a word or an exact count. Redact only; analytics address only.
+ */
+const LEFT_EVENT = 'tool_left';
+export const LEFT_STEPS = ['chosen', 'opened', 'armed', 'marked', 'asked', 'pressed', 'saved'] as const;
+export type LeftStep = (typeof LEFT_STEPS)[number];
+const MARK_BANDS = ['0', '1', '2_5', '6_20', 'over_20'] as const;
+export type MarkBand = (typeof MARK_BANDS)[number];
+const MARK_KINDS = ['blackout', 'blur', 'whiteout', 'delete', 'mixed'] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+const STAY_BANDS = ['le10s', 'le30s', 'le2m', 'le10m', 'gt10m'] as const;
+export type StayBand = (typeof STAY_BANDS)[number];
+/** What `tool_left` says beside the tool. */
+export interface LeftWork {
+  reached: LeftStep;
+  marks: MarkBand;
+  kind?: MarkKind;
+  stay: StayBand;
+}
+
+export type UsageEventName = typeof LEFT_EVENT | typeof VIDEO_PLAYED_EVENT | ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, VIDEO_PLAYED_EVENT, LEFT_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -215,6 +242,10 @@ export type UsageEvent = Readonly<{
     result?: CheckResult;
     answer?: HoldAnswer;
     place?: VideoPlace;
+    reached?: LeftStep;
+    marks?: MarkBand;
+    kind?: MarkKind;
+    stay?: StayBand;
   } & { [Key in WhyKey]?: true }>;
 }>;
 
@@ -236,7 +267,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', ...WHY_KEYS] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -262,6 +293,11 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   const answered = name === HOLD_ANSWER_EVENT;
   const why = WHY_KEYS.filter(on);
   if (name === VIDEO_PLAYED_EVENT ? !has(VIDEO_PLACES, p.place) : on('place')) return null;
+  if (name === LEFT_EVENT) {
+    if (p.tool !== 'redact' || !has(LEFT_STEPS, p.reached) || !has(MARK_BANDS, p.marks) || !has(STAY_BANDS, p.stay)) return null;
+    // Marks on the file always have a kind, and none never do.
+    if (p.marks === '0' ? on('kind') : !has(MARK_KINDS, p.kind)) return null;
+  } else if (on('reached') || on('marks') || on('kind') || on('stay')) return null;
   if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
   if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
   // A held copy always has a reason, and nothing else ever does.
@@ -314,6 +350,10 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
       ...(on('result') ? { result: p.result as CheckResult } : {}),
       ...(on('answer') ? { answer: p.answer as HoldAnswer } : {}),
       ...(on('place') ? { place: p.place as VideoPlace } : {}),
+      ...(on('reached') ? { reached: p.reached as LeftStep } : {}),
+      ...(on('marks') ? { marks: p.marks as MarkBand } : {}),
+      ...(on('kind') ? { kind: p.kind as MarkKind } : {}),
+      ...(on('stay') ? { stay: p.stay as StayBand } : {}),
       ...Object.fromEntries(why.map((key) => [key, true])),
     }),
   });

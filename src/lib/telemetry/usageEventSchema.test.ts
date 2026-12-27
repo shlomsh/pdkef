@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseErrorReport } from './errorReportSchema.ts';
 import { parseMaintenanceEvent } from './maintenanceEventSchema.ts';
 import {
+  LEFT_STEPS,
   ANALYTICS_TOOLS,
   TOOL_LIFECYCLE_EVENTS,
   parseUsageEvent,
@@ -453,6 +454,30 @@ describe('the rating ask', () => {
   });
   it('rejects the home page', () => {
     expect(parseUsageEvent(ev('rating_asked', 'home'))).toBeNull();
+  });
+});
+
+describe('where the work stood on leaving (PDK-280)', () => {
+  const left = (properties: Record<string, unknown>, name = 'tool_left') => ({ name, properties: { tool: 'redact', ...properties } });
+  const work = { reached: 'marked', marks: '2_5', kind: 'blackout', stay: 'le2m' };
+  it('accepts every step, with a source', () => {
+    for (const reached of LEFT_STEPS) expect(parseUsageEvent(left({ ...work, reached, source: 'pick' }))).toEqual(left({ ...work, reached, source: 'pick' }));
+  });
+  it('accepts no marks without a kind', () => {
+    expect(parseUsageEvent(left({ reached: 'opened', marks: '0', stay: 'le10s' }))).not.toBeNull();
+  });
+  it.each([
+    ['a missing step', left({ marks: '0', stay: 'le10s' })],
+    ['an exact count', left({ ...work, marks: 7 })],
+    ['a kind without marks', left({ ...work, marks: '0' })],
+    ['marks without a kind', left({ reached: 'marked', marks: '1', stay: 'le10s' })],
+    ['another kind', left({ ...work, kind: 'secret' })],
+    ['an exact time', left({ ...work, stay: '73s' })],
+    ['anything more', left({ ...work, page: 3 })],
+    ['another tool', { name: 'tool_left', properties: { tool: 'sign', ...work } }],
+    ['its fields on another event', left(work, 'tool_result_ready')],
+  ])('rejects %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toBeNull();
   });
 });
 
