@@ -12,6 +12,7 @@ import { isSaving } from '../lib/saveStep.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { EditorLoadLines } from '#shell/shellMessages.ts';
 import { redactSessionMessages } from '../lib/sessionMessages.ts';
+import useDocumentTrail from './useDocumentTrail.ts';
 import useLeftReport from './useLeftReport.ts';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
@@ -42,6 +43,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;
   useLeftReport(state);
+  const onKept = useDocumentTrail(state);
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
   // The skips the file opened with: any other array is a skip made since, which the draft has to keep (PDK-186).
@@ -84,6 +86,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       dispatch({ type: 'DOCUMENT_READY', pdfDocument: doc, numPages: doc.numPages });
       reportFileSize('redact', { bytes: openingBytes.current, pages: doc.numPages });
     },
+    onKept,
     draft: {
       elements: state.edits.elements,
       actionHistory: state.edits.history.past,

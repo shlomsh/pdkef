@@ -8,7 +8,12 @@ import useRedactFileSession from './useRedactFileSession.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
-import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { resetTrailForTests } from '../lib/documentTrail.ts';
+import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { installBeaconRecorder } from '../../../test/support/beaconRecorder.ts';
+import { markArrival } from '#lib/handoff/fileArrival.ts';
+import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 
 // Spy-through: the real session, loader and report run; the sink shows what was handed to it.
@@ -25,6 +30,8 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
   });
   beforeEach(() => {
     indexedDB = new IDBFactory();
+    resetTrailForTests();
+    localStorage.clear();
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
     resetUsageEventsForTests();
@@ -68,5 +75,73 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     hidden.mockRestore();
     const left = vi.mocked(sendToSink).mock.calls.map(([e]) => e).filter(({ name }) => name === 'tool_left');
     expect(left).toMatchObject([{ properties: { tool: 'redact', reached: 'opened', marks: '0', stay: 'le10s' } }]);
+  });
+
+  it('follows a document over two visits under one id, from its opening to its saved copy (PDK-281)', async () => {
+    const trail = () => vi.mocked(sendToSink).mock.calls.map(([e, , as]) => ({ ...(e as { name: string; properties: Record<string, unknown> }), as }))
+      .filter(({ name }) => name === 'tool_document' || name === 'tool_browser');
+    const document_ = () => trail().filter(({ name }) => name === 'tool_document');
+    const open = async (bytes: Uint8Array) => {
+      const file = new File([bytes as BlobPart], 'secret-name.pdf', { type: 'application/pdf' });
+      (file as any).arrayBuffer = () => Promise.resolve(bytes.slice().buffer);
+      markArrival('pick');
+      reportToolLifecycleEvent('tool_file_accepted', 'redact');
+      state = { ...state, document: { ...state.document, file, status: 'editing' }, save: { at: 'idle' } };
+      draw();
+      await act(async () => { await session.handleFilesAdded([file]); });
+    };
+    const mark = (id: string, more = {}) => ({ id, pageIndex: 0, type: 'whiteout', left: 1, top: 1, width: 5, height: 5, ...more }) as never;
+    const change = (next: Partial<RedactState>) => { state = { ...state, ...next }; draw(); };
+
+    const recorder = installBeaconRecorder();
+    setReportingEnabledForTests(true);
+    await open(bytes);
+    await waitUntil(() => document_().length === 1);
+    change({ edits: { ...state.edits, elements: [mark('a')] } });
+    change({ edits: { ...state.edits, elements: [mark('a'), mark('b')] } });
+    change({ edits: { ...state.edits, elements: [mark('a'), mark('c', { repeatGroupId: 'a', pageIndex: 1 })] } });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    hidden.mockRestore();
+    act(() => render(null, root)); // the next page load
+    state = { ...state, edits: { ...state.edits, elements: [] } };
+    await open(bytes);
+    await waitUntil(() => document_().length === 5);
+    change({ save: { at: 'saved', copy: { blob: new Blob([]), name: 'copy.pdf' }, anyway: null } });
+    change({ save: { at: 'idle' } });
+    change({ save: { at: 'saved', copy: { blob: new Blob([]), name: 'copy.pdf' }, anyway: null } });
+
+    expect(document_().map(({ properties: { stage, kind, repeated, marks } }) => ({ stage, kind, repeated, marks }))).toEqual([
+      { stage: 'opened' },
+      { stage: 'used', kind: 'whiteout', repeated: false },
+      { stage: 'used', kind: 'whiteout', repeated: true },
+      { stage: 'left', marks: '1' },
+      { stage: 'opened' },
+      { stage: 'pressed' },
+      { stage: 'finished' },
+    ]);
+    expect(new Set(document_().map(({ as }) => as)).size).toBe(1);
+    const browser = trail().filter(({ name }) => name === 'tool_browser');
+    expect(browser.map(({ properties }) => properties.stage)).toEqual(['opened', 'opened', 'finished']);
+    expect(new Set(browser.map(({ as }) => as)).size).toBe(1);
+    expect(browser[0].properties).toMatchObject({ source: 'pick', document: document_()[0].as });
+    expect(JSON.stringify(trail())).not.toMatch(/secret-name|sha256/);
+
+    // Another file takes this one's place unfinished, and then the first comes back: nothing is said of it twice.
+    state = { ...state, edits: { ...state.edits, elements: [] } };
+    await open(await buildPdf([{ lines: ['three'] }]));
+    await waitUntil(() => document_().length === 8);
+    change({ edits: { ...state.edits, elements: [mark('d')] } });
+    state = { ...state, edits: { ...state.edits, elements: [] } };
+    await open(bytes);
+    await waitUntil(() => document_().length === 10);
+    await open(await buildPdf([{ lines: ['four'] }]));
+    await waitUntil(() => document_().length === 11);
+    expect(document_().slice(7).map(({ properties: { stage, marks }, as }) => [stage, marks, as === document_()[0].as])).toEqual([
+      ['opened', undefined, false], ['used', undefined, false], ['left', '1', false], ['opened', undefined, false],
+    ]);
+    setReportingEnabledForTests(false);
+    recorder.restore();
   });
 });

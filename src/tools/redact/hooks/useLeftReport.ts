@@ -3,6 +3,7 @@ import { reportLeft } from '#lib/telemetry/productAnalytics.ts';
 import { LEFT_STEPS, type LeftStep, type MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import { markBand, stayBand } from '../lib/leftBands.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { KIND_OF } from '../lib/usedMarks.ts';
 import type { RedactState } from '../state/redactState.ts';
 
 /** Kept low so that leaving and coming back never uses up the page's events. */
@@ -17,10 +18,6 @@ function stepNow({ document: { status }, edits, tool, asking, save }: RedactStat
   if (tool.activeStyle) return 'armed';
   return status === 'editing' ? 'opened' : 'chosen';
 }
-
-const KIND_OF: Record<RedactElement['type'], MarkKind> = {
-  blackout: 'blackout', blur: 'blur', blurStroke: 'blur', whiteout: 'whiteout', whiteoutStroke: 'whiteout', delete: 'delete',
-};
 
 function kindOf(elements: readonly RedactElement[]): MarkKind | undefined {
   const [kind, ...others] = new Set(elements.map(({ type }) => KIND_OF[type]));

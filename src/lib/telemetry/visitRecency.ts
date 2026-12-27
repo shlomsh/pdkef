@@ -114,3 +114,16 @@ export function readAndStampVisits(now: Date = new Date()): { visit: Visit; sinc
     return undefined;
   }
 }
+
+let page: { value: ReturnType<typeof readAndStampVisits> } | null = null;
+
+/** The buckets of this page load: read and stamped at the first call, the same ever after. */
+export function pageVisit(): ReturnType<typeof readAndStampVisits> {
+  page ??= { value: readAndStampVisits() };
+  return page.value;
+}
+
+/** @testSeam */
+export function resetPageVisitForTests(): void {
+  page = null;
+}

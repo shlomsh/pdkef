@@ -13,11 +13,11 @@ import { noteEvent } from './timeline.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type ViewOnlyPage, type VideoPlace } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
-import { readAndStampVisits } from './visitRecency.ts';
+import { pageVisit, resetPageVisitForTests } from './visitRecency.ts';
 import { watchWorkerDownloads } from './workerDownloads.ts';
 
 // The event and tool lists live in the schema (DEBT-28).
@@ -43,8 +43,6 @@ let editSent = false;
 let startedAt: number | undefined;
 // PDK-226: when the check held that operation's copy. The person's time to answer is not the operation's.
 let heldAt: number | undefined;
-// The visit and since buckets, read and stamped once per page load.
-let visit: { value: { visit: Visit; since: Since } | undefined } | null = null;
 // MEM-45: the tools-opened props for this page load's tool, prepared once and stamped when the view is handed off.
 let history: { tool: string; value: ReturnType<typeof prepareToolHistory> } | null = null;
 // MEM-45: whether this page load already asked the offline-copy worker for its download counts.
@@ -58,15 +56,10 @@ export function resetUsageEventsForTests(): void {
   editSent = false;
   startedAt = undefined;
   heldAt = undefined;
-  visit = null;
+  resetPageVisitForTests();
   history = null;
   watching = false;
   resetFileArrivalForTests();
-}
-
-function pageVisit(): { visit: Visit; since: Since } | undefined {
-  visit ??= { value: readAndStampVisits() };
-  return visit.value;
 }
 
 function pageHistory(tool: AnalyticsTool | ViewOnlyPage, visits: unknown): ReturnType<typeof prepareToolHistory> {
@@ -185,8 +178,8 @@ function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measu
         ...(first ? { first } : {}),
         ...(nav ? { nav } : {}),
         ...arrivalProps(event, arrival),
-        ...(visits ?? {}),
-        ...(toolHistory?.props ?? {}),
+        ...visits,
+        ...toolHistory?.props,
         ...measures,
         ...(ms ? { ms } : {}),
       },
