@@ -67,7 +67,7 @@ const current = available.find((variant) => variant.current) ?? available[0];
       {available.map((variant) => (
         <li>
           {variant.current ? (
-            <span class="flex items-center gap-[0.55rem] whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-2 font-semibold text-[var(--color-muted)]" aria-current="page" lang={variant.locale}>
+            <span class="flex items-center gap-[0.55rem] whitespace-nowrap rounded-[var(--radius-sm)] px-3 py-2 bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]" aria-current="page" lang={variant.locale}>
               <LanguageFlag locale={variant.locale} />
               <span>{variant.name}</span>
             </span>

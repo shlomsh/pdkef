@@ -283,19 +283,4 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       }
     }
   }
-
-  @keyframes pulse {
-    0% {
-      transform: scale(0.95);
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 70%, transparent);
-    }
-    70% {
-      transform: scale(1);
-      box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-success) 0%, transparent);
-    }
-    100% {
-      transform: scale(0.95);
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 0%, transparent);
-    }
-  }
 </style>

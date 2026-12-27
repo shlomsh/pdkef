@@ -77,7 +77,6 @@
 .sort-option[aria-selected='true'] {
   color: var(--color-primary-text);
   background: var(--color-primary-tint);
-  font-weight: 700;
 }
 
 .sort-check {

@@ -41,7 +41,7 @@
   transition: color .15s;
 }
 .option:hover:not([aria-checked='true']) { color: var(--color-text); }
-.option[aria-checked='true'] { color: var(--color-text); font-weight: 600; cursor: default; }
+.option[aria-checked='true'] { color: var(--color-text); cursor: default; }
 .option:focus-visible { outline-offset: -2px; }
 .word { position: relative; display: grid; place-items: center; padding: 2px .4rem; }
 .text { position: relative; white-space: nowrap; }

@@ -417,6 +417,15 @@ body {
   }
 }
 
+/* Inner scroll areas get a thin, quiet scrollbar; the page keeps its own. Zero
+   specificity and in base, so any `scrollbar-width: none` rule still wins. */
+@layer base {
+  :where(*:not(:root)) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

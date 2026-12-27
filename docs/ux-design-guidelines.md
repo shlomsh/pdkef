@@ -477,6 +477,11 @@ in the HTML but hide once files are loaded, like the subhead. (MERGE-24, 2026-10
   photos.
 - **A primary button is never disabled without a reason.** With no password typed, Protect PDF moves to
   the field and says what is missing.
+- **A selected or hover state never changes font weight.** Use a tint, a color or a check.
+- **A dialog does not open another dialog.** The one exception today is Scan's camera opening over the
+  page viewer for a retake.
+- **Inner scroll areas keep the thin scrollbar from `global.css`.** Hide it only where another cue shows
+  there is more to scroll.
 
 ## The review questions
 
