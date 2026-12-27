@@ -90,8 +90,13 @@ function safeSessionStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem
   }
 }
 
-function lazyReport(_area: 'chunk_load', error: unknown, step: string): Promise<void> {
-  return import('#lib/telemetry/errorReport.ts').then((m) => m.reportCodeNotLoaded(error, step));
+// Kept once loaded: a report sent as the page goes must not wait for an import.
+let reporter: typeof import('#lib/telemetry/errorReport.ts') | undefined;
+const loadReporter = () => import('#lib/telemetry/errorReport.ts').then((m) => (reporter = m));
+
+function lazyReport(_area: 'chunk_load', error: unknown, step: string): void | Promise<void> {
+  if (reporter) return void reporter.reportCodeNotLoaded(error, step);
+  return loadReporter().then((m) => m.reportCodeNotLoaded(error, step));
 }
 
 /** The reload record: session storage first, the tab's window.name when storage cannot keep it. */
@@ -181,6 +186,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   let pendingWillReload: boolean | null = null;
   let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
   let leaving = false;
+  // The waiting failure, until it is decided or reported as left behind.
+  let undecided: { error: unknown } | null = null;
 
   function send(error: unknown, step: string): Promise<void> {
     return Promise.resolve(report('chunk_load', error, step)).then(() => undefined).catch(() => {
@@ -251,12 +258,16 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     }
     if (reported) return false;
     leaving = false;
+    undecided = { error };
+    // reason: a reporter that does not load now is asked for again by send(), which catches its own failure
+    if (!deps.report) void Promise.allSettled([loadReporter()]);
     pendingOnlyThisFile = onlyThisFileOpen;
     const willReload = decideNow(onlyThisFileOpen).decision === 'reload';
     pendingWillReload = willReload;
     if (willReload) setPending(true);
     void settle().then(() => { // reason: settle() only waits; act() catches its own failures
       pendingWillReload = null;
+      undecided = null;
       if (!leaving) act(error, pendingOnlyThisFile);
       else setPending(false);
     });
@@ -265,7 +276,15 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
 
   // A navigation away marks the page as leaving; a return from the back-forward cache clears it.
   win.addEventListener('beforeunload', () => { leaving = true; });
-  win.addEventListener('pagehide', () => { leaving = true; });
+  win.addEventListener('pagehide', (event: PageTransitionEvent) => {
+    leaving = true;
+    // A page gone for good never reaches its decision, so it says that now. A tool may already have reported its
+    // own failure, and this tells a page that left from one that stayed. Not on `beforeunload`, which can be
+    // cancelled, nor for a page kept for back-forward, which still decides when it returns.
+    if (!undecided || event.persisted) return;
+    void send(undecided.error, 'chunk_failure_left'); // reason: send() catches its own rejection
+    undecided = null;
+  });
   win.addEventListener('pageshow', (event: PageTransitionEvent) => {
     clearStaleName(now());
     if (event.persisted) leaving = false;
