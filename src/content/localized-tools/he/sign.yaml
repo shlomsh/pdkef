@@ -19,6 +19,9 @@
 # avoided everywhere in this file: in Hebrew it reads as certificate-based
 # signing, a different tool and a different search intent than this one.
 #
+# 2026-12-27: aboutHeading opens with "איך לכתוב על PDF", a phrase Google
+# autocompletes in Israel and the page never used (Shlomi); title and h1 stay.
+#
 # FAQ is a translated subset of the real English FAQ (src/data/tools.js's
 # 'sign' entry has 20 items, many language-specific; toolFields caps this
 # collection at 12), not new questions - picked for what a Hebrew visitor
@@ -59,7 +62,7 @@ subhead: >-
   שמאלה מקצה ימני קבוע, בדיוק כמו כתיבה ביד. חינם, קוד פתוח, והמסמך נשאר
   אצלכם במכשיר.
 ariaLabel: 'כלי חתימה על PDF'
-aboutHeading: 'איך להוסיף חתימה למסמך PDF'
+aboutHeading: 'איך לכתוב על PDF ולהוסיף חתימה למסמך'
 aboutLead: >-
   פתחו PDF מוואטסאפ, מאימייל, או מהמכשיר שלכם, ואז הוסיפו טקסט וחתימה בלי
   להדפיס. זה עובד בדפדפן שלכם בנייד או במחשב, בלי העלאה.
