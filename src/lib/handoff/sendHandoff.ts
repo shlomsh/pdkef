@@ -61,8 +61,8 @@ export async function sendHandoff(target: string, payload: HandoffPayload, optio
   try {
     await parkHandoff(target, payload);
     // Parked first, so a caller's file is saved at once; taken back when the target page will not load (handoffRoute.ts).
-    const { hrefToOpen } = await import('./handoffRoute.ts');
-    const href = await hrefToOpen(target, options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.save === true, options.device)
+    const href = await import('./handoffRoute.ts')
+      .then(({ hrefToOpen }) => hrefToOpen(target, options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.save === true, options.device))
       .catch(async (error) => {
         await unparkHandoff(target);
         throw error;
