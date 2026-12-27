@@ -259,7 +259,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     if (reported) return false;
     leaving = false;
     undecided = { error };
-    if (!deps.report) void loadReporter().catch(() => {}); // expected: no reporter, no report
+    // reason: a reporter that does not load now is asked for again by send(), which catches its own failure
+    if (!deps.report) void Promise.allSettled([loadReporter()]);
     pendingOnlyThisFile = onlyThisFileOpen;
     const willReload = decideNow(onlyThisFileOpen).decision === 'reload';
     pendingWillReload = willReload;
