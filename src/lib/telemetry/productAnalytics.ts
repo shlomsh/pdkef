@@ -89,6 +89,9 @@ function arrivalProps(event: UsageEventName, arrival: Arrival | undefined): Part
   return SOURCE_EVENTS.includes(event) ? { source: arrival.source } : {};
 }
 
+/** The source of the file in front of the person, for the events that are about it. */
+const currentSource = (): Partial<Arrival> => (current ? { source: current.source } : {});
+
 /** The browser's navigation timing entries, read once per event; none for a browser without navigation timing. */
 function navigationEntries(): PerformanceEntryList {
   try {
@@ -228,10 +231,10 @@ function watchDownloads(tool: AnalyticsTool | ViewOnlyPage): void {
 export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages: number }): void {
   const memory = deviceLimits.memory_gb;
   reportFileEvent('tool_file_size', tool, {
-    ...arrivalProps('tool_operation_started', current),
+    ...currentSource(),
     size: sizeBand(file.bytes),
     pages: pageBand(file.pages),
-    ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
+    ...(memory ? { memory: memoryBand(memory) } : {}),
   });
 }
 
@@ -244,7 +247,7 @@ const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.
 export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, { reasons = [], tookMs }: { reasons?: readonly HoldReason[]; tookMs?: number } = {}): void {
   if (result === 'held') heldAt = now();
   const ms = timeBucket(tookMs);
-  reportFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
+  reportFileEvent('tool_check_result', tool, { ...currentSource(), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
 }
 
 /** PDK-226: moves the operation's start past the wait on its held copy, so the result's time is only our work. */
@@ -267,7 +270,7 @@ export function reportVideoPlayed(tool: AnalyticsTool, place: VideoPlace): void 
 
 /** PDK-280: where the work on the file stood when the page was hidden, as bands only. */
 export function reportLeft(tool: AnalyticsTool, left: LeftWork): void {
-  reportFileEvent('tool_left', tool, { ...arrivalProps('tool_operation_started', current), ...left });
+  reportFileEvent('tool_left', tool, { ...currentSource(), ...left });
 }
 
 /** An event about the file in front of the person, with the build and `first`. Never throws. */
