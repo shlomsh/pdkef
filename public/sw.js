@@ -89,6 +89,8 @@ const CACHE_HOME_MESSAGE = 'pdkef:cache-home';
 // PDK-58: from a page beside an active worker that does not control it, with the time its navigation
 // started. A new name whenever the answer changes: an older worker must not answer it its own way.
 const CLAIM_MESSAGE = 'pdkef:claim-late';
+// From a page about to send a person to another tool: is that page saved here, and with `save`, save it first.
+const KEEP_PAGE_MESSAGE = 'pdkef:keep-page';
 const TAKE_DOWNLOADS_MESSAGE = 'pdkef:take-downloads';
 const DOWNLOADS_RECORDED_MESSAGE = 'pdkef:downloads-recorded';
 const BUSY_TIMEOUT_MS = 750;
@@ -1246,6 +1248,19 @@ async function cacheHome() {
   await flushDownloads();
 }
 
+// Answers whether this build's cache holds the whole page, the same test a navigation uses.
+async function keepPage({ path, save }, reply) {
+  let saved = false;
+  try {
+    const cache = await caches.open(CACHE_VERSION);
+    if (save && !await servableFromCache(cache, path)) await cacheRestOfPage(cache, path);
+    saved = !!await servableFromCache(cache, path);
+  } catch {
+    // Unreadable caches: the page asks the server instead.
+  }
+  reply.postMessage({ saved });
+}
+
 // MEM-35: on a first install, a tab opened while the build installed loaded from the
 // network before any worker controlled it, so nothing cached its page, and the install
 // had already listed the open pages. Right after taking control, in the background, the
@@ -1713,6 +1728,11 @@ self.addEventListener('message', (event) => {
   }
   if (type === CACHE_HOME_MESSAGE) {
     event.waitUntil(cacheHome());
+    return;
+  }
+  if (type === KEEP_PAGE_MESSAGE) {
+    const reply = event.ports?.[0];
+    if (reply) event.waitUntil(keepPage(event.data, reply));
     return;
   }
   if (type === CLAIM_MESSAGE) {

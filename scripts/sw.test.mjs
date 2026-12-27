@@ -673,6 +673,20 @@ describe('offline-first service worker', () => {
       });
     });
 
+    it('saves a page on request and says whether the whole of it is on the device', async () => {
+      const failing = new Set();
+      const respond = manifestResponder(['/'], (url) => (failing.has(new URL(url, 'https://pdkef.test').pathname) ? HttpResponse.error() : new Response('asset')), PAGES);
+      const worker = createWorker(respond, []);
+      await dispatchInstall(worker);
+      const keep = (save) => dispatchMessage(worker, { type: 'pdkef:keep-page', path: '/sign/', save });
+      expect(await keep(false)).toEqual({ saved: false });
+      failing.add('/_astro/Sign.C1.js');
+      expect(await keep(true)).toEqual({ saved: false });
+      failing.clear();
+      expect(await keep(true)).toEqual({ saved: true });
+      expect(await keep(false)).toEqual({ saved: true });
+    });
+
     it('an update is not ready, and completes, when a tool was opened on the old build after it installed', async () => {
       const worker = createWorker(manifestResponder(['/'], undefined, PAGES), ['pdkef-old']);
       open(worker);

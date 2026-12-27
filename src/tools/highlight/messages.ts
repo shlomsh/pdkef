@@ -23,7 +23,7 @@ export interface HighlightMessages {
   loadErrorTail: string;
   zoom: string;
   fitWidth: string;
-  scanOffer: Record<'sideways' | 'spread' | 'lean' | 'bent', { title: string; detail: string }> & { straighten: string; keepAsIs: string; failed: string };
+  scanOffer: Record<'sideways' | 'spread' | 'lean' | 'bent', { title: string; detail: string }> & { straighten: string; keepAsIs: string; failed: string; unavailable: string };
   fitText: string;
   fitPage: string;
   actualSize: string;
@@ -182,6 +182,7 @@ export const englishHighlightMessages: HighlightMessages = {
     straighten: 'Straighten',
     keepAsIs: 'Keep as is',
     failed: 'That did not open. Please try again.',
+    unavailable: 'Scan is not saved on this device yet. Connect once and try again.',
   },
 };
 

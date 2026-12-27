@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { sourceIdForBytes } from '#lib/drafts/draftSourceId.ts';
-import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { sendHandoff, unparkHandoff } from '#lib/handoff/sendHandoff.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -32,7 +32,7 @@ const safeStorage: Pick<Storage, 'getItem' | 'setItem'> = {
 export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOfferInput) {
   const [offered, setOffered] = useState<CrookedVerdict | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | 'error' | 'unavailable'>(false);
   const hasMarksRef = useRef(hasMarks);
   hasMarksRef.current = hasMarks;
   const bytesRef = useRef(bytes);
@@ -40,7 +40,11 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
   const onOfferRef = useRef(onOffer);
   onOfferRef.current = onOffer;
 
+  // The press that may still leave the page: backing out, marking or another file takes it back.
+  const leaving = useRef<object | null>(null);
+
   useEffect(() => {
+    leaving.current = null;
     setOffered(null);
     setBusy(false);
     setFailed(false);
@@ -49,6 +53,9 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
     const claim = async () => {
       const id = await sourceIdForBytes(bytesRef.current());
       if (!live || !id) return;
+      // Asked before the claim, so a file that opens offline keeps its one offer for a time Scan can load.
+      const { canOpenPage } = await import('#lib/handoff/pageAvailability.ts');
+      if (!(await canOpenPage('/scan-to-pdf/', { save: false })) || !live) return;
       const first = claimScanOffer(id, safeStorage);
       if (!first || hasMarksRef.current) return;
       setOffered(verdict);
@@ -59,21 +66,32 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
   }, [verdict]);
 
   // A mark hides the line for good: the verdict effect is the only way back, and it does not rerun on undo.
-  useEffect(() => { if (hasMarks) setOffered(null); }, [hasMarks]);
+  useEffect(() => { if (hasMarks) { leaving.current = null; setOffered(null); } }, [hasMarks]);
+  useEffect(() => () => { leaving.current = null; }, []);
 
-  const keepAsIs = useCallback(() => setOffered(null), []);
+  const keepAsIs = useCallback(() => { leaving.current = null; setOffered(null); }, []);
 
   const straighten = useCallback(() => {
     const data = bytesRef.current();
     if (busy || !file || !data) return;
     setBusy(true);
     setFailed(false);
-    sendHandoff('scan-to-pdf', { fileName: file.name, fileType: 'application/pdf', fileBytes: data, from: 'highlight-pdf' })
+    const press = {};
+    leaving.current = press;
+    let takenBack = false;
+    const proceed = () => !(takenBack = leaving.current !== press);
+    // `save`: the card is all that is in flight, so Scan is downloaded whole before the page is left.
+    sendHandoff('scan-to-pdf', { fileName: file.name, fileType: 'application/pdf', fileBytes: data, from: 'highlight-pdf' }, { save: true, proceed })
       // Back from Scan can restore this very page, so it must not come back stuck on busy.
-      .then(() => setBusy(false))
-      .catch(() => {
+      .then(async () => {
+        // A newer press owns the card, and the parked file, from here.
+        if (takenBack && !leaving.current) await unparkHandoff('scan-to-pdf');
+        if (!leaving.current || leaving.current === press) setBusy(false);
+      })
+      .catch((error) => {
+        if (leaving.current !== press) return; // expected: backed out, or another file's card is showing by now
         // expected: sendHandoff and the store report their own failures; the person just sees the quiet failure line
-        setFailed(true);
+        setFailed((error as Error)?.name === 'HandoffPageUnavailable' ? 'unavailable' : 'error');
         setBusy(false);
       });
   }, [busy, file]);

@@ -6,7 +6,7 @@ import styles from './ScanOffer.module.css';
 interface Props {
   verdict: CrookedVerdict;
   busy: boolean;
-  failed: boolean;
+  failed: false | 'error' | 'unavailable';
   onStraighten: () => void;
   onKeepAsIs: () => void;
 }
@@ -30,7 +30,7 @@ export default function ScanOffer({ verdict, busy, failed, onStraighten, onKeepA
         <SquaringSheet />
         <div>
           <p class={styles.title} id={titleId}>{o[verdict].title}</p>
-          <p class={styles.detail}>{failed ? o.failed : o[verdict].detail}</p>
+          <p class={styles.detail}>{failed === 'unavailable' ? o.unavailable : failed ? o.failed : o[verdict].detail}</p>
         </div>
       </div>
       <div class={styles.actions}>

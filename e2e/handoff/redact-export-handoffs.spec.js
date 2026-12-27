@@ -41,3 +41,33 @@ test('Sign it exports the redacted file without a download and carries it on', a
   await expect(page.locator('[data-output-name]')).toContainText('redacted_');
   expect(downloads).toBe(0);
 });
+
+// Offline, with Compress never opened, leaving would end on an error page and take the marked document off the screen.
+test('Compress it, offline with Compress never opened, stays on the marked document and says to download', async ({ page, context }) => {
+  await page.goto('/redact/');
+  await waitForIsland(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(async () => !!(await caches.match('/__pdkef/precache-complete/'))), { timeout: 60_000 }).toBe(true);
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#app').getByText('Choose file', { exact: true }).click();
+  await (await chooser).setFiles({ name: 'handoff.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
+  await page.getByRole('button', { name: 'Blackout', exact: true }).click();
+  const overlay = page.locator('.redact-draw-area').first();
+  await overlay.scrollIntoViewIfNeeded();
+  const area = await overlay.boundingBox();
+  await page.mouse.move(area.x + area.width * 0.3, area.y + area.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.36, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole('button', { name: 'Compress it' }).click();
+    await expect(page.getByText('Could not hand this off. Download it instead and open it there.')).toBeVisible({ timeout: 30_000 });
+    expect(new URL(page.url()).pathname).toBe('/redact/');
+    await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
+  } finally {
+    await context.setOffline(false);
+  }
+});

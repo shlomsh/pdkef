@@ -188,6 +188,10 @@ const noSignals = {
   resolveId: (source, importer) => (source === '@preact/signals' && ISLAND_RENDERER.test(importer ?? '') ? NO_SIGNALS : null),
 };
 
+// Lazy modules built into `site`, so none is a file of its own: the worker install report (MEM-46), and the two
+// that decide whether a hand-off can leave the page. `ui` had no room for them, and every page holds `site`.
+const SITE_FOLDED = /[\\/]src[\\/](?:site-lib[\\/]swInstallReport|lib[\\/]handoff[\\/](?:handoffRoute|pageAvailability))\.ts$/;
+
 const clientCodeSplitting = {
   groups: [
     { name: (id, ctx) => (inUi(id, ctx) ? 'ui' : null), priority: 9 },
@@ -201,7 +205,7 @@ const clientCodeSplitting = {
     { name: 'pdf-lib', test: /node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]|[\\/]src[\\/]editor[\\/]adapters[\\/]pdf[\\/](?:keptPages|hiddenPages|formFields|resourceNames|contentStream)\.(?:ts|js)$/, priority: 11 },
     // MEM-46: a same-named second group makes a second chunk, so `site` and `tools-common` are single untagged groups
     // that test `$initial` themselves (isReachedStatically) and also take the late modules folded into them.
-    foldedBundle('site', 10, (id) => /[\\/]src[\\/]site-lib[\\/]swInstallReport\.ts$/.test(id)),
+    foldedBundle('site', 10, (id) => SITE_FOLDED.test(id)),
     bundle('open-tools', 8.8),
     bundle('widgets-tools', 8.7),
     bundle('client-tools', 8.65),

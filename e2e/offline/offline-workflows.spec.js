@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { LANGUAGE_ACCEPTANCE_MATRIX } from '../../src/tools/sign/lib/languageAcceptance.js';
 import { makePdfBuffer as buildPdf, makeEncryptedPdf } from '../support/pdf.js';
-import { waitForIsland } from '../support/tool.js';
+import { openTool, waitForIsland } from '../support/tool.js';
+import { scanPdf } from '../support/scanPdf.js';
 import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 const offlineLanguageLayouts = new Map([
@@ -523,6 +524,40 @@ test.describe('a tool never opened online, visited offline', () => {
       await expect(notice).toBeVisible();
       await expect(notice).toContainText("This tool isn't saved for offline yet");
       await expect(notice).toContainText('Open this one once while you');
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+});
+
+// Highlight offers Scan for a crooked scan. A device that never opened Scan has no copy of it, so leaving
+// offline would end on an error page with the person's document gone from the screen.
+test.describe('straightening offline, with Scan never opened', () => {
+  test('stays on the document and says why, and goes once back online', async ({ page, context }) => {
+    await page.goto('/highlight-pdf/');
+    await waitForIsland(page);
+    await waitForServiceWorkerControl(page);
+    await pollInPage(page, async () => !!(await caches.match('/__pdkef/precache-complete/')), null, 60_000);
+    await openTool(page, '/highlight-pdf/', { file: { name: 'crooked.pdf', buffer: await scanPdf(page, 3) }, overlaySelector: '[data-page-overlay]' });
+    const offer = page.locator('[data-scan-offer]');
+    await expect(offer).toBeVisible({ timeout: 20_000 });
+    await context.setOffline(true);
+    try {
+      await offer.getByRole('button', { name: 'Straighten' }).click();
+      await expect(offer).toContainText('Scan is not saved on this device yet', { timeout: 15_000 });
+      expect(new URL(page.url()).pathname).toBe('/highlight-pdf/');
+      await expect(page.locator('[data-page-overlay]')).toHaveCount(1);
+    } finally {
+      await context.setOffline(false);
+    }
+    await offer.getByRole('button', { name: 'Straighten' }).click();
+    await page.waitForURL('**/scan-to-pdf/');
+    // The whole of Scan was saved before leaving, so it loads again with no network.
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await waitForIsland(page);
+      expect(await page.locator('[data-offline-notice]:visible').count()).toBe(0);
     } finally {
       await context.setOffline(false);
     }

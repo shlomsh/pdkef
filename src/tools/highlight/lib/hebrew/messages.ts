@@ -109,5 +109,6 @@ export const hebrewHighlightMessages: HighlightMessages = {
     straighten: 'יישור',
     keepAsIs: 'להשאיר כמו שזה',
     failed: 'זה לא נפתח. נסו שוב.',
+    unavailable: 'כלי הסריקה עדיין לא שמור במכשיר הזה. התחברו לאינטרנט ונסו שוב.',
   },
 };

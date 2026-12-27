@@ -12,6 +12,8 @@ vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import '#lib/handoff/handoffRoute.ts';
+import '#lib/handoff/handoffPending.ts';
 import { sourceIdForBytes } from '#lib/drafts/draftSourceId.ts';
 import { peekHandoff } from '#lib/drafts/draftStore.ts';
 import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
@@ -43,7 +45,12 @@ const handoffDone = () => act(async () => {
   await drainPromises();
 });
 
+/** jsdom registers no worker, so the check follows the browser's own flag. */
+// oxlint-disable-next-line landmines/no-test-doubles -- jsdom has no way to go offline
+const setOnline = (value: boolean) => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value); };
+
 beforeEach(() => {
+  setOnline(true);
   localStorage.clear();
   indexedDB = new IDBFactory();
   vi.mocked(sendHandoff).mockReset();
@@ -63,6 +70,42 @@ const open = async (verdict: ScanVerdict | null = 'lean', over: Partial<Input> =
 };
 
 describe('useScanOffer', () => {
+  it('is not offered while Scan cannot be opened, and keeps its one offer for later', async () => {
+    setOnline(false);
+    await open('lean');
+    expect(latest.verdict).toBeNull();
+    act(() => render(null, container));
+    setOnline(true);
+    await open('lean');
+    expect(latest.verdict).toBe('lean');
+  });
+
+  it('backing out while the hand-off is under way cancels it and leaves nothing parked', async () => {
+    await open('lean');
+    act(() => latest.straighten());
+    act(() => latest.keepAsIs());
+    await handoffDone();
+    expect(await peekHandoff('scan-to-pdf')).toBeNull();
+  });
+
+  it('a press that fails after another file opened says nothing on the new file', async () => {
+    await open('lean');
+    setOnline(false);
+    act(() => latest.straighten());
+    // A new document takes the verdict away first, which is what resets the card.
+    mount({ verdict: null, file: new File([new ArrayBuffer(16)], 'other.pdf') });
+    await handoffDone();
+    expect(latest.failed).toBe(false);
+  });
+
+  it('says Scan is not on the device when it went away between the offer and the press', async () => {
+    await open('lean');
+    setOnline(false);
+    act(() => latest.straighten());
+    await handoffDone();
+    expect(latest.failed).toBe('unavailable');
+  });
+
   it('shows the first time a crooked scan opens', async () => {
     await open('lean');
     expect(latest.verdict).toBe('lean');
@@ -116,7 +159,7 @@ describe('useScanOffer', () => {
   it('straighten sends the exact payload and goes busy', async () => {
     await open('lean');
     act(() => latest.straighten());
-    expect(sendHandoff).toHaveBeenCalledWith('scan-to-pdf', { fileName: 'crooked.pdf', fileType: 'application/pdf', fileBytes: buffer, from: 'highlight-pdf' });
+    expect(sendHandoff).toHaveBeenCalledWith('scan-to-pdf', { fileName: 'crooked.pdf', fileType: 'application/pdf', fileBytes: buffer, from: 'highlight-pdf' }, { save: true, proceed: expect.any(Function) });
     expect(latest.busy).toBe(true);
     await handoffDone();
     const parked = await peekHandoff('scan-to-pdf');
@@ -129,7 +172,7 @@ describe('useScanOffer', () => {
     await open('lean');
     act(() => latest.straighten());
     await handoffDone();
-    expect(latest.failed).toBe(true);
+    expect(latest.failed).toBe('error');
     expect(latest.busy).toBe(false);
   });
 

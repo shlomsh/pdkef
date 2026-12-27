@@ -1,7 +1,7 @@
+import type { Device } from './handoffRoute.ts';
 import { handoffHrefOf, handoffKeyOf } from '../app/toolIds.ts';
 import { markReported, reportError } from '../telemetry/errorReport.ts';
 import { WorkError } from '../telemetry/diagnosedError.ts';
-import { hrefInPageLanguage } from './pageLanguage.ts';
 import { codeFailed, known } from '../telemetry/failed.ts';
 
 /** The on-device store would not take a file on its way to another tool. The store reports why; blocked storage is quiet. */
@@ -17,14 +17,6 @@ const sizeOf = (payload: HandoffPayload) => ('files' in payload ? payload.files 
 type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
 type HandoffPayload = (HandoffFile | { files: HandoffFile[] }) & { from?: string; unopened?: boolean };
 
-/** Whether this device is offline, and whether it holds a page. */
-type Device = { offline: () => boolean; has: (path: string) => Promise<boolean> };
-
-const thisDevice: Device = {
-  offline: () => globalThis.navigator?.onLine === false,
-  has: async (path) => !!(await globalThis.caches?.match(path)),
-};
-
 interface SendHandoffOptions {
   /** Where to go. Default: the target's page in the registry (src/lib/app/toolIds.ts). On a localized tool page an English
    * tool route, passed or defaulted, goes to that language's page where one is published (PDK-239). */
@@ -33,20 +25,11 @@ interface SendHandoffOptions {
   navigate?: (href: string) => void;
   /** Tests only: jsdom is always online and has no Cache Storage. */
   device?: Device;
+  /** Download the whole target page before leaving, so it loads even if the connection drops. Only where nothing
+   * on the page can change meanwhile: the wait can be long, and the bytes were made before it. */
+  save?: boolean;
   /** Asked once the bytes are parked; false stays put (a newer run took over while this one saved). */
   proceed?: () => boolean;
-}
-
-/**
- * PDK-239: the target's page in the language of the page a person is on (pageLanguage.ts). An offline hand-off to a
- * language page this device has not cached goes to the English one: those are not precached, and the worker would
- * answer with the home page.
- */
-async function inPageLanguage(href: string, device: Device): Promise<string> {
-  const localized = hrefInPageLanguage(href);
-  if (localized === href) return href;
-  if (device.offline() && !(await device.has(localized.split('?')[0]))) return href;
-  return localized;
 }
 
 /** Park without going anywhere, for a receiver that is already open (MERGE-26's Drive tab). Throws when the store would not take the file. */
@@ -76,13 +59,15 @@ export async function unparkHandoff(target: string): Promise<void> {
  */
 export async function sendHandoff(target: string, payload: HandoffPayload, options: SendHandoffOptions = {}): Promise<boolean> {
   try {
+    // Asked before the file is parked, so a page that will not load leaves nothing behind (handoffRoute.ts).
+    const { hrefToOpen } = await import('./handoffRoute.ts');
+    const href = await hrefToOpen(target, options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.save === true, options.device);
     await parkHandoff(target, payload);
     if (options.proceed && !options.proceed()) return false;
-    const href = await inPageLanguage(options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.device ?? thisDevice);
     (options.navigate ?? ((to: string) => { window.location.href = to; }))(href);
     return true;
   } catch (error) {
-    if (error instanceof HandoffNotStored) throw error;
+    if (error instanceof HandoffNotStored || (error as Error)?.name === 'HandoffPageUnavailable') throw error;
     // The store's chunk, the offline cache or the page's language table: every caller only shows its failure line.
     reportError('handoff', codeFailed('HandoffSend', error, { asset: 'handoff', bytes: known(sizeOf(payload)), target }), 'send_handoff');
     markReported(error);

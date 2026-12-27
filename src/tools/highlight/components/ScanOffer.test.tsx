@@ -9,10 +9,10 @@ afterEach(() => {
   if (container) { act(() => render(null, container!)); container.remove(); container = null; }
 });
 
-function mount(over: Partial<{ verdict: CrookedVerdict; busy: boolean; failed: boolean; onStraighten: () => void; onKeepAsIs: () => void }> = {}) {
+function mount(over: Partial<{ verdict: CrookedVerdict; busy: boolean; failed: false | 'error' | 'unavailable'; onStraighten: () => void; onKeepAsIs: () => void }> = {}) {
   container = document.createElement('div');
   document.body.appendChild(container);
-  const props = { verdict: 'lean' as CrookedVerdict, busy: false, failed: false, onStraighten: vi.fn(), onKeepAsIs: vi.fn(), ...over };
+  const props = { verdict: 'lean' as CrookedVerdict, busy: false, failed: false as const, onStraighten: vi.fn(), onKeepAsIs: vi.fn(), ...over };
   act(() => render(<ScanOffer {...props} />, container!));
   const root = container.querySelector('[data-scan-offer]') as HTMLElement;
   const buttons = [...root.querySelectorAll('button')] as HTMLButtonElement[];
@@ -33,9 +33,14 @@ describe('ScanOffer', () => {
   });
 
   it('shows the failed line in place of what Scan does', () => {
-    const { root } = mount({ failed: true });
+    const { root } = mount({ failed: 'error' });
     expect(root.textContent).toContain('That did not open. Please try again.');
     expect(root.textContent).not.toContain('Scan can square it up');
+  });
+
+  it('says Scan is not on the device when that is why it stayed', () => {
+    const { root } = mount({ failed: 'unavailable' });
+    expect(root.textContent).toContain('Scan is not saved on this device yet. Connect once and try again.');
   });
 
   it('calls back from each button', () => {

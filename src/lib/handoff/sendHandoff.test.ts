@@ -9,6 +9,9 @@ import { drainPromises } from '../../test/support/drainPromises.ts';
 // The real store runs on fake-indexeddb; the spy lets a test see when a save settled, and one test forces a reject the real store never produces.
 vi.mock('../drafts/draftStore.ts', { spy: true });
 
+// Loaded here so no test pays a cold load of what a hand-off imports on the way.
+import './handoffPending.ts';
+import { HandoffPageUnavailable } from './handoffRoute.ts';
 import { sendHandoff } from './sendHandoff.ts';
 
 const bytes = () => new TextEncoder().encode('%PDF-1.7 hand-off').buffer as ArrayBuffer;
@@ -30,6 +33,31 @@ describe('sendHandoff', () => {
     expect(parked).toMatchObject({ fileName: 'a.pdf', fileType: 'application/pdf' });
     expect(text((parked as { fileBytes: ArrayBuffer }).fileBytes)).toBe('%PDF-1.7 hand-off');
     expect(navigate).toHaveBeenCalledWith('/compress/');
+  });
+
+  it('stays put, and parks nothing, when the target page cannot be opened', async () => {
+    const device = { offline: () => true, has: async () => false, canOpen: async () => false };
+    await expect(sendHandoff('scan-to-pdf', payload(), { navigate, device })).rejects.toBeInstanceOf(HandoffPageUnavailable);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(await peekHandoff('scan-to-pdf')).toBeNull();
+  });
+
+  it('downloads the target page before leaving only when the caller asks', async () => {
+    const asked: boolean[] = [];
+    const device = { offline: () => false, has: async () => false, canOpen: async (_: string, save: boolean) => { asked.push(save); return true; } };
+    await sendHandoff('compress', payload(), { navigate, device });
+    await sendHandoff('scan-to-pdf', payload(), { navigate, device, save: true });
+    expect(asked).toEqual([false, true]);
+  });
+
+  it('holds the page still while a plain check runs, and lets go of it after', async () => {
+    const seen: boolean[] = [];
+    const canOpen = async () => { seen.push(document.body.inert === true); return true; };
+    const device = { offline: () => false, has: async () => false, canOpen };
+    await sendHandoff('compress', payload(), { navigate, device });
+    await sendHandoff('scan-to-pdf', payload(), { navigate, device, save: true });
+    expect(seen).toEqual([true, false]);
+    expect(document.body.inert).toBeFalsy();
   });
 
   it('saves before it navigates', async () => {
