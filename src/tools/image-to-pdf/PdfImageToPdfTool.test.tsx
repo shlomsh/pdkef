@@ -808,16 +808,18 @@ describe('PdfImageToPdfTool UI flow', () => {
     });
 
     it('saves every image in page order as a scan-to-pdf hand-off and navigates', async () => {
-      const navigate = vi.fn();
-      mount({ navigate });
+      // The page is left only after the route's chunk loads, which the fake clock does not drive.
+      const left = Promise.withResolvers();
+      mount({ navigate: left.resolve });
       await loadFiles(['a.png', 'b.jpg']);
       await wait(0);
       await act(async () => scanButton().click());
       await wait(0);
+      const href = await settled(left.promise);
       const record = await settled(harness.takeHandoff('scan-to-pdf'));
       expect(record.files.map((f) => [f.fileName, f.fileType])).toEqual([['a.png', 'image/png'], ['b.jpg', 'image/jpeg']]);
       expect(record.files[0].fileBytes.byteLength).toBeGreaterThan(0);
-      expect(navigate).toHaveBeenCalledWith('/scan-to-pdf/');
+      expect(href).toBe('/scan-to-pdf/');
     });
 
     it('speaks Hebrew on the Hebrew page', async () => {
