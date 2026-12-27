@@ -166,8 +166,10 @@ describe('a refused hand-off is noted for later (PDK-287)', () => {
   beforeEach(() => {
     indexedDB = new IDBFactory();
     asked.length = 0;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no service worker to control the page
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: { postMessage: (message: unknown) => asked.push(message) } } });
   });
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no service worker to control the page
   afterEach(() => { Reflect.deleteProperty(navigator, 'serviceWorker'); });
 
   it('asks the worker to note the address it tried to open, not the key it parks under, without the query', async () => {
