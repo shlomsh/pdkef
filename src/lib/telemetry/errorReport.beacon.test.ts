@@ -99,6 +99,12 @@ describe('reportError', () => {
     expect((await counts('error_repeated')).map((body) => props(body).times)).toEqual([2, 5, 15, 50]);
     expect(await exceptions()).toHaveLength(1);
   });
+  it('sends a second slow save in full too, so its times are not lost, and no third (PDK-249)', async () => {
+    const e = errorAt('Slow.js:1:2');
+    for (let i = 0; i < 3; i++) reportError('redact', e, 'slow_save');
+    expect(await exceptions()).toHaveLength(2);
+    expect((await counts('error_repeated')).map((body) => props(body).times)).toEqual([2]);
+  });
   it('keeps an error met offline and sends it, with the time it happened, once back online', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));

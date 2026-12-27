@@ -380,6 +380,8 @@ function send(area: ErrorArea, error: unknown, step: string, extra: Extra | unde
     sent.set(key, times);
     if (times > 1) {
       if (REPEATS_TOLD.has(times)) sendToSink(toRepeatCount(report, times));
+      // A second slow save is another measurement: its time bands are what it says.
+      if (times === 2 && step === 'slow_save') sendException(report, error, extra?.island);
       return;
     }
     sentSites.add(site);
