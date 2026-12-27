@@ -18,6 +18,7 @@ import {
   reportCheckResult,
   reportEdit,
   reportFileSize,
+  reportLeft,
   reportHandedOn,
   reportHoldAnswer,
   reportHomePageView,
@@ -701,6 +702,18 @@ describe('file size (PDK-165)', () => {
     vi.mocked(sendToSink).mockClear();
     reportFileSize('redact', { bytes: 100, pages: 1 });
     expect(sunk()).toEqual([]);
+  });
+});
+
+describe('where the work stood on leaving (PDK-280)', () => {
+  it('sends the bands with the source of the file they are about', () => {
+    markArrival('drop');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    vi.mocked(sendToSink).mockClear();
+    reportLeft('redact', { reached: 'marked', marks: '1', kind: 'blur', stay: 'le30s' });
+    expect(vi.mocked(sendToSink).mock.calls.map(([event]) => event)).toEqual([
+      { name: 'tool_left', properties: { tool: 'redact', first: true, source: 'drop', reached: 'marked', marks: '1', kind: 'blur', stay: 'le30s' } },
+    ]);
   });
 });
 

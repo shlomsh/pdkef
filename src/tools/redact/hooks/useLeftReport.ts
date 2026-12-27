@@ -41,7 +41,10 @@ export default function useLeftReport(state: RedactState): void {
 
   // A new file starts over; the furthest step stays through an undo or an edit after a save.
   const step = stepNow(state);
-  if (reached.current.file !== file) reached.current = { file, step };
+  if (reached.current.file !== file) {
+    reached.current = { file, step };
+    sent.current.last = '';
+  }
   else if (LEFT_STEPS.indexOf(step) > LEFT_STEPS.indexOf(reached.current.step)) reached.current.step = step;
 
   useEffect(() => {

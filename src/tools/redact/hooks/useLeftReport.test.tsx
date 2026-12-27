@@ -114,7 +114,10 @@ describe('useLeftReport', () => {
     leave();
     open('another.pdf');
     leave();
-    expect(await sent()).toMatchObject([{ reached: 'marked' }, { reached: 'opened', marks: '0' }]);
+    open('a third.pdf');
+    leave();
+    // The third says the same as the second, and is still told: it is another file.
+    expect(await sent()).toMatchObject([{ reached: 'marked' }, { reached: 'opened', marks: '0' }, { reached: 'opened', marks: '0' }]);
   });
 
   it('counts only the time the page was in view, and repeats nothing that did not change', async () => {
@@ -142,6 +145,7 @@ describe('useLeftReport', () => {
     open();
     marks(mark('a'));
     leave();
+    expect(await sent()).toHaveLength(1);
     expect(JSON.stringify(await rec.bodies())).not.toContain('secret-name');
   });
 });

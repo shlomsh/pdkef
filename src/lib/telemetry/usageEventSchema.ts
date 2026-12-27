@@ -323,38 +323,10 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (on('lcp') && (!viewed || !has(TIME_BUCKETS, p.lcp))) return null;
   if (on('ready') && (!viewed || p.tool === 'home' || !has(TIME_BUCKETS, p.ready))) return null;
   if (on('ms') && ((name !== 'tool_file_accepted' && name !== 'tool_result_ready' && !checked) || !has(TIME_BUCKETS, p.ms))) return null;
+  // Every key here is on the list and its value was checked above.
+  const checkedProperties = Object.fromEntries(['tool', ...present].map((key) => [key, p[key]]));
   return Object.freeze({
     name: name as UsageEventName,
-    properties: Object.freeze({
-      tool: p.tool as AnalyticsTool | ViewOnlyPage,
-      ...(on('build') ? { build: p.build as string } : {}),
-      ...(on('first') ? { first: true as const } : {}),
-      ...(on('nav') ? { nav: p.nav as NavigationType } : {}),
-      ...(on('source') ? { source: p.source as FileSource } : {}),
-      ...(on('from') ? { from: p.from as HandoffSender } : {}),
-      ...(on('visit') ? { visit: p.visit as Visit } : {}),
-      ...(on('since') ? { since: p.since as Since } : {}),
-      ...(on('tools') ? { tools: p.tools as ToolCount } : {}),
-      ...(on('newtool') ? { newtool: true as const } : {}),
-      ...(on('firsttool') ? { firsttool: p.firsttool as AnalyticsTool } : {}),
-      ...(on('net') ? { net: p.net as CountBucket } : {}),
-      ...(on('local') ? { local: p.local as CountBucket } : {}),
-      ...(on('lcp') ? { lcp: p.lcp as TimeBucket } : {}),
-      ...(on('ready') ? { ready: p.ready as TimeBucket } : {}),
-      ...(on('ms') ? { ms: p.ms as TimeBucket } : {}),
-      ...(on('size') ? { size: p.size as OpenSize } : {}),
-      ...(on('pages') ? { pages: p.pages as PageBand } : {}),
-      ...(on('memory') ? { memory: p.memory as MemoryBand } : {}),
-      ...Object.fromEntries(counted.map((kind) => [kind, p[kind]])),
-      ...(on('unmeasured') ? { unmeasured: true as const } : {}),
-      ...(on('result') ? { result: p.result as CheckResult } : {}),
-      ...(on('answer') ? { answer: p.answer as HoldAnswer } : {}),
-      ...(on('place') ? { place: p.place as VideoPlace } : {}),
-      ...(on('reached') ? { reached: p.reached as LeftStep } : {}),
-      ...(on('marks') ? { marks: p.marks as MarkBand } : {}),
-      ...(on('kind') ? { kind: p.kind as MarkKind } : {}),
-      ...(on('stay') ? { stay: p.stay as StayBand } : {}),
-      ...Object.fromEntries(why.map((key) => [key, true])),
-    }),
+    properties: Object.freeze(checkedProperties as UsageEvent['properties']),
   });
 }
