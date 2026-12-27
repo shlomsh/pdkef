@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { markBand, stayBand } from '#lib/telemetry/factBands.ts';
 import { reportLeft } from '#lib/telemetry/productAnalytics.ts';
 import { LEFT_STEPS, type LeftStep, type MarkKind } from '#lib/telemetry/usageEventSchema.ts';
+import { markBand, stayBand } from '../lib/leftBands.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { RedactState } from '../state/redactState.ts';
 

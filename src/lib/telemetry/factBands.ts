@@ -3,7 +3,7 @@
  * pages it had only in coarse bands, never the exact byte length or page count (owner decision 2026-12-16).
  */
 import type { OpenSize } from './errorReportSchema.ts';
-import type { MarkBand, MemoryBand, PageBand, StayBand } from './usageEventSchema';
+import type { MemoryBand, PageBand } from './usageEventSchema';
 
 const MiB = 1024 * 1024;
 
@@ -26,22 +26,6 @@ export function pageBand(count: number): PageBand {
   if (count <= 50) return '11_50';
   if (count <= 200) return '51_200';
   return 'over_200';
-}
-
-/** A closed band for how many marks are on a file (PDK-280). Pure. */
-export function markBand(count: number): MarkBand {
-  if (count < 1) return '0';
-  if (count === 1) return '1';
-  if (count <= 5) return '2_5';
-  return count <= 20 ? '6_20' : 'over_20';
-}
-
-/** A closed band for how long a file was in front of the person (PDK-280). Pure. */
-export function stayBand(ms: number): StayBand {
-  if (ms <= 10_000) return 'le10s';
-  if (ms <= 30_000) return 'le30s';
-  if (ms <= 120_000) return 'le2m';
-  return ms <= 600_000 ? 'le10m' : 'gt10m';
 }
 
 /** A closed band for the device memory in GB, as the browser rounds it. Pure. */
