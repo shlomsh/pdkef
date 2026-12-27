@@ -94,15 +94,16 @@ describe('installChunkReload while the page is leaving', () => {
     return { settle, release: () => release() };
   };
 
-  it.each(['pagehide', 'beforeunload'])('a failure followed by %s neither reloads nor reports', async (leaving) => {
+  it.each(['pagehide', 'beforeunload'])('a failure followed by %s does not reload, and is reported as left behind', async (leaving) => {
     const gate = gated();
     const s = setup({ settle: gate.settle });
     s.listeners.get('unhandledrejection')!({ reason: new TypeError('Importing a module script failed.') });
     s.listeners.get(leaving)!({ persisted: false });
+    s.listeners.get('pagehide')!({ persisted: false }); // the second leaving signal adds nothing
     gate.release();
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report).not.toHaveBeenCalled();
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_left']);
     expect(s.store.size).toBe(0);
   });
 

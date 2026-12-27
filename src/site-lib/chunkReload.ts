@@ -181,6 +181,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   let pendingWillReload: boolean | null = null;
   let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
   let leaving = false;
+  // The waiting failure, until it is decided or reported as left behind.
+  let undecided: { error: unknown } | null = null;
 
   function send(error: unknown, step: string): Promise<void> {
     return Promise.resolve(report('chunk_load', error, step)).then(() => undefined).catch(() => {
@@ -251,21 +253,30 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     }
     if (reported) return false;
     leaving = false;
+    undecided = { error };
     pendingOnlyThisFile = onlyThisFileOpen;
     const willReload = decideNow(onlyThisFileOpen).decision === 'reload';
     pendingWillReload = willReload;
     if (willReload) setPending(true);
     void settle().then(() => { // reason: settle() only waits; act() catches its own failures
       pendingWillReload = null;
+      undecided = null;
       if (!leaving) act(error, pendingOnlyThisFile);
       else setPending(false);
     });
     return willReload;
   }
 
-  // A navigation away marks the page as leaving; a return from the back-forward cache clears it.
-  win.addEventListener('beforeunload', () => { leaving = true; });
-  win.addEventListener('pagehide', () => { leaving = true; });
+  // A navigation away marks the page as leaving; a return from the back-forward cache clears it. A failure still
+  // waiting is reported then, since a tool may have reported its own and the two must be told apart from a page that stayed.
+  const leave = () => {
+    leaving = true;
+    if (!undecided) return;
+    void send(undecided.error, 'chunk_failure_left'); // reason: send() catches its own rejection
+    undecided = null;
+  };
+  win.addEventListener('beforeunload', leave);
+  win.addEventListener('pagehide', leave);
   win.addEventListener('pageshow', (event: PageTransitionEvent) => {
     clearStaleName(now());
     if (event.persisted) leaving = false;
