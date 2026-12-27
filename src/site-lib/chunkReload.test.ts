@@ -94,17 +94,51 @@ describe('installChunkReload while the page is leaving', () => {
     return { settle, release: () => release() };
   };
 
-  it.each(['pagehide', 'beforeunload'])('a failure followed by %s does not reload, and is reported as left behind', async (leaving) => {
+  const failed = () => ({ reason: new TypeError('Importing a module script failed.') });
+  const steps = (s: ReturnType<typeof setup>) => s.report.mock.calls.map((c) => c[1]);
+
+  it.each(['pagehide', 'beforeunload'])('a failure followed by %s does not reload', async (leaving) => {
     const gate = gated();
     const s = setup({ settle: gate.settle });
-    s.listeners.get('unhandledrejection')!({ reason: new TypeError('Importing a module script failed.') });
+    s.listeners.get('unhandledrejection')!(failed());
     s.listeners.get(leaving)!({ persisted: false });
-    s.listeners.get('pagehide')!({ persisted: false }); // the second leaving signal adds nothing
     gate.release();
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_left']);
     expect(s.store.size).toBe(0);
+  });
+
+  it('a page gone for good before the decision reports once that it left', async () => {
+    const gate = gated();
+    const s = setup({ settle: gate.settle });
+    s.listeners.get('unhandledrejection')!(failed());
+    s.listeners.get('beforeunload')!({}); // can be cancelled, so says nothing yet
+    await flushMicrotasks();
+    expect(steps(s)).toEqual([]);
+    s.listeners.get('pagehide')!({ persisted: false });
+    gate.release();
+    await flushMicrotasks();
+    expect(steps(s)).toEqual(['chunk_failure_left']);
+  });
+
+  it('a page kept for back-forward reports only what it decides on return', async () => {
+    const gate = gated();
+    const s = setup({ settle: gate.settle });
+    s.listeners.get('unhandledrejection')!(failed());
+    s.listeners.get('pagehide')!({ persisted: true });
+    s.listeners.get('pageshow')!({ persisted: true });
+    gate.release();
+    await flushMicrotasks();
+    expect(steps(s)).toEqual(['chunk_failure_reload']);
+  });
+
+  it('leaving after the decision adds no report', async () => {
+    const s = setup();
+    s.listeners.get('unhandledrejection')!(failed());
+    await flushMicrotasks();
+    s.listeners.get('pagehide')!({ persisted: false });
+    await flushMicrotasks();
+    expect(steps(s)).toEqual(['chunk_failure_reload']);
   });
 
   it('a page back from the back-forward cache reloads on a later failure', async () => {
