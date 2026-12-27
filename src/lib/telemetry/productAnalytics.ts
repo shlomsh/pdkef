@@ -13,11 +13,11 @@ import { noteEvent } from './timeline.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type DocumentCount, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type ViewOnlyPage, type VideoPlace } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
-import { readAndStampVisits } from './visitRecency.ts';
+import { pageVisit, resetPageVisitForTests } from './visitRecency.ts';
 import { watchWorkerDownloads } from './workerDownloads.ts';
 
 // The event and tool lists live in the schema (DEBT-28).
@@ -43,8 +43,6 @@ let editSent = false;
 let startedAt: number | undefined;
 // PDK-226: when the check held that operation's copy. The person's time to answer is not the operation's.
 let heldAt: number | undefined;
-// The visit and since buckets, read and stamped once per page load.
-let visit: { value: { visit: Visit; since: Since } | undefined } | null = null;
 // MEM-45: the tools-opened props for this page load's tool, prepared once and stamped when the view is handed off.
 let history: { tool: string; value: ReturnType<typeof prepareToolHistory> } | null = null;
 // MEM-45: whether this page load already asked the offline-copy worker for its download counts.
@@ -58,15 +56,10 @@ export function resetUsageEventsForTests(): void {
   editSent = false;
   startedAt = undefined;
   heldAt = undefined;
-  visit = null;
+  resetPageVisitForTests();
   history = null;
   watching = false;
   resetFileArrivalForTests();
-}
-
-function pageVisit(): { visit: Visit; since: Since } | undefined {
-  visit ??= { value: readAndStampVisits() };
-  return visit.value;
 }
 
 function pageHistory(tool: AnalyticsTool | ViewOnlyPage, visits: unknown): ReturnType<typeof prepareToolHistory> {
@@ -175,7 +168,6 @@ function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measu
     const nav = navigationType(navEntries, first);
     const arrival = event === 'tool_file_accepted' ? takeArrival() : current;
     const ms = untimed ? undefined : timingBucket(event, event === 'tool_file_accepted' ? { source: arrival?.source, at: takeArrivalTime() } : undefined);
-    if (event === 'tool_file_accepted') pageVisit(); // read before this file is stored: a recent file reads as an earlier visit
     const visits = event === 'tool_page_viewed' ? pageVisit() : undefined;
     const toolHistory = event === 'tool_page_viewed' ? pageHistory(tool, visits) : undefined;
     const parsed = parseUsageEvent({
@@ -186,8 +178,8 @@ function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measu
         ...(first ? { first } : {}),
         ...(nav ? { nav } : {}),
         ...arrivalProps(event, arrival),
-        ...(visits ?? {}),
-        ...(toolHistory?.props ?? {}),
+        ...visits,
+        ...toolHistory?.props,
         ...measures,
         ...(ms ? { ms } : {}),
       },
@@ -272,17 +264,6 @@ export function reportVideoPlayed(tool: AnalyticsTool, place: VideoPlace): void 
 /** PDK-280: where the work on the file stood when the page was hidden, as bands only. */
 export function reportLeft(tool: AnalyticsTool, left: LeftWork): void {
   reportFileEvent('tool_left', tool, { ...currentSource(), ...left });
-}
-
-/** PDK-281: how the document in front of the person came in, and how new the browser is, kept beside it for its later stages. */
-export function documentStart(): Pick<DocumentCount, 'source' | 'visit'> {
-  const visits = pageVisit();
-  return { ...currentSource(), ...(visits ? { visit: visits.visit } : {}) };
-}
-
-/** PDK-281: a stage of one document, as bands only and with nothing that names it. */
-export function reportDocument(tool: AnalyticsTool, count: DocumentCount): void {
-  reportFileEvent('tool_document', tool, count);
 }
 
 /** An event about the file in front of the person, with the build and `first`. Never throws. */

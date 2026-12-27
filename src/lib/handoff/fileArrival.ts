@@ -14,6 +14,8 @@ import type { FileSource, HandoffSender } from '../telemetry/usageEventSchema';
 export type Arrival = Readonly<{ source: FileSource; from?: HandoffSender }>;
 
 let pending: Arrival | null = null;
+// The last mark taken: how the file now in front of the person got there.
+let taken: Arrival | undefined;
 // MEM-45: when the mark was made (performance.now), for the time a file took to be accepted. Never sent raw.
 let pendingAt: number | undefined;
 
@@ -34,7 +36,13 @@ export function takeArrivalTime(): number | undefined {
 export function takeArrival(): Arrival | undefined {
   const arrival = pending ?? undefined;
   pending = null;
+  taken = arrival ?? taken;
   return arrival;
+}
+
+/** How the last accepted file got here; undefined when nothing marked one. A file nobody marked keeps the one before's. */
+export function acceptedSource(): FileSource | undefined {
+  return taken?.source;
 }
 
 // The home page's recent tile and the tool page it opens are two page loads in one tab, so the
@@ -110,5 +118,6 @@ export function resetFileArrivalForTests(): void {
   inHand = null;
   wayIn = null;
   pending = null;
+  taken = undefined;
   pendingAt = undefined;
 }
