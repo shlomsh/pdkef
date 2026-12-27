@@ -161,10 +161,11 @@ export function updateIndexHasWork(id: string, hasWorkKeys: string[]) {
  * content, so it does not need to share a transaction with the write that
  * triggered it). */
 export async function pruneOrphans(keptEntries: DraftEntry[]) {
-  const keepKeys = new Set(keptEntries.flatMap(({ id }) => [recentFileKey(id), workRecordKey(id)]));
   try {
     // Keys only: a cursor here read every stored PDF after every save (PDK-167).
     await withStore('readwrite', (store) => reqToPromise(store.getAllKeys()).then((keys) => {
+      // The index is read again here: a save that committed since `keptEntries` was taken has added its row by now.
+      const keepKeys = new Set([...keptEntries, ...readIndexEntries()].flatMap(({ id }) => [recentFileKey(id), workRecordKey(id)]));
       for (const key of keys) {
         if (typeof key !== 'string' || keepKeys.has(key)) continue;
         if (key.startsWith(RECENT_FILE_PREFIX) || key.startsWith(WORK_PREFIX)) store.delete(key);

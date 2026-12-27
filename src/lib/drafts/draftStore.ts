@@ -14,6 +14,7 @@ import { DRAFT_CHANGE_PREFIX, getTabWriterId, notifyDraftChange } from './draftC
 import type { DraftChange } from './draftChanges.ts';
 import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
 import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
+import { reportDraftGone } from './draftGone.ts';
 import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
 import type { WorkRecord } from './draftWork.ts';
 import { clearOldDrafts } from './oldDrafts.ts';
@@ -28,13 +29,6 @@ export { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords
 export { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 export { MAX_RECENT_FILES, clearCurrentEntry, readCurrentEntryId, setCurrentEntry } from './draftRecentIndex.ts';
 export { removeRecentEntry } from './draftRemoval.ts';
-
-/** The recents list still names an entry the store no longer holds. */
-class SavedDraftGone extends WorkError {
-  constructor(tool: string) {
-    super('SavedDraftGone', 'saved work is gone', { op: 'read', bytes: 'unknown', tool });
-  }
-}
 
 /** The entry is there, but its file is missing or empty, or the record will not parse. */
 class SavedFileUnreadable extends WorkError {
@@ -319,7 +313,7 @@ export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | nu
     }
     if (!usable || !hasFileBytes(usable)) {
       // Listed in recents, not expired, yet gone or without its file: a loss nobody chose.
-      if (!record) reportError('drafts', new SavedDraftGone(meta.tool), 'load_recent_file');
+      if (!record) await reportDraftGone(meta.tool, id, 'load_recent_file');
       else if (usable) reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
       await withStore('readwrite', (store) => { deleteEntry(store, id); });
       removeRecentMeta(id);
@@ -686,8 +680,10 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
     const entry = await withStore('readonly', (store) => readEntry(store, id));
     if (!entry) {
       // Recency eviction takes the index row too; one still listed was taken by the browser or a fault.
-      if (!wasRemoved(id) && readIndexEntries().some((item) => item.id === id)) reportError('drafts', new SavedDraftGone(tool), 'load_draft');
+      const listed = !wasRemoved(id) && readIndexEntries().some((item) => item.id === id);
+      // The pointer goes before the report is gathered: a save that lands meanwhile keeps its own pointer.
       clearCurrentEntry(tool);
+      if (listed) await reportDraftGone(tool, id, 'load_draft');
       return null;
     }
     if (isDraftExpired(entry.savedAt)) {
