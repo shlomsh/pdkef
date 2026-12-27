@@ -3,7 +3,6 @@
  * shared `ui` file has no room for it: the build puts it in `site` (SITE_FOLDED, astro.config.mjs).
  */
 import { markReported } from '../telemetry/errorReport.ts';
-import { parseBuildCommit } from '../telemetry/pagePerformance.ts';
 import { canOpenPage } from './pageAvailability.ts';
 import { hrefInPageLanguage } from './pageLanguage.ts';
 
@@ -28,29 +27,6 @@ const thisDevice: Device = {
   has: async (path) => !!(await globalThis.caches?.match(path)),
   canOpen: (path, save) => canOpenPage(path, { save }),
 };
-
-const MISS_PREFIX = '/__maint/offline-miss/';
-const MISS_MAX = 10;
-
-/**
- * PDK-287: notes a held-back hand-off beside the worker's offline misses (public/sw.js), for the same reader to
- * send once our server answers (src/site-lib/offlineMissReport.ts). The path keeps no query. Never awaited by the
- * refusal, and never throws.
- */
-async function noteHeldBack(page: string): Promise<void> {
-  try {
-    const at = Date.now();
-    const build = parseBuildCommit(performance.getEntriesByType('navigation')) ?? '';
-    const maint = await caches.open('maint-sw-v1');
-    const record = new URL(`${MISS_PREFIX}${at}-${Math.random().toString(36).slice(2, 8)}`, location.href);
-    await maint.put(record.href, new Response(JSON.stringify({ v: 1, page, at, answer: 'held_back', build })));
-    // Keys come back oldest first.
-    const held = (await maint.keys()).filter((request) => new URL(request.url).pathname.startsWith(MISS_PREFIX));
-    for (const request of held.slice(0, -MISS_MAX)) await maint.delete(request);
-  } catch {
-    // expected: maintenance only; without Cache Storage nothing is noted
-  }
-}
 
 /**
  * PDK-239: the target's page in the language of the page a person is on (pageLanguage.ts). An offline hand-off to a
@@ -79,6 +55,7 @@ export async function hrefToOpen(target: string, wanted: string, save: boolean, 
   }
   const unavailable = new HandoffPageUnavailable(target);
   markReported(unavailable); // the device's connection, not a fault of ours
-  void noteHeldBack(href.split('?')[0]); // reason: PDK-287, counted later; it catches everything itself
+  // PDK-287: the worker notes it beside its own offline misses, to be sent once our server answers.
+  globalThis.navigator?.serviceWorker?.controller?.postMessage({ type: 'pdkef:note-held', path: href.split('?')[0] });
   throw unavailable;
 }

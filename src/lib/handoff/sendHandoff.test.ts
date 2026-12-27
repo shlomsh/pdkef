@@ -2,7 +2,6 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { caches as cacheStorage, Response as UndiciResponse } from 'undici';
 import { peekHandoff, saveHandoff } from '../drafts/draftStore.ts';
 import { holdDraftStore } from '../drafts/heldStore.test-helper.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
@@ -162,45 +161,17 @@ describe('sendHandoff', () => {
 });
 
 describe('a refused hand-off is noted for later (PDK-287)', () => {
-  const navigate = vi.fn();
   const refuse = { offline: () => false, has: async () => false, canOpen: async () => false };
-  const records = async () => {
-    const cache = await cacheStorage.open('maint-sw-v1');
-    return Promise.all((await cache.keys()).map(async (key) => ({ path: new URL(key.url).pathname, body: (await (await cache.match(key))!.json()) as Record<string, unknown> })));
-  };
+  const asked: unknown[] = [];
   beforeEach(() => {
     indexedDB = new IDBFactory();
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no CacheStorage; this is undici's real one.
-    vi.stubGlobal('caches', cacheStorage);
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undici's cache takes only its own Response.
-    vi.stubGlobal('Response', UndiciResponse);
+    asked.length = 0;
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: { postMessage: (message: unknown) => asked.push(message) } } });
   });
-  afterEach(async () => {
-    await cacheStorage.delete('maint-sw-v1');
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => { Reflect.deleteProperty(navigator, 'serviceWorker'); });
 
-  it('writes the address it tried to open, not the key it parks under, without the query', async () => {
-    const before = Date.now();
-    await expect(sendHandoff('compress', payload(), { navigate, device: refuse, href: '/compress-image/?from=a' })).rejects.toBeInstanceOf(HandoffPageUnavailable);
-    await vi.waitFor(async () => expect(await records()).toHaveLength(1));
-    const [{ path, body }] = await records();
-    expect(body).toEqual({ v: 1, page: '/compress-image/', at: body.at, answer: 'held_back', build: '' });
-    expect(body.at).toBeGreaterThanOrEqual(before);
-    expect(path).toMatch(new RegExp(`^/__maint/offline-miss/${body.at}-[0-9a-z]+$`));
-  });
-
-  it('keeps the ten newest', async () => {
-    for (let i = 0; i < 12; i++) {
-      await expect(sendHandoff('compress', payload(), { navigate, device: refuse, href: `/p${i}/` })).rejects.toThrow();
-      await vi.waitFor(async () => expect((await records()).at(-1)?.body.page).toBe(`/p${i}/`));
-    }
-    await vi.waitFor(async () => expect((await records()).map((r) => r.body.page)).toEqual(Array.from({ length: 10 }, (_, i) => `/p${i + 2}/`)));
-  });
-
-  it('refuses all the same when storage never answers', async () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a CacheStorage that hangs cannot be had on cue.
-    vi.stubGlobal('caches', { open: () => new Promise(() => {}) });
-    await expect(sendHandoff('compress', payload(), { navigate, device: refuse })).rejects.toBeInstanceOf(HandoffPageUnavailable);
+  it('asks the worker to note the address it tried to open, not the key it parks under, without the query', async () => {
+    await expect(sendHandoff('compress', payload(), { navigate: vi.fn(), device: refuse, href: '/compress-image/?from=a' })).rejects.toBeInstanceOf(HandoffPageUnavailable);
+    expect(asked).toEqual([{ type: 'pdkef:note-held', path: '/compress-image/' }]);
   });
 });

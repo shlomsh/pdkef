@@ -3313,6 +3313,13 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect((await records()).map((r) => r.body.page)).toEqual(Array.from({ length: 10 }, (_, i) => `/p${i + 2}/`));
   });
 
+  it('notes a hand-off a page held back, with the same build and cap', async () => {
+    const worker = await installed();
+    await worker.store('/', new Response('home', { headers: { 'server-timing': 'build;desc="abc1234def"' } }));
+    await dispatchMessage(worker, { type: 'pdkef:note-held', path: '/compress-image/' });
+    expect((await records()).map((r) => r.body)).toEqual([{ v: 1, page: '/compress-image/', at: expect.any(Number), answer: 'held_back', build: 'abc1234' }]);
+  });
+
   it('records nothing for a page the device holds, or one the network answers', async () => {
     const worker = await installed();
     await miss(worker, '/');

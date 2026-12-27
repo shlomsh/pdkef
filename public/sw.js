@@ -91,6 +91,8 @@ const CACHE_HOME_MESSAGE = 'pdkef:cache-home';
 const CLAIM_MESSAGE = 'pdkef:claim-late';
 // From a page about to send a person to another tool: is that page saved here, and with `save`, save it first.
 const KEEP_PAGE_MESSAGE = 'pdkef:keep-page';
+// PDK-287: a page held a hand-off back (src/lib/handoff/handoffRoute.ts).
+const NOTE_HELD_MESSAGE = 'pdkef:note-held';
 const TAKE_DOWNLOADS_MESSAGE = 'pdkef:take-downloads';
 const DOWNLOADS_RECORDED_MESSAGE = 'pdkef:downloads-recorded';
 const BUSY_TIMEOUT_MS = 750;
@@ -1751,6 +1753,10 @@ self.addEventListener('message', (event) => {
   }
   if (type === CACHE_HOME_MESSAGE) {
     event.waitUntil(cacheHome());
+    return;
+  }
+  if (type === NOTE_HELD_MESSAGE) {
+    event.waitUntil(caches.open(CACHE_VERSION).then((cache) => recordOfflineMiss(cache, String(event.data.path), 'held_back')));
     return;
   }
   if (type === KEEP_PAGE_MESSAGE) {

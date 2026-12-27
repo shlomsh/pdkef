@@ -9,7 +9,6 @@ import { isSendable } from '#lib/telemetry/unsentEvents.ts';
 
 const CACHE = 'maint-sw-v1';
 const RECORD = '/__maint/offline-miss/';
-const ANSWERS: readonly unknown[] = ['home', 'error', 'held_back'];
 
 interface CacheLike {
   keys(): Promise<ReadonlyArray<{ url: string }>>;
@@ -35,8 +34,8 @@ export async function reportOfflineMisses({ caches, send }: Deps): Promise<void>
       } catch {
         // expected: an unreadable record is dropped below
       }
-      const { v, page, at, answer } = body ?? {};
-      if (v !== 1 || typeof page !== 'string' || !ANSWERS.includes(answer) || typeof at !== 'number' || !isSendable(at)) await cache.delete(path);
+      // Only its age is judged here; what may be sent is the schema's to say (maintenanceEventSchema.ts).
+      if (typeof body?.at !== 'number' || !isSendable(body.at)) await cache.delete(path);
       else waiting.push({ path, body });
     }
     if (!waiting.length) return;
@@ -46,13 +45,8 @@ export async function reportOfflineMisses({ caches, send }: Deps): Promise<void>
     for (const { path, body } of waiting) {
       if (!(await cache.delete(path))) continue; // claimed first: another tab has this one
       const { page, at, answer, build } = body;
-      let went = false;
-      try {
-        const known = typeof build === 'string' && /^[0-9a-f]{7}$/.test(build);
-        went = send({ name: 'offline_dead_end', properties: { page: deadEndPage(page), answer, ...(known ? { build } : {}) } }, new Date(at));
-      } catch {
-        // expected: a failed send must not stop the pass, and the record goes back
-      }
+      // `send` never throws (reportMaintenanceEvent).
+      const went = send({ name: 'offline_dead_end', properties: { page: deadEndPage(page), answer, ...(build ? { build } : {}) } }, new Date(at));
       if (!went) await cache.put(path, new Response(JSON.stringify(body)));
     }
   } catch {
