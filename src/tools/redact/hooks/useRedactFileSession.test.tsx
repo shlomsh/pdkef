@@ -8,7 +8,10 @@ import useRedactFileSession from './useRedactFileSession.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
-import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { forgetCountedJobs } from '#lib/drafts/documentJob.ts';
+import { markArrival } from '#lib/handoff/fileArrival.ts';
+import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 
 // Spy-through: the real session, loader and report run; the sink shows what was handed to it.
@@ -25,6 +28,8 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
   });
   beforeEach(() => {
     indexedDB = new IDBFactory();
+    forgetCountedJobs();
+    localStorage.clear();
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
     resetUsageEventsForTests();
@@ -68,5 +73,37 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     hidden.mockRestore();
     const left = vi.mocked(sendToSink).mock.calls.map(([e]) => e).filter(({ name }) => name === 'tool_left');
     expect(left).toMatchObject([{ properties: { tool: 'redact', reached: 'opened', marks: '0', stay: 'le10s' } }]);
+  });
+
+  it('counts a document once over two visits, from its start to its first saved copy (PDK-281)', async () => {
+    const counts = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> })
+      .filter(({ name }) => name === 'tool_document').map(({ properties: { first: _first, ...rest } }) => rest);
+    const open = async () => {
+      const file = new File([bytes as BlobPart], 'secret-name.pdf', { type: 'application/pdf' });
+      (file as any).arrayBuffer = () => Promise.resolve(bytes.slice().buffer);
+      markArrival('pick');
+      reportToolLifecycleEvent('tool_file_accepted', 'redact');
+      state = { ...state, document: { ...state.document, file, status: 'editing' }, save: { at: 'idle' } };
+      draw();
+      await act(async () => { await session.handleFilesAdded([file]); });
+    };
+    const save = () => {
+      state = { ...state, save: { at: 'saved', copy: { blob: new Blob([]), name: 'copy.pdf' }, anyway: null } };
+      draw();
+    };
+    await open();
+    await waitUntil(() => counts().length === 1);
+    act(() => render(null, root));
+    forgetCountedJobs(); // the next page load
+    await open();
+    await waitUntil(() => counts().length === 2);
+    save();
+    await waitUntil(() => counts().length === 3);
+    expect(counts()).toEqual([
+      { tool: 'redact', stage: 'started', source: 'pick', visit: 'new' },
+      { tool: 'redact', stage: 'reopened', source: 'pick', visit: 'new', opens: '2', age: 'le30m' },
+      { tool: 'redact', stage: 'finished', source: 'pick', visit: 'new', opens: '2', age: 'le30m' },
+    ]);
+    expect(JSON.stringify(counts())).not.toMatch(/secret-name|sha256/);
   });
 });

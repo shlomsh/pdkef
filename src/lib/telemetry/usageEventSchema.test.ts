@@ -481,6 +481,33 @@ describe('where the work stood on leaving (PDK-280)', () => {
   });
 });
 
+describe('one document over several visits (PDK-281)', () => {
+  const count = (properties: Record<string, unknown>, name = 'tool_document') => ({ name, properties: { tool: 'redact', ...properties } });
+  const later = { opens: '2', age: 'le1d', source: 'pick', visit: 'new' };
+  it.each([
+    ['a start', count({ stage: 'started', source: 'pick', visit: 'new' })],
+    ['a start with no storage to read the visit from', count({ stage: 'started' })],
+    ['a return', count({ stage: 'reopened', ...later })],
+    ['a finish', count({ stage: 'finished', ...later })],
+  ])('accepts %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toEqual(event);
+  });
+  it.each([
+    ['a missing stage', count(later)],
+    ['another stage', count({ stage: 'left', ...later })],
+    ['a start that says opens', count({ stage: 'started', opens: '1' })],
+    ['a finish without its bands', count({ stage: 'finished' })],
+    ['an exact number of opens', count({ stage: 'finished', ...later, opens: 2 })],
+    ['an exact age', count({ stage: 'finished', ...later, age: 86_400 })],
+    ['an id', count({ stage: 'finished', ...later, id: 'sha256:00' })],
+    ['another tool', { name: 'tool_document', properties: { tool: 'sign', stage: 'started' } }],
+    ['its fields on another event', count({ stage: 'finished', opens: '2', age: 'le1d' }, 'tool_result_ready')],
+    ['a visit on another event', count({ visit: 'new' }, 'tool_result_ready')],
+  ])('rejects %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toBeNull();
+  });
+});
+
 describe('the video offer', () => {
   const played = (properties: Record<string, unknown>, name = 'tool_video_played') => ({ name, properties });
   it('accepts a press at either place', () => {

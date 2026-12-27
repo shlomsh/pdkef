@@ -8,6 +8,7 @@
 import { reqToPromise } from './draftIdb.ts';
 import { recentFileKey, workRecordKey } from './draftRecentIndex.ts';
 import { hasFileBytes, isObject, parseStoredEntry } from './draftRecords.ts';
+import type { DocumentJob } from './documentJob.ts';
 import type { DraftFile, StoredEntry, ToolWork } from './draftRecords.ts';
 
 export interface WorkRecord {
@@ -23,6 +24,8 @@ export interface WorkRecord {
   cleared?: Record<string, number>;
   /** The stored PDF turned out empty or missing: the next open or save stores it again. */
   fileLost?: boolean;
+  /** Per tool, how far this document has come across visits (documentJob.ts). */
+  jobs?: Record<string, DocumentJob>;
 }
 
 function parseWorkRecord(raw: unknown): WorkRecord | null {

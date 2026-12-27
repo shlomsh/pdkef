@@ -134,8 +134,32 @@ export interface LeftWork {
   stay: StayBand;
 }
 
-export type UsageEventName = typeof LEFT_EVENT | typeof VIDEO_PLAYED_EVENT | ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, VIDEO_PLAYED_EVENT, LEFT_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
+/**
+ * `tool_document` (PDK-281): one document counted once, across tabs, reloads and visits, from what the browser keeps
+ * beside the file and never sends. `stage`: `started` (first opened), `reopened` (opened by a later page load, not
+ * finished yet) or `finished` (its first copy made and passed on; never again after). The last two say `opens`, how many
+ * page loads have opened it, and `age`, how long ago it was started, as bands. `source` and `visit` are the document's
+ * first ones on every stage, so finishes can be set against the starts they belong to. No id, and nothing that says which
+ * start a finish belongs to. Redact only; analytics address only.
+ */
+const DOCUMENT_EVENT = 'tool_document';
+const DOCUMENT_STAGES = ['started', 'reopened', 'finished'] as const;
+export type DocumentStage = (typeof DOCUMENT_STAGES)[number];
+const OPENS_BANDS = ['1', '2', '3_5', 'over_5'] as const;
+export type OpensBand = (typeof OPENS_BANDS)[number];
+const AGE_BANDS = ['le30m', 'le1d', 'le7d', 'gt7d'] as const;
+export type AgeBand = (typeof AGE_BANDS)[number];
+/** What `tool_document` says beside the tool. */
+export interface DocumentCount {
+  stage: DocumentStage;
+  opens?: OpensBand;
+  age?: AgeBand;
+  source?: FileSource;
+  visit?: Visit;
+}
+
+export type UsageEventName = typeof DOCUMENT_EVENT | typeof LEFT_EVENT | typeof VIDEO_PLAYED_EVENT | ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, VIDEO_PLAYED_EVENT, LEFT_EVENT, DOCUMENT_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -169,7 +193,7 @@ export const FILE_SOURCES = ['pick', 'drop', 'paste', 'replace', 'recent', 'hand
 export type FileSource = (typeof FILE_SOURCES)[number];
 
 /**
- * `visit` (DEBT-58): on `tool_page_viewed` only, whether this browser has opened a PDkef tool page
+ * `visit` (DEBT-58): on `tool_page_viewed` (and `tool_document`, for when the document was started) only, whether this browser has opened a PDkef tool page
  * before and how long ago, decided on the device from a day it keeps for itself and never sends.
  * `new`, or returning: `today`, `week` (1-7 days), `month` (8-30), `older`. It links nothing.
  * @testSeam
@@ -246,6 +270,9 @@ export type UsageEvent = Readonly<{
     marks?: MarkBand;
     kind?: MarkKind;
     stay?: StayBand;
+    stage?: DocumentStage;
+    opens?: OpensBand;
+    age?: AgeBand;
   } & { [Key in WhyKey]?: true }>;
 }>;
 
@@ -267,7 +294,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', 'stage', 'opens', 'age', ...WHY_KEYS] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -298,6 +325,9 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
     // Marks on the file always have a kind, and none never do.
     if (p.marks === '0' ? on('kind') : !has(MARK_KINDS, p.kind)) return null;
   } else if (on('reached') || on('marks') || on('kind') || on('stay')) return null;
+  const counts = name === DOCUMENT_EVENT;
+  if (counts ? p.tool !== 'redact' || !has(DOCUMENT_STAGES, p.stage) : on('stage')) return null;
+  if (counts && p.stage !== 'started' ? !has(OPENS_BANDS, p.opens) || !has(AGE_BANDS, p.age) : on('opens') || on('age')) return null;
   if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
   if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
   // A held copy always has a reason, and nothing else ever does.
@@ -311,7 +341,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (on('nav') && (!on('first') || !has(NAVIGATION_TYPES, p.nav))) return null;
   if (on('source') && (name === 'tool_page_viewed' || answered || !has(FILE_SOURCES, p.source))) return null;
   if (on('from') && (name !== 'tool_file_accepted' || p.source !== 'handoff' || !isHandoffSender(p.from))) return null;
-  if (on('visit') && (name !== 'tool_page_viewed' || !has(VISITS, p.visit))) return null;
+  if (on('visit') && ((name !== 'tool_page_viewed' && !counts) || !has(VISITS, p.visit))) return null;
   if (on('since') && (name !== 'tool_page_viewed' || !has(SINCES, p.since))) return null;
   const viewed = name === 'tool_page_viewed';
   const toolPage = viewed && p.tool !== 'home';

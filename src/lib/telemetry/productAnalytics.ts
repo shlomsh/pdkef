@@ -13,7 +13,7 @@ import { noteEvent } from './timeline.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type DocumentCount, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, type VideoPlace } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
@@ -175,6 +175,7 @@ function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measu
     const nav = navigationType(navEntries, first);
     const arrival = event === 'tool_file_accepted' ? takeArrival() : current;
     const ms = untimed ? undefined : timingBucket(event, event === 'tool_file_accepted' ? { source: arrival?.source, at: takeArrivalTime() } : undefined);
+    if (event === 'tool_file_accepted') pageVisit(); // read before this file is stored: a recent file reads as an earlier visit
     const visits = event === 'tool_page_viewed' ? pageVisit() : undefined;
     const toolHistory = event === 'tool_page_viewed' ? pageHistory(tool, visits) : undefined;
     const parsed = parseUsageEvent({
@@ -271,6 +272,17 @@ export function reportVideoPlayed(tool: AnalyticsTool, place: VideoPlace): void 
 /** PDK-280: where the work on the file stood when the page was hidden, as bands only. */
 export function reportLeft(tool: AnalyticsTool, left: LeftWork): void {
   reportFileEvent('tool_left', tool, { ...currentSource(), ...left });
+}
+
+/** PDK-281: how the document in front of the person came in, and how new the browser is, kept beside it for its later stages. */
+export function documentStart(): Pick<DocumentCount, 'source' | 'visit'> {
+  const visits = pageVisit();
+  return { ...currentSource(), ...(visits ? { visit: visits.visit } : {}) };
+}
+
+/** PDK-281: a stage of one document, as bands only and with nothing that names it. */
+export function reportDocument(tool: AnalyticsTool, count: DocumentCount): void {
+  reportFileEvent('tool_document', tool, count);
 }
 
 /** An event about the file in front of the person, with the build and `first`. Never throws. */

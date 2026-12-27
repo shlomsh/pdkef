@@ -84,6 +84,8 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
   opensImages?: boolean;
   /** pdf.js accepted the file. Resolve with page sizes etc.; the session adds it to recents after. */
   onDocument: (document: PDFDocumentProxy, isCurrent: () => boolean) => Promise<void> | void;
+  /** The open file is stored on the device, so it can be found again; not called when it could not be. */
+  onKept?: (bytes: ArrayBuffer) => void;
   draft: DraftOptions<TElement>;
   messages: EditorSessionMessages;
   /** Reloads the page (PDK-144); a test supplies it. */
@@ -158,7 +160,12 @@ function useReplacedDocument(optionsRef: { current: EditorFileSessionOptions<any
     const saved = saveStateRef.current === 'idle' || saveStateRef.current === 'saved';
     setKeptName(inRecentsRef.current && saved ? file.name : null);
   };
-  return { keptName, inRecentsRef, saveStateRef, leaving };
+  /** The write of the open file to the device ended. */
+  const settled = (kept: boolean, bytes: ArrayBuffer) => {
+    inRecentsRef.current = kept;
+    if (kept) optionsRef.current.onKept?.(bytes);
+  };
+  return { keptName, inRecentsRef, saveStateRef, leaving, settled };
 }
 
 /**
@@ -318,7 +325,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.
   const prepareTicketRef = useRef(0);
 
-  const { keptName, inRecentsRef, saveStateRef, leaving } = useReplacedDocument(optionsRef);
+  const { keptName, inRecentsRef, saveStateRef, leaving, settled } = useReplacedDocument(optionsRef);
   const carry = useCarriedPick(tool);
   const { slowOpen, setSlowOpen, reloadToRetry } = useSlowOpen(options);
   useEffect(() => () => {
@@ -376,7 +383,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
             fileName: selected.name,
             fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
             fileBytes: bytes,
-          }).then((kept) => { if (ticket === prepareTicketRef.current) inRecentsRef.current = kept; }));
+          }).then((kept) => { if (ticket === prepareTicketRef.current) settled(kept, bytes); }));
         },
       });
     });
