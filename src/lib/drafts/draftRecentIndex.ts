@@ -154,26 +154,37 @@ export function updateIndexHasWork(id: string, hasWorkKeys: string[]) {
   writeRecentFiles(next);
 }
 
-/** Delete IndexedDB entry records that fell out of the recency index -
- * pulled out so saveDraft and cacheRecentFile both bound binary storage to the
- * same six PDFs the index already promises. Runs in its own transaction
- * (this is a best-effort convenience cache, not the source of truth for
- * content, so it does not need to share a transaction with the write that
- * triggered it). */
-export async function pruneOrphans(keptEntries: DraftEntry[]) {
+/** How long a stored file may go unlisted before it counts as left behind. */
+const UNLISTED_GRACE_MS = 5 * 60 * 1000;
+
+/**
+ * Delete stored entries the recency index no longer names, so binary storage stays bounded to the same six PDFs.
+ * Runs in its own transaction, after the save's, so another save (here or in another tab) may have stored a file
+ * whose row is not written yet (PDK-275). An entry therefore goes only when this save pushed its row off `before`
+ * and it was not stored again since, or when it has stayed unlisted for UNLISTED_GRACE_MS.
+ */
+export async function pruneOrphans(before: DraftEntry[]) {
   try {
-    // Keys only: a cursor here read every stored PDF after every save (PDK-167).
+    // Keys, then the small work records of unlisted entries only: never a stored PDF (PDK-167).
     await withStore('readwrite', (store) => reqToPromise(store.getAllKeys()).then((keys) => {
-      // The index is read again here: a save that committed since `keptEntries` was taken has added its row by now.
-      const keepKeys = new Set([...keptEntries, ...readIndexEntries()].flatMap(({ id }) => [recentFileKey(id), workRecordKey(id)]));
+      // A row that could not be written leaves its file unlisted: the grace keeps it.
+      const keep = new Set(readIndexEntries().map((row) => row.id));
       for (const key of keys) {
-        if (typeof key !== 'string' || keepKeys.has(key)) continue;
-        if (key.startsWith(RECENT_FILE_PREFIX) || key.startsWith(WORK_PREFIX)) store.delete(key);
+        const [, id] = /^(?:recent|work):(.*)/.exec(String(key)) ?? [];
+        if (!id || keep.has(id)) continue;
+        // A callback per key, so the deletes stay in this transaction.
+        const request = store.get(workRecordKey(id));
+        request.onsuccess = () => {
+          // Kept when stored after its row was listed, or, never listed here, within the grace. No work record (a tab
+          // still on the version before PDK-167 wrote it) compares false, so it gets no grace, as before PDK-275.
+          const since = before.find((row) => row.id === id)?.savedAt ?? Date.now() - UNLISTED_GRACE_MS;
+          if (request.result?.savedAt > since) return;
+          store.delete(key);
+        };
       }
     }));
   } catch (e) {
     // expected: the next save prunes again; reported so a store that only grows is seen
-    console.error('draftStore.pruneOrphans failed:', e);
     reportStoreError('drafts', e, 'prune_orphans', 'DraftPrune', { op: 'remove', bytes: 'unknown' });
   }
 }

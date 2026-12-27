@@ -279,7 +279,8 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
     return false;
   }
   if (!entry) return false;
-  const kept = upsertIndexEntry({
+  const before = readIndexEntries();
+  upsertIndexEntry({
     id,
     tool,
     fileName: entry.fileName,
@@ -290,7 +291,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
   });
   // With the row, before anything is awaited: a take-back (draftRemovalWatch.ts) must find both.
   setCurrentEntry(tool, id);
-  await pruneOrphans(kept);
+  await pruneOrphans(before);
   return true;
 }
 
@@ -313,10 +314,13 @@ export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | nu
     }
     if (!usable || !hasFileBytes(usable)) {
       // Listed in recents, not expired, yet gone or without its file: a loss nobody chose.
-      if (!record) await reportDraftGone(meta.tool, id, 'load_recent_file');
-      else if (usable) reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
-      await withStore('readwrite', (store) => { deleteEntry(store, id); });
+      if (record) {
+        if (usable) reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
+        await withStore('readwrite', (store) => { deleteEntry(store, id); });
+      }
+      // The row goes before a gone file is reported, and nothing is deleted then: it may be stored again meanwhile.
       removeRecentMeta(id);
+      if (!record) await reportDraftGone(meta.tool, id, 'load_recent_file');
       return null;
     }
     return { ...usable, tool: meta.tool };
@@ -621,7 +625,8 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   // browser to keep this origin (see requestStoragePersistence's comment).
   requestStoragePersistence();
   if (superseded) removeRecentMeta(supersedes as string);
-  const kept = upsertIndexEntry({
+  const before = readIndexEntries();
+  upsertIndexEntry({
     id,
     tool,
     fileName: committed.fileName,
@@ -634,7 +639,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   });
   // With the row, before anything is awaited: a take-back (draftRemovalWatch.ts) must find both.
   setCurrentEntry(tool, id);
-  await pruneOrphans(kept);
+  await pruneOrphans(before);
   // A prior file or edit may have completed after this write started. Obtain
   // the persisted work's own metadata rather than trusting what we just
   // built, and only notify if it is still current - the same guard the
