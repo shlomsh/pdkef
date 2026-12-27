@@ -208,9 +208,9 @@ function askForLateClaim(active: WorkerLike | undefined, deps: AppUpdateDeps): v
 }
 
 /**
- * MEM-24: report a worker install failure it recorded. Loaded on demand so
- * every page does not carry the reporter; nothing waits for it. Without Cache
- * Storage (an insecure origin) there is nothing to read.
+ * MEM-24: report a worker install failure it recorded, and PDK-287: the pages it
+ * could not answer offline. Loaded on demand; nothing waits for either. Without
+ * Cache Storage (an insecure origin) there is nothing to read.
  */
 function reportRecordedWorkerFailure(injected: AppUpdateDeps['caches']): void {
   const cacheStorage = injected ?? globalThis.caches;
@@ -218,6 +218,12 @@ function reportRecordedWorkerFailure(injected: AppUpdateDeps['caches']): void {
   // oxlint-disable-next-line landmines/no-silent-catch -- best-effort install report, never reaches the page
   void import('./swInstallReport.ts')
     .then((r) => r.reportSwInstallFailures({ caches: cacheStorage, send: (e) => reportMaintenanceEvent(e, beaconMaintenanceTransport) }))
+    .catch(() => {
+      // expected: best effort, never reaches the page
+    });
+  // oxlint-disable-next-line landmines/no-silent-catch -- best-effort dead-end report, never reaches the page
+  void import('./offlineMissReport.ts')
+    .then((r) => r.reportOfflineMisses({ caches: cacheStorage, send: (e, at) => reportMaintenanceEvent(e, beaconMaintenanceTransport, at) }))
     .catch(() => {
       // expected: best effort, never reaches the page
     });

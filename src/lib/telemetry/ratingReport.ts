@@ -1,10 +1,11 @@
 /**
  * Star ratings (SEO-46), the browser half: the once-per-device marker and the beacon.
- * Pure over an injected storage; `RatingPrompt.tsx` is the thin view on top.
+ * The markers are pure over an injected storage (`RatingPrompt.tsx` is the thin view); stars tapped offline wait in localStorage.
  * Payload is `{tool, stars}` and nothing else, plus an optional short `comment` sent as its own event (see ratingSchema.ts).
  */
 import { sendBeacon } from './errorReport.ts';
 import { isVoteKey, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent, RATING_TOOLS, type RatingTool, type Stars, type VoteKey } from './ratingSchema.ts';
+import { isSendable } from './unsentEvents.ts';
 
 export type RatingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -133,10 +134,59 @@ export function markRated(storage: RatingStorage | null, tool: RatingTool, stars
   }
 }
 
-/** Hands one rating to `/api/report` by beacon; false when invalid or not sent. Never throws. */
+/** PDK-288: stars tapped offline, each `{at, event}`, waiting for the connection. */
+const UNSENT_KEY = 'pdkef:unsent-ratings';
+const MAX_UNSENT = 10;
+
+interface KeptRating {
+  at: number;
+  event: object;
+}
+
+/** Takes the list out of storage, so it cannot go twice; empty when blocked or damaged. */
+function takeKept(): KeptRating[] {
+  try {
+    const text = localStorage.getItem(UNSENT_KEY);
+    localStorage.removeItem(UNSENT_KEY);
+    const list: unknown = JSON.parse(text ?? '[]');
+    return Array.isArray(list) ? (list as KeptRating[]) : [];
+  } catch {
+    // expected: a damaged list is gone, a blocked one reads as empty
+    return [];
+  }
+}
+
+function keepRating(kept: KeptRating): void {
+  const list = [...takeKept(), kept].slice(-MAX_UNSENT);
+  try {
+    localStorage.setItem(UNSENT_KEY, JSON.stringify(list));
+  } catch {
+    // expected: blocked or full storage, the rating is lost
+  }
+}
+
+/** Sends what was kept offline, once; one from the future or over a week old is dropped. Never throws. */
+function sendKeptRatings(): void {
+  if (!navigator.onLine) return;
+  for (const kept of takeKept()) {
+    const event = isSendable(kept?.at) ? parseRatingEvent(kept.event) : null;
+    if (event && !sendBeacon(event)) keepRating({ at: kept.at, event });
+  }
+}
+
+// Every tool page loads this file, rating UI shown or not, so this is the "later visit".
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', sendKeptRatings);
+  sendKeptRatings();
+}
+
+/** Hands one rating to `/api/report` by beacon; false when invalid or not sent (offline, it is kept and sent later). Never throws. */
 export function reportRating(tool: RatingTool, stars: Stars, key?: VoteKey): boolean {
   const event = parseRatingEvent({ name: 'tool_rating', properties: { tool, stars, ...(key ? { key } : {}) } });
-  return event !== null && sendBeacon(event);
+  if (event === null) return false;
+  const sent = sendBeacon(event);
+  if (!sent && !navigator.onLine) keepRating({ at: Date.now(), event });
+  return sent;
 }
 
 /** Hands the optional comment to `/api/report` by beacon; false when invalid (empty, too long) or not sent. Never throws. `share` is the person's OK to show it. */

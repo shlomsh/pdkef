@@ -19,7 +19,7 @@ import { reportError } from '../telemetry/errorReport';
 import { codeFailed } from '../telemetry/failed';
 import { beaconMaintenanceTransport, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 import { pdfPageTreeFailed, pdfPageTreeRepaired } from '../telemetry/pageTreeEvents';
-import { TOOL_PAGES, type ToolId } from '../app/toolIds';
+import { toolIdForPath } from '../app/toolPath.ts';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
 type Doc = import('@cantoo/pdf-lib').PDFDocument;
@@ -167,16 +167,7 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
   }
 }
 
-/**
- * The island a page path mounts, in any language edition (`/sign/`, `/he/sign/`, `/prs-af/redact/`); undefined off
- * a tool page. The page-tree event names it (DEBT-55). It lives here, not in the telemetry every page loads, so
- * only a page that opens a PDF carries it.
- * @testSeam
- */
-export function toolIdForPath(pathname: string): ToolId | undefined {
-  const slug = /^\/(?:[a-z]{2,3}(?:-[a-z]{2,4})?\/)?([^/]+)\/?$/.exec(pathname)?.[1];
-  return TOOL_PAGES.find((p) => p.slug === slug)?.id;
-}
+export { toolIdForPath }; // DEBT-55: the page-tree event names the tool it ran on
 
 const pageTool = () => (typeof location === 'undefined' ? undefined : toolIdForPath(location.pathname));
 

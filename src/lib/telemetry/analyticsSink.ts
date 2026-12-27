@@ -6,14 +6,14 @@
  * load, the page's origin and path, and four coarse buckets (device class, browser family,
  * operating system, kind of referrer): no query, fragment, referrer address or user agent string.
  * Redact's document events go under a one-way hash instead, with the device class alone (documentTrail.ts).
- * An event made offline waits on the device for up to a day (`unsentEvents.ts`) and goes out when the page is
+ * An event made offline waits on the device for up to a week (`unsentEvents.ts`) and goes out when the page is
  * back online, or after the first event of a later visit. Our own test traffic sends no event and keeps none.
  */
 
 import { type ClientBuckets, clientBuckets } from './clientBuckets.ts';
 import { reportingOn } from './errorReport.ts';
 import { isTestTraffic } from './testTraffic.ts';
-import { keepUnsent, takeUnsent } from './unsentEvents.ts';
+import { isSendable, keepUnsent, takeUnsent } from './unsentEvents.ts';
 
 interface SinkEvent {
   name: string;
@@ -86,7 +86,7 @@ export function resetSinkForTests(): void {
 }
 
 function beacon(host: string, capture: object): boolean {
-  return navigator.sendBeacon(`${host}/i/v0/e/`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
+  return navigator.sendBeacon(`${host}/i/v0/e/`, new Blob([JSON.stringify({ ...capture, sent_at: new Date().toISOString() })], { type: 'text/plain' }));
 }
 
 /** Sends what was kept while offline. What the browser refuses goes back, for the next try. */
@@ -94,7 +94,7 @@ function sendKept(): void {
   try {
     const config = readSinkConfig();
     if (!config || !reportingOn() || navigator.onLine === false) return;
-    for (const kept of takeUnsent(new Date())) if (!beacon(config.host, kept)) keepUnsent(kept);
+    for (const kept of takeUnsent()) if (!beacon(config.host, kept)) keepUnsent(kept);
   } catch {
     // expected: telemetry never throws and never blocks a tool
   }
@@ -103,12 +103,12 @@ function sendKept(): void {
 /**
  * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
  * for later instead. `as`: an id to send it under in place of the page load's, and then of the four buckets only
- * the device class goes along (Redact's documentTrail.ts). False when unconfigured or neither sent nor kept; never throws.
+ * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept; never throws.
  */
 export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
   try {
     const config = readSinkConfig();
-    if (!config || !reportingOn()) return false;
+    if (!config || !reportingOn() || (at && !isSendable(at.getTime()))) return false;
     if (import.meta.env?.PROD && isTestTraffic()) return false;
     pageLoadId ??= makeId();
     if (!pageLoadId) return false;

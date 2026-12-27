@@ -188,9 +188,10 @@ const noSignals = {
   resolveId: (source, importer) => (source === '@preact/signals' && ISLAND_RENDERER.test(importer ?? '') ? NO_SIGNALS : null),
 };
 
-// Lazy modules built into `site`, so none is a file of its own: the worker install report (MEM-46), and the two
-// that decide whether a hand-off can leave the page. `ui` had no room for them, and every page holds `site`.
-const SITE_FOLDED = /[\\/]src[\\/](?:site-lib[\\/]swInstallReport|lib[\\/]handoff[\\/](?:handoffRoute|pageAvailability))\.ts$/;
+// Lazy modules built into `site`, so none is a file of its own: the worker install report (MEM-46), the offline
+// dead-end report (PDK-287), and the two that decide whether a hand-off can leave the page. `ui` had no room for them,
+// and every page holds `site`. The path-to-tool map (PDK-287) is here too: as tools code it would pull that file into `site`.
+const SITE_FOLDED = /[\\/]src[\\/](?:site-lib[\\/](?:swInstallReport|offlineMissReport)|lib[\\/]app[\\/]toolPath|lib[\\/]handoff[\\/](?:handoffRoute|pageAvailability))\.ts$/;
 
 const clientCodeSplitting = {
   groups: [

@@ -1,6 +1,6 @@
 # PDkef analytics approach
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -42,7 +42,7 @@ blocked, offline, or unavailable.
   sampling at current traffic. Our own test traffic sends no events and no page views: a build opened at its
   `vercel.app` address, or a browser driven by automation (`testTraffic.ts`). An event made offline
   waits on the device and is sent, with the time it happened, when the connection is back or on the
-  next visit; one older than 24 hours is dropped then, never sent (`unsentEvents.ts`). Revisit sampling only after volume makes the
+  next visit; one older than 7 days, or dated in the future, is dropped, never sent (`unsentEvents.ts`). Revisit sampling only after volume makes the
   dashboard materially noisier or creates cost pressure.
 
 The six tool lifecycle events (see the vocabulary below, each with `{tool}` and the few closed
@@ -126,6 +126,13 @@ Sign also retains its existing `sign_export` maintenance event. It is now
 unsampled and uses only the fixed `outcome`, `duration_bucket`, and, on failure,
 `error_code` values defined in `src/lib/telemetry/maintenanceTelemetry.ts`. It is a narrow
 Sign performance/compatibility diagnostic, not a second product-event schema.
+
+`offline_dead_end` (PDK-287) counts an offline person asking for a page the device does not have.
+`answer` is what they got: `home` (the home page instead), `error` (the browser's own offline page) or
+`held_back` (a hand-off between tools that stayed where it was). `page` is a `tool` value, `home` or
+`other`, never an address; `build`, when known, is the public seven-character commit of the pages on
+the device. The service worker only notes the first two on the device; a later page sends them, dated
+when they happened, and drops any over a week old.
 
 The Save to Google Drive pilot (MERGE-26) adds four events, each with `{tool}` and the optional
 `build` and `first` (`nav` on a page load's first), nothing from the file or the Google account.
@@ -215,3 +222,5 @@ additions if their question remains unanswered:
 | 2026-12-25 | Usage and maintenance events go only to the analytics address, by beacon (PDK-150). `/api/report` stores star ratings and their comments only, and `errors:read` is removed. | One destination for events. The old daily counts expire on their own within 90 days. |
 | 2026-12-26 | Events made offline are kept on the device for up to 24 hours and sent when the connection is back; before, all but errors were dropped, and errors were lost with the tab. | PDkef works offline, so that use was invisible. A day covers a flight or a commute and stops short of a store of old activity. The list holds only what would have been sent, and is emptied as it is sent. |
 | 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events, and no Vercel page views. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |
+| 2026-12-27 | Offline events are held for 7 days instead of 24 hours; one dated in the future or older is never sent. Each send carries its send time, so a wrong device clock is corrected on arrival. A star rating tapped offline is kept and sent too. | A day lost longer offline spells, and device clocks set ahead put events in the future. |
+| 2026-12-27 | Add `offline_dead_end` (PDK-287): an offline request for a page the device does not have, with what the person got, the page as a tool, `home` or `other`, and the build. | Offline, the worker answered with the home page or the browser's error and no page code ran, so we never learned that the offline copy fell short. No address or query is sent. |

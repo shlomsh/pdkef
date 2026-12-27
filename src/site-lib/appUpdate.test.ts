@@ -19,6 +19,7 @@ import {
   startAppUpdates,
 } from './appUpdate';
 import './swInstallReport.ts';
+import './offlineMissReport.ts';
 
 type Listener = (event: any) => void;
 

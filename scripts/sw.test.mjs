@@ -3259,3 +3259,76 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect(new Set(hits.map((hit) => hit.file)).size).toBe(8);
   });
 });
+
+// PDK-287: an offline request for a page this device does not hold is noted, for the next online page to report.
+describe.each([['source', workerSource], ['minified source', minifiedWorkerSource]])('offline misses (%s)', (_label, source) => {
+  const MAINT = 'maint-sw-v1';
+  const PREFIX = 'https://pdkef.test/__maint/offline-miss/';
+  const records = async () => {
+    if (!(await cacheStorage.keys()).includes(MAINT)) return [];
+    const cache = await cacheStorage.open(MAINT);
+    const keys = (await cache.keys()).filter((request) => request.url.startsWith(PREFIX));
+    return Promise.all(keys.map(async (request) => ({ key: request.url, body: await (await cache.match(request)).json() })));
+  };
+  const miss = async (worker, path) => {
+    const { response, background } = await dispatchFetch(worker, navigation(`https://pdkef.test${path}`));
+    await awaitAll(background);
+    return response;
+  };
+  const installed = async (extraContext) => {
+    const worker = createWorker(manifestResponder(['/'], () => new Response('home')), [], source, SHIPPED_CRITICAL, extraContext);
+    await dispatchInstall(worker);
+    worker.site = offline;
+    return worker;
+  };
+
+  it('records the path without its query when the home page answers', async () => {
+    const worker = await installed();
+    const before = Date.now();
+    expect(await (await miss(worker, '/sign/?action=open&name=secret')).text()).toBe('home');
+    const [record, ...rest] = await records();
+    expect(rest).toEqual([]);
+    expect(record.body).toEqual({ v: 1, page: '/sign/', at: record.body.at, answer: 'home', build: '' });
+    expect(record.body.at).toBeGreaterThanOrEqual(before);
+    expect(record.body.at).toBeLessThanOrEqual(Date.now());
+    expect(record.key).toMatch(new RegExp(`^${PREFIX}${record.body.at}-[0-9a-z]+$`));
+  });
+
+  it('records an error answer when the home page is not on the device', async () => {
+    const worker = createWorker(offline, [], source);
+    expect((await miss(worker, '/sign/')).type).toBe('error');
+    expect((await records()).map((r) => r.body.answer)).toEqual(['error']);
+  });
+
+  it('takes the build from the cached home page, seven characters of it', async () => {
+    const worker = await installed();
+    await worker.store('/', new Response('home', { headers: { 'server-timing': 'build;desc="abc1234def"' } }));
+    await miss(worker, '/sign/');
+    expect((await records())[0].body.build).toBe('abc1234');
+  });
+
+  it('keeps the ten newest', async () => {
+    const worker = await installed();
+    for (let i = 0; i < 12; i++) await miss(worker, `/p${i}/`);
+    expect((await records()).map((r) => r.body.page)).toEqual(Array.from({ length: 10 }, (_, i) => `/p${i + 2}/`));
+  });
+
+  it('records nothing for a page the device holds, or one the network answers', async () => {
+    const worker = await installed();
+    await miss(worker, '/');
+    worker.site = () => new Response('page');
+    await miss(worker, '/sign/');
+    expect(await records()).toEqual([]);
+  });
+
+  it.each([
+    ['refuses to open the record cache', () => Promise.reject(new Error('quota'))],
+    ['never opens it', () => new Promise(() => {})],
+  ])('answers all the same when storage %s', async (_what, broken) => {
+    const worker = await installed({
+      caches: { open: (name) => (name === MAINT ? broken() : cacheStorage.open(name)), keys: () => cacheStorage.keys(), delete: (name) => cacheStorage.delete(name) },
+    });
+    const { response } = await dispatchFetch(worker, navigation('https://pdkef.test/sign/'));
+    expect(await response.text()).toBe('home');
+  });
+});

@@ -2,7 +2,9 @@
  * Which page a hand-off goes to, and whether it can get there. Apart from sendHandoff.ts because the
  * shared `ui` file has no room for it: the build puts it in `site` (SITE_FOLDED, astro.config.mjs).
  */
+import { deadEndPage } from '../app/toolPath.ts';
 import { markReported } from '../telemetry/errorReport.ts';
+import { beaconMaintenanceTransport, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry.ts';
 import { canOpenPage } from './pageAvailability.ts';
 import { hrefInPageLanguage } from './pageLanguage.ts';
 
@@ -55,5 +57,7 @@ export async function hrefToOpen(target: string, wanted: string, save: boolean, 
   }
   const unavailable = new HandoffPageUnavailable(target);
   markReported(unavailable); // the device's connection, not a fault of ours
+  // PDK-287: counted all the same; offline it waits on the device. Never throws, never waits.
+  reportMaintenanceEvent({ name: 'offline_dead_end', properties: { page: deadEndPage(href.split('?')[0]), answer: 'held_back' } }, beaconMaintenanceTransport);
   throw unavailable;
 }

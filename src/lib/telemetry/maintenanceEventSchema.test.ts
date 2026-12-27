@@ -300,3 +300,28 @@ describe('sw_install (MEM-24)', () => {
     expect(parseMaintenanceEvent(sw(properties))).toBeNull();
   });
 });
+
+describe('offline_dead_end (PDK-287)', () => {
+  const dead = (properties: Record<string, unknown>) => ({ name: 'offline_dead_end', properties });
+
+  it.each([
+    ['home answered', { page: 'sign', answer: 'home' }],
+    ['the browser error, on the home page', { page: 'home', answer: 'error' }],
+    ['a held hand-off', { page: 'compress', answer: 'held_back' }],
+    ['a build', { page: 'other', answer: 'home', build: 'abc1234' }],
+  ])('accepts %s', (_l, properties) => {
+    expect(parseMaintenanceEvent(dead(properties))).toEqual(dead(properties));
+  });
+
+  it.each([
+    ['a path as the page', { page: '/sign/', answer: 'home' }],
+    ['an unknown answer', { page: 'sign', answer: 'blank' }],
+    ['a long build', { page: 'sign', answer: 'home', build: 'abc1234def' }],
+    ['a build that is no commit', { page: 'sign', answer: 'home', build: 'zzzzzzz' }],
+    ['an empty build', { page: 'sign', answer: 'home', build: '' }],
+    ['an extra url', { page: 'sign', answer: 'home', url: 'https://pdkef.com/' }],
+    ['a missing answer', { page: 'sign' }],
+  ])('rejects %s', (_l, properties) => {
+    expect(parseMaintenanceEvent(dead(properties))).toBeNull();
+  });
+});

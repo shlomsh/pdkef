@@ -129,7 +129,7 @@ describe('openPdfDoc repairs a file pdf-lib cannot parse', () => {
     // Versionless header, two page-tree roots (cannot be told apart), and a startxref with no number.
     const broken = latin1(noOffset(noVersion(asText(twoRoots()))));
     await expect(openPdfDoc(broken, { repair: true })).rejects.toThrow();
-    const failed = vi.mocked(reportMaintenanceEvent).mock.calls.filter(([event]) => event.properties.outcome === 'failed');
+    const failed = vi.mocked(reportMaintenanceEvent).mock.calls.filter(([event]) => 'outcome' in event.properties && event.properties.outcome === 'failed');
     expect(failed.length).toBeLessThanOrEqual(1);
   });
 });

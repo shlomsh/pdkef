@@ -111,6 +111,20 @@ type SwInstallMissedBucket = (typeof SW_INSTALL_MISSED_BUCKETS)[number];
 const SCAN_PHOTO_EDGE_BUCKETS = ['under_2000', 'under_3000', '3000_or_more'] as const;
 type ScanPhotoEdgeBucket = (typeof SCAN_PHOTO_EDGE_BUCKETS)[number];
 
+/**
+ * PDK-287: a person offline asked for a page the device does not have. `answer` is what they got: the home
+ * page, the browser's own offline page, or a hand-off held where it was. `page` is a tool, `home` or `other`,
+ * never a path; `build` is the public commit of the pages the device held.
+ */
+const DEAD_END_ANSWERS = ['home', 'error', 'held_back'] as const;
+const DEAD_END_PAGES: readonly string[] = [...TOOL_IDS, 'home', 'other'];
+
+type OfflineDeadEndProperties = Readonly<{
+  page: ToolId | 'home' | 'other';
+  answer: (typeof DEAD_END_ANSWERS)[number];
+  build?: string;
+}>;
+
 type ScanCameraPhotoProperties = Readonly<{ outcome: 'taken'; long_edge: ScanPhotoEdgeBucket }>;
 
 /**
@@ -155,7 +169,8 @@ export type MaintenanceEvent =
   | Readonly<{ name: 'pdf_page_tree'; properties: PdfPageTreeProperties }>
   | Readonly<{ name: 'sw_install'; properties: SwInstallProperties }>
   | Readonly<{ name: 'scan_camera_photo'; properties: ScanCameraPhotoProperties }>
-  | Readonly<{ name: 'highlight_scan_check'; properties: HighlightScanCheckProperties }>;
+  | Readonly<{ name: 'highlight_scan_check'; properties: HighlightScanCheckProperties }>
+  | Readonly<{ name: 'offline_dead_end'; properties: OfflineDeadEndProperties }>;
 
 const has = (list: readonly string[], value: unknown): value is string =>
   typeof value === 'string' && list.includes(value);
@@ -241,6 +256,13 @@ function parseHighlightScanCheck(p: Record<string, unknown>): HighlightScanCheck
   return Object.freeze({ outcome: p.outcome as ScanCheckOutcome });
 }
 
+function parseOfflineDeadEnd(p: Record<string, unknown>): OfflineDeadEndProperties | null {
+  if (!exactKeys(p, 'build' in p ? ['page', 'answer', 'build'] : ['page', 'answer'])) return null;
+  if (!has(DEAD_END_PAGES, p.page) || !has(DEAD_END_ANSWERS, p.answer)) return null;
+  if ('build' in p && !(typeof p.build === 'string' && /^[0-9a-f]{7}$/.test(p.build))) return null;
+  return Object.freeze({ ...p }) as OfflineDeadEndProperties;
+}
+
 /**
  * Accepts exactly `{name, properties}` with the property set that name and
  * outcome allow, every value off its list, and nothing else.
@@ -271,6 +293,10 @@ export function parseMaintenanceEvent(value: unknown): MaintenanceEvent | null {
   }
   if (name === 'highlight_scan_check') {
     const parsed = parseHighlightScanCheck(properties);
+    return parsed && Object.freeze({ name, properties: parsed });
+  }
+  if (name === 'offline_dead_end') {
+    const parsed = parseOfflineDeadEnd(properties);
     return parsed && Object.freeze({ name, properties: parsed });
   }
   return null;

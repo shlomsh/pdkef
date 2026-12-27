@@ -103,10 +103,43 @@ describe('sendToSink', () => {
 
   it('stamps the capture with the given time, else the send time', async () => {
     configure();
-    sendToSink(EVENT, new Date('2026-01-02T03:04:05.000Z'));
+    const then = new Date(Date.now() - 60_000);
+    sendToSink(EVENT, then);
     sendToSink(EVENT);
-    expect((await body(0)).timestamp).toBe('2026-01-02T03:04:05.000Z');
-    expect((await body(1)).timestamp).not.toBe('2026-01-02T03:04:05.000Z');
+    expect((await body(0)).timestamp).toBe(then.toISOString());
+    expect((await body(1)).timestamp).not.toBe(then.toISOString());
+  });
+
+  it('says when each capture was sent, live or kept', async () => {
+    configure();
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:00:00.000Z'));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    sendToSink(EVENT);
+    offline.mockRestore();
+    vi.setSystemTime(new Date('2026-01-03T03:00:00.000Z'));
+    sendToSink(EVENT);
+    vi.useRealTimers();
+    expect([await body(0), await body(1)].map((sent) => [sent.timestamp, sent.sent_at])).toEqual([
+      ['2026-01-03T03:00:00.000Z', '2026-01-03T03:00:00.000Z'],
+      ['2026-01-02T03:00:00.000Z', '2026-01-03T03:00:00.000Z'],
+    ]);
+  });
+
+  it.each([
+    ['in the future', 60_000],
+    ['over a week old', -8 * 24 * 60 * 60 * 1000],
+  ])('neither sends nor keeps an event dated %s', (_, offset) => {
+    configure();
+    localStorage.clear();
+    expect(sendToSink(EVENT, new Date(Date.now() + offset))).toBe(false);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(sendToSink(EVENT, new Date(Date.now() + offset))).toBe(false);
+    expect(recorder.calls).toHaveLength(0);
+    expect(localStorage).toHaveLength(0);
   });
 
   it('does nothing while reporting is disabled', () => {

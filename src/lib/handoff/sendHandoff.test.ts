@@ -13,6 +13,9 @@ vi.mock('../drafts/draftStore.ts', { spy: true });
 import './handoffPending.ts';
 import { HandoffPageUnavailable } from './handoffRoute.ts';
 import { sendHandoff } from './sendHandoff.ts';
+import { installBeaconRecorder } from '../../test/support/beaconRecorder.ts';
+import { eventsFrom, SINK_HOST } from '../../test/support/sinkEvents.ts';
+import { setReportingEnabledForTests } from '../telemetry/errorReport.ts';
 
 const bytes = () => new TextEncoder().encode('%PDF-1.7 hand-off').buffer as ArrayBuffer;
 const payload = () => ({ fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: bytes() });
@@ -40,6 +43,38 @@ describe('sendHandoff', () => {
     await expect(sendHandoff('scan-to-pdf', payload(), { navigate, device })).rejects.toBeInstanceOf(HandoffPageUnavailable);
     expect(navigate).not.toHaveBeenCalled();
     expect(await peekHandoff('scan-to-pdf')).toBeNull();
+  });
+
+  it('counts the refusal as an offline dead end, naming only the target tool (PDK-287)', async () => {
+    const beacons = installBeaconRecorder();
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    setReportingEnabledForTests(true);
+    try {
+      const device = { offline: () => false, has: async () => false, canOpen: async () => false };
+      await expect(sendHandoff('scan-to-pdf', payload(), { navigate, device })).rejects.toBeInstanceOf(HandoffPageUnavailable);
+      expect(eventsFrom(await beacons.bodies())).toEqual([{ name: 'offline_dead_end', properties: { page: 'scan-to-pdf', answer: 'held_back' } }]);
+    } finally {
+      beacons.restore();
+      vi.unstubAllEnvs();
+      setReportingEnabledForTests(false);
+    }
+  });
+
+  it('names the page it was held from opening, not the key it parks under (PDK-287)', async () => {
+    const beacons = installBeaconRecorder();
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    setReportingEnabledForTests(true);
+    try {
+      const device = { offline: () => false, has: async () => false, canOpen: async () => false };
+      await expect(sendHandoff('compress', payload(), { navigate, device, href: '/compress-image/?from=a' })).rejects.toThrow();
+      expect(eventsFrom(await beacons.bodies()).map((e) => e.properties.page)).toEqual(['compress-image']);
+    } finally {
+      beacons.restore();
+      vi.unstubAllEnvs();
+      setReportingEnabledForTests(false);
+    }
   });
 
   it('downloads the target page before leaving only when the caller asks', async () => {

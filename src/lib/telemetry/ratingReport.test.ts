@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 
 import { setReportingEnabledForTests } from './errorReport.ts';
@@ -210,5 +211,96 @@ describe('vote key (PDK-143)', () => {
   it('rejects an empty change and a bad key', () => {
     expect(reportRatingChange('merge', KEY, {})).toBe(false);
     expect(reportRatingChange('merge', 'bad', { stars: 5 })).toBe(false);
+  });
+});
+
+describe('a star tapped offline (PDK-288)', () => {
+  const UNSENT = 'pdkef:unsent-ratings';
+  const DAY = 24 * 60 * 60 * 1000;
+  const EVENT = { name: 'tool_rating', properties: { tool: 'merge', stars: 4 } };
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's navigator.onLine is always true, and offline is what is under test.
+  const offline = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const kept = () => JSON.parse(localStorage.getItem(UNSENT) ?? '[]') as { at: number; event: unknown }[];
+  const keep = (...ages: number[]) => localStorage.setItem(UNSENT, JSON.stringify(ages.map((age) => ({ at: Date.now() - age, event: EVENT }))));
+  const goOnline = () => window.dispatchEvent(new Event('online'));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('keeps it with the time and sends the same payload once, when the connection is back', async () => {
+    const net = offline();
+    const before = Date.now();
+    expect(reportRating('merge', 4)).toBe(false);
+    expect(recorder.calls).toHaveLength(0);
+    expect(kept()).toEqual([{ at: expect.any(Number), event: EVENT }]);
+    expect(kept()[0].at).toBeGreaterThanOrEqual(before);
+    net.mockRestore();
+    goOnline();
+    goOnline();
+    expect(await recorder.bodies()).toEqual([EVENT]);
+    expect(localStorage.getItem(UNSENT)).toBeNull();
+  });
+
+  it('keeps nothing for an invalid rating, or a beacon refused while online', () => {
+    breakBeacon();
+    reportRating('merge', 4);
+    offline();
+    reportRating('merge', 9 as never);
+    expect(localStorage.getItem(UNSENT)).toBeNull();
+  });
+
+  it('drops one from the future or over a week old, and anything damaged', async () => {
+    keep(-60_000, 7 * DAY + 60_000, 7 * DAY - 60_000);
+    goOnline();
+    expect(await recorder.bodies()).toEqual([EVENT]);
+    localStorage.setItem(UNSENT, JSON.stringify([null, { at: Date.now(), event: { name: 'tool_rating', properties: { tool: 'nope', stars: 4 } } }]));
+    goOnline();
+    localStorage.setItem(UNSENT, 'banana');
+    expect(goOnline).not.toThrow();
+    expect(recorder.calls).toHaveLength(1);
+  });
+
+  it('stays kept while still offline', () => {
+    keep(DAY);
+    offline();
+    goOnline();
+    expect(recorder.calls).toHaveLength(0);
+    expect(kept()).toHaveLength(1);
+  });
+
+  it('stays kept when the browser refuses the beacon', () => {
+    keep(DAY);
+    breakBeacon();
+    goOnline();
+    expect(kept()).toHaveLength(1);
+  });
+
+  it('keeps only the newest ten', () => {
+    offline();
+    for (let i = 0; i < 12; i++) reportRating('merge', ((i % 5) + 1) as 1);
+    expect(kept()).toHaveLength(10);
+    expect(kept()[9].event).toEqual({ name: 'tool_rating', properties: { tool: 'merge', stars: 2 } });
+  });
+
+  it('clears a damaged list, so a later star is still kept', () => {
+    localStorage.setItem(UNSENT, 'banana');
+    goOnline();
+    expect(localStorage.getItem(UNSENT)).toBeNull();
+    localStorage.setItem(UNSENT, 'banana');
+    offline();
+    reportRating('merge', 4);
+    expect(kept()).toHaveLength(1);
+  });
+
+  // Last: the fresh module leaves a second `online` listener behind.
+  it('sends it on a later page load', async () => {
+    keep(DAY);
+    vi.resetModules();
+    (await import('./errorReport.ts')).setReportingEnabledForTests(true);
+    await import('./ratingReport.ts');
+    expect(await recorder.bodies()).toEqual([EVENT]);
+    expect(localStorage.getItem(UNSENT)).toBeNull();
   });
 });

@@ -325,6 +325,29 @@ async function replaceCodeFile(cache, pathname, expected) {
   });
 }
 
+// PDK-287: a page asked for offline that this device does not hold. The worker only notes it, and the next
+// online page reports it (src/site-lib/offlineMissReport.ts). The path keeps no query. Never awaited by the
+// answer, and never throws.
+const OFFLINE_MISS_PREFIX = '/__maint/offline-miss/';
+const OFFLINE_MISS_MAX = 10;
+
+async function recordOfflineMiss(cache, page, answer) {
+  try {
+    const at = Date.now();
+    const build = (await commitOf(cache))?.slice(0, 7) ?? '';
+    const maint = await caches.open(MAINT_CACHE);
+    await maint.put(
+      resolve(`${OFFLINE_MISS_PREFIX}${at}-${Math.random().toString(36).slice(2, 8)}`),
+      new Response(JSON.stringify({ v: 1, page, at, answer, build })),
+    );
+    // Keys come back oldest first.
+    const held = (await maint.keys()).filter((request) => request.url.startsWith(resolve(OFFLINE_MISS_PREFIX)));
+    for (const request of held.slice(0, -OFFLINE_MISS_MAX)) await maint.delete(request);
+  } catch {
+    // Reporting is best effort; the answer is already decided.
+  }
+}
+
 // The install awaits the record, but never for long.
 async function recordBounded(reason, bucket) {
   let timer;
@@ -1794,7 +1817,11 @@ self.addEventListener('fetch', (event) => {
         const fresh = await refreshNavigation(request, cache, cacheKey);
         // MEM-40: offline and uncached. The home page answers only when it is itself servable
         // (opened, whole closure cached); otherwise the browser shows its own offline page.
-        if (!fresh) return (await servableFromCache(cache, '/')) ?? Response.error();
+        if (!fresh) {
+          const home = await servableFromCache(cache, '/');
+          event.waitUntil(recordOfflineMiss(cache, url.pathname, home ? 'home' : 'error'));
+          return home ?? Response.error();
+        }
         if (fresh.ours) event.waitUntil(cacheRestOfPage(cache, cacheKey));
         // Remembered before the page is answered, so its first file request
         // finds it. A redirect is not a page: the browser asks again for its target.

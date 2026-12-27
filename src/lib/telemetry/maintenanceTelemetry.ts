@@ -34,7 +34,8 @@ export {
 } from './maintenanceEventSchema';
 
 /** The only transport shape approved for this client-side boundary. */
-type MaintenanceTransport = (event: MaintenanceEvent) => void;
+/** `false`: the event was neither sent nor kept. */
+type MaintenanceTransport = (event: MaintenanceEvent, at?: Date) => boolean | void;
 
 function bucketDuration(durationMs: number): ExportDurationBucket {
   if (!Number.isFinite(durationMs) || durationMs < 0) return '30s_or_more';
@@ -160,11 +161,12 @@ export function highlightScanCheck(outcome: ScanCheckOutcome): MaintenanceEvent 
 export function reportMaintenanceEvent(
   event: MaintenanceEvent,
   transport: MaintenanceTransport | undefined,
+  /** When it happened, for an event recorded earlier; default: now. */
+  at?: Date,
 ): boolean {
   if (!transport) return false;
   try {
-    transport(event);
-    return true;
+    return transport(event, at) !== false;
   } catch {
     // expected: telemetry must never break a tool, a failed transport reports false
     return false;
@@ -186,10 +188,11 @@ export function resetMaintenanceEventsForTests(): void {
  * the schema first, so a forged extra property never leaves the browser; at most
  * `MAX_EVENTS_PER_PAGE` per page.
  */
-export const beaconMaintenanceTransport: MaintenanceTransport = (event) => {
+export const beaconMaintenanceTransport: MaintenanceTransport = (event, at) => {
   const parsed = parseMaintenanceEvent(event);
-  if (!parsed || eventsSent >= MAX_EVENTS_PER_PAGE) return;
-  if (sendToSink(parsed)) eventsSent++;
+  if (!parsed || eventsSent >= MAX_EVENTS_PER_PAGE || !sendToSink(parsed, at)) return false;
+  eventsSent++;
+  return true;
 };
 
 interface AnalyticsBeforeSendEvent {
