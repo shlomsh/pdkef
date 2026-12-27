@@ -23,7 +23,7 @@ Errors are in PostHog (EU, the PDkef project). Look back over the time since the
 | --- | --- |
 | `$exception` | The full report. `$exception_list` holds our error first, then each error under it with its own frames |
 | `$exception` at step `slow_save` | Nothing broke: a Redact save took over 4 seconds. Go to section 5 |
-| `error_reported` | One per distinct error. More of these than `$exception` for a name: the page passed its limit of ten reports |
+| `error_reported` | One per distinct error. More of these than `$exception` for a name: the page passed its limit of ten reports. A `...Slow` name can have two `$exception`s for one `error_reported` |
 | `error_repeated` | The same error again on one page, sent at 2, 5, 15 and 50 `times`: a loop, or a person trying again and again |
 | `error_dropped` | A failure that left only a count. **Each one is a gap to close**, not noise |
 | `tool_operation_failed` | A person was told it failed. More of these than errors for a tool: something fails without a report |

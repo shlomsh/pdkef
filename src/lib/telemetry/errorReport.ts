@@ -307,7 +307,7 @@ type Extra = { open?: OpenFacts; island?: string };
  * Best-effort, fire-and-forget. Production builds only; an error met offline is kept by the sink and goes out, with
  * the time it happened, when the connection is back;
  * each distinct report at most once per page load (its repeats are counted) and at most
- * `MAX_REPORTS_PER_PAGE` in total; sent to the analytics sink only (a count and
+ * `MAX_REPORTS_PER_PAGE` in total (a second slow save goes on top); sent to the analytics sink only (a count and
  * a `$exception`), never to `/api/report` (PDK-147). Never throws, never awaits, never changes what the
  * caller does next. `step` names what the call site was doing; every call site
  * passes one (DEBT-27).
