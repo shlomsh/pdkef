@@ -46,7 +46,7 @@ const handoffDone = () => act(async () => {
 });
 
 /** jsdom registers no worker, so the check follows the browser's own flag. */
-// oxlint-disable-next-line landmines/no-test-doubles -- jsdom has no way to go offline
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no way to go offline
 const setOnline = (value: boolean) => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value); };
 
 beforeEach(() => {

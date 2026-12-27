@@ -16,7 +16,8 @@ import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
 import { installBrowserToolHarness, type BrowserToolHarness } from '../../test/harness/browserToolHarness.ts';
-import { answerNetwork } from '../../test/support/network.browser.ts';
+import { answerNetwork, worker } from '../../test/support/network.browser.ts';
+import { http, HttpResponse } from 'msw';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { HeldFile } from '../../test/support/heldFile.ts';
@@ -823,6 +824,8 @@ describe('PdfCompressTool flows in a real browser', () => {
       expect(harness.createdBlobs()).toHaveLength(0);
       expect(container!.textContent).not.toMatch(/Successfully|Download/);
 
+      // The hand-off asks the server whether Unlock is there before it leaves.
+      worker.use(http.head('*/unlock/', () => new HttpResponse()));
       await act(async () => { $$('button').find((b) => b.textContent!.trim() === t.protectedUnlockIt)!.click(); });
       await sent.promise;
       expect(navigate).toHaveBeenCalledWith('/unlock/');

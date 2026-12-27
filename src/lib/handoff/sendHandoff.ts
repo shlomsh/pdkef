@@ -59,10 +59,14 @@ export async function unparkHandoff(target: string): Promise<void> {
  */
 export async function sendHandoff(target: string, payload: HandoffPayload, options: SendHandoffOptions = {}): Promise<boolean> {
   try {
-    // Asked before the file is parked, so a page that will not load leaves nothing behind (handoffRoute.ts).
-    const { hrefToOpen } = await import('./handoffRoute.ts');
-    const href = await hrefToOpen(target, options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.save === true, options.device);
     await parkHandoff(target, payload);
+    // Parked first, so a caller's file is saved at once; taken back when the target page will not load (handoffRoute.ts).
+    const { hrefToOpen } = await import('./handoffRoute.ts');
+    const href = await hrefToOpen(target, options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.save === true, options.device)
+      .catch(async (error) => {
+        await unparkHandoff(target);
+        throw error;
+      });
     if (options.proceed && !options.proceed()) return false;
     (options.navigate ?? ((to: string) => { window.location.href = to; }))(href);
     return true;

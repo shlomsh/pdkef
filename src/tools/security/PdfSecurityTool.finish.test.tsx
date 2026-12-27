@@ -170,8 +170,8 @@ describe('PdfSecurityTool finish', () => {
       s.mount({ navigate });
       await waitUntil(() => expect(s.buttonByText(label)).not.toBeUndefined());
       await s.click(s.buttonByText(label));
-      await s.harness.settle();
-      expect(navigate).toHaveBeenCalled();
+      // The hand-off parks the file, then asks whether the page will load, then goes.
+      await waitUntil(() => expect(navigate).toHaveBeenCalled());
       const parked = await s.harness.takeHandoff(from);
       expect(parked?.fileName).toBe('a_unlocked.pdf');
       expect(await protectionOfRecord(parked)).toBe('open');

@@ -17,7 +17,8 @@ import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { installBrowserToolHarness } from '../../test/harness/browserToolHarness.ts';
-import { answerNetwork } from '../../test/support/network.browser.ts';
+import { answerNetwork, worker } from '../../test/support/network.browser.ts';
+import { http, HttpResponse } from 'msw';
 import { useRedactSuite, required, query, settleUntil, buildPdf, makePdfFile, clientPoint, centerOf, percentOn } from '../../test/support/redactTool.browser.tsx';
 import numOneUrl from '../../lib/__fixtures__/num-1.pdf?url';
 import ownerOnlyUrl from '../../lib/__fixtures__/encrypted/owner-only.pdf?url';
@@ -548,6 +549,8 @@ describe('PdfRedactTool flows', () => {
   });
 
   it('a protected PDF shows its state and never reaches the editor, pdf-lib or the failure count; Unlock it parks the file, a refused save says so quietly, and another file clears it', async () => {
+    // A hand-off asks the server whether Unlock is there before it leaves.
+    worker.use(http.head('*/unlock/', () => new HttpResponse()));
     const fixture = async (name: keyof typeof fixtureUrls) => new File([await (await fetch(fixtureUrls[name])).arrayBuffer()], name, { type: 'application/pdf' });
     const state = () => s.container.querySelector<HTMLElement>('[data-needs-unlock]');
     const unlockButton = () => required(
