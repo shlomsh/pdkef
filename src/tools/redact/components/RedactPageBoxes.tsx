@@ -6,7 +6,6 @@ import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages } from '../hooks/useRedactPages.ts';
 import type { PageSizesPt } from '../hooks/usePageSizesPt.ts';
-import { PageCoversProvider } from './BlurSurface.tsx';
 import RedactBox from './RedactBox.tsx';
 
 /**
@@ -29,7 +28,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
   // Going round with the note, a box's own controls are for getting this one right, not for making more of it.
   const goingRound = state.places?.currentId != null;
   return (
-    <PageCoversProvider elements={elements.filter((el) => el.pageIndex === index)}>
+    <>
       {elements.filter((el): el is Exclude<RedactElement, { type: 'delete' }> => el.pageIndex === index && el.type !== 'delete').map(el => {
         // RED-03: the repeat button only offers pages that don't
         // already carry a copy - a dummy id generator here is
@@ -73,6 +72,6 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
           />
         );
       })}
-    </PageCoversProvider>
+    </>
   );
 }

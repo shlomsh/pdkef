@@ -33,7 +33,7 @@ import type { RedactToolType } from '#editor/model/editorModel.ts';
 import type { BrushSettings } from '../components/BrushControls.tsx';
 import type { FinishPhase } from '../lib/finishState.ts';
 import { isCover, type RedactElement } from '../lib/redactElements.ts';
-import { followsPage } from '#editor-ui/whiteout/pageColor.ts';
+import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
 import { placesAfter, quietAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
 import { askAfter, type SaveAsking } from '../lib/saveAsk.ts';
@@ -403,8 +403,7 @@ function picturesReducer(state: RedactState, action: Extract<RedactAction, { typ
 
 /** Not an edit: no history entry, and the revision stays, so a running or finished export is still this document's. */
 function withColours(state: RedactState, colours: ReadonlyMap<string, string>): RedactState {
-  // A whiteout beside a blur may have had a colour, which the download read again (madeUpBlur.ts, pageForColours).
-  const read = (el: RedactElement) => (el.type !== 'delete' && followsPage(el) && el.color !== colours.get(el.id) ? colours.get(el.id) : undefined);
+  const read = (el: RedactElement) => (hasUnreadColour(el) ? colours.get(el.id) : undefined);
   if (!state.edits.elements.some(read)) return state;
   const elements = state.edits.elements.map((el) => {
     const color = read(el);

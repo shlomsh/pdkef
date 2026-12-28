@@ -76,9 +76,6 @@ function expectEachPageLetGoBeforeTheNext(getPage, cleanup, pageNumbers) {
 
 const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 
-/** What jsdom's canvas can say of its pixels: that there are none. */
-const noPixels = () => ({ data: new Uint8ClampedArray(0), width: 0, height: 0 });
-
 // The export reads the picture's bytes from a data URL (rasterPage.js).
 const jpegDataUrl = () => `data:image/jpeg;base64,${JPEG_1X1_BASE64}`;
 
@@ -91,6 +88,11 @@ const jpegDataUrl = () => `data:image/jpeg;base64,${JPEG_1X1_BASE64}`;
 describe('redactPdf library integration with real fixtures', () => {
   let originalToDataURL;
   let originalGetContext;
+  // Every `fillRect()` call on a mocked 2D context records the fillStyle it
+  // was called with, in order. buildBoxBlur's opaque-white fill is the only
+  // fillRect on a temp (blur) canvas; a solid redaction box's fillRect lands
+  // here too, with its own color.
+  let fillRectStyles;
   // Every fillRect and drawImage, in order, with the canvas it landed on,
   // and the canvases the export encoded (the flattened pages).
   let paintOps;
@@ -122,13 +124,13 @@ describe('redactPdf library integration with real fixtures', () => {
           }
           if (prop === 'fillRect') {
             return () => {
+              fillRectStyles.push(target.fillStyle);
               paintOps.push({ canvas: canvasEl, op: 'fill', style: target.fillStyle });
             };
           }
           if (prop === 'drawImage') {
             return (source) => paintOps.push({ canvas: canvasEl, op: 'draw', source });
           }
-          if (prop === 'getImageData') return noPixels;
           return vi.fn();
         },
         set(target, prop, value) {
@@ -140,6 +142,7 @@ describe('redactPdf library integration with real fixtures', () => {
   });
 
   beforeEach(() => {
+    fillRectStyles = [];
     paintOps = [];
     encodedCanvases = [];
   });
@@ -298,6 +301,15 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(snapshot).toBeGreaterThan(paintOps.indexOf(onPage[firstBlackout]));
   });
 
+  it('fills the temp canvas with opaque white before drawing the blurred region', async () => {
+    const file = getFixtureFile('num-5.pdf');
+    await redactPdf(file, [
+      { id: 'r1', type: 'blur', pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
+    ]);
+
+    expect(fillRectStyles).toContain('#ffffff');
+  });
+
   it('lets go of each covered page once its picture is made, before reading the next', async () => {
     const protos = await pdfjsProtos();
     const getPage = vi.spyOn(protos.doc, 'getPage');
@@ -382,7 +394,6 @@ describe('redactPdf: brush strokes', () => {
         get(t, p) {
           if (p in t) return t[p];
           if (p === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
-          if (p === 'getImageData') return noPixels;
           return (...args) => {
             calls.push({ canvas: canvasEl, op: String(p), args, strokeStyle: t.strokeStyle, fillStyle: t.fillStyle, lineWidth: t.lineWidth, lineCap: t.lineCap, lineJoin: t.lineJoin, composite: t.globalCompositeOperation });
           };
@@ -469,11 +480,11 @@ describe('redactPdf: brush strokes', () => {
 
   it('cuts a blur copy of a stroke to the same shape, and only that one', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [brushCopy({ type: 'blur' }), brushCopy({ type: 'blur', id: 'drawn', top: 60, roundEnds: undefined })]);
-    // Each blur is cut, and then what lies beneath its soft edge, out to whole pixels.
-    const cuts = calls.filter((c) => c.composite === 'destination-in');
-    expect(cuts.map((c) => c.op)).toEqual(['beginPath', 'ellipse', 'ellipse', 'closePath', 'fill', 'fillRect', 'fillRect', 'fillRect']);
-    expect(cuts.filter((c) => c.op === 'ellipse').map((c) => c.args)).toEqual(ENDS);
-    expect(cuts.slice(5).map((c) => c.args)).toEqual([[50, 100, 200, 100], [50, 300, 200, 100], [50, 300, 200, 100]]);
+    const { canvas: page } = calls.find((c) => c.op === 'encode');
+    const ops = calls.filter((c) => c.canvas === page && ['save', 'ellipse', 'clip', 'drawImage', 'restore'].includes(c.op));
+    const from = ops.findIndex((c) => c.op === 'clip') - 3;
+    expect(ops.slice(from).map((c) => c.op)).toEqual(['save', 'ellipse', 'ellipse', 'clip', 'drawImage', 'restore', 'save', 'drawImage', 'restore']);
+    expect(ops.filter((c) => c.op === 'ellipse').map((c) => c.args)).toEqual(ENDS);
   });
 
   it('paints a tap as a disc of the brush diameter', async () => {
@@ -524,10 +535,10 @@ describe('redactPdf: brush strokes', () => {
     expect(blurRadii()).toEqual([50]);
     const clip = calls.find((c) => c.op === 'stroke' && c.composite === 'destination-in');
     expect(clip).toMatchObject({ lineWidth: 100, lineCap: 'round', lineJoin: 'round' });
-    // The whole page's place for it: the blur is painted where the stroke is, less the margin it draws from (3 x 50px).
+    // The piece is pasted at the stroke's bbox on the page canvas.
     const page = calls.find((c) => c.op === 'encode').canvas;
-    const paste = calls.find((c) => c.canvas === page && c.op === 'drawImage' && c.args.length === 3);
-    expect(paste.args.slice(1)).toEqual([0, 50]);
+    const paste = calls.filter((c) => c.canvas === page && c.op === 'drawImage' && c.args.length === 3).pop();
+    expect(paste.args.slice(1)).toEqual([50, 200]);
   });
 
   it('gives a small blur stroke the 24pt-floor radius, like a small box', async () => {

@@ -41,7 +41,7 @@ test.describe('arming a tool leaves the page still (RED-70)', () => {
         await page.mouse.up();
 
         expect(await pageTop(page), 'after placement').toBeCloseTo(idle, 0);
-        const box = await page.locator('[data-redact-box-id]').first().boundingBox();
+        const box = await page.locator('.redact-surface').first().boundingBox();
         expect(Math.abs(box.y - y), 'box top under the press').toBeLessThan(2);
       });
     }

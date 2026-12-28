@@ -90,7 +90,7 @@ positions.
   wrong (a box not solid, a page of the wrong shape, a detail left) is a warning instead. The list of
   findings and the search of the saved copy under the pages are gone; after a save there is one line,
   "Look it over before you share. I can't read words inside pictures."
-- A blur hides as much as a blackout at every strength: it is made up, not made from the words (`docs/blur-made-up.md`).
+- A chosen light blur is trusted. The default is medium.
 
 | Ticket | What | Depends on |
 | --- | --- | --- |

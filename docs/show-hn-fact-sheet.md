@@ -33,7 +33,7 @@ Pick one of these for the title and the first paragraph:
 
 - **Redaction that removes the text, not covers it.** Marked pages become a single image, so nothing
   survives under the box; unmarked pages keep their text; every export drops page thumbnails that can show
-  the page before redaction (see Per tool, Redact). The guide shows all four tools side by side:
+  the page before redaction (see Per tool, Redact). The guide explains when blur is not enough:
   https://pdkef.com/blur-vs-blackout-vs-delete-pdf/
 - **Signing in 20 languages and scripts, right to left included.** Hebrew and Arabic boxes grow leftward
   from a fixed right edge, shaping is right in the download and not only on screen, and every font is
@@ -149,8 +149,8 @@ From the same thread. Answer with what PDkef does, never by running another proj
   picture with the boxes painted into its pixels (`PdfRedactTool.tsx:91`, `lib/redactImage.ts:13`). Every export drops page thumbnails (`/Thumb`), `/PieceInfo`
   and XMP thumbnails (`documentTraces.js`). Other metadata (Title, Author, XMP) is shown and each item can
   be edited or removed, but it is kept unless the person changes it. Don't say "strips all metadata".
-  A blur is made from invented marks, never from the words, so it can't be read back at any strength
-  (`src/tools/redact/lib/madeUpBlur.ts`, `docs/blur-made-up.md`).
+  Whether a weak blur can be read back from its pixels is untested, so don't claim it can't; Blackout is
+  the safe answer for anything sensitive.
 - **Sign.** Type, draw or upload a signature; typed text in 20 language and script entries, including
   Hebrew and Arabic written right to left, with every font embedded so the export matches the screen
   (`tools.js:114-215`, `src/tools/sign/lib/sign.js:82`). It is a visual signature, not a certificate-based

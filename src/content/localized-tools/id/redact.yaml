@@ -15,7 +15,7 @@ reviewedAt: '2026-12-24'
 reviewNotes: >-
   2026-12-07: AI-reviewed only, no native speaker; native review deferred per LOC-19 and LOC-20.
   2026-12-24: full wording pass by Claude on the page and the tool; still no native speaker.
-sourceHash: 'fnv1a64:a051911e66ac0536'
+sourceHash: 'fnv1a64:6431e7afea952ffc'
 seoTitle: 'Blur PDF Online Gratis, Hitamkan dan Sensor Teks | PDkef'
 seoDescription: >-
   Blur, hitamkan, atau hapus permanen teks di PDF secara gratis, langsung di
@@ -32,8 +32,8 @@ subhead: >-
 ariaLabel: 'Alat blur dan sensor PDF'
 aboutHeading: 'Cara blur, menghitamkan, menutupi dengan Tipe-X, atau menghapus isi PDF'
 aboutLead: >-
-  Pilih hasil yang Anda inginkan. Blur menutupi isi di bawah kotak
-  dengan sapuan yang lembut, Hitamkan menutupinya dengan warna hitam pekat, dan Tipe-X menutupinya
+  Pilih hasil yang Anda inginkan. Blur menyamarkan apa yang ada di bawah
+  kotak, Hitamkan menutupinya dengan warna hitam pekat, dan Tipe-X menutupinya
   dengan kotak putih yang bersih. Ketiganya bekerja pada PDF ketikan maupun
   hasil pindai. Halaman yang memiliki salah satu kotak ini disimpan sebagai
   gambar saat diunduh, jadi sensornya permanen: tidak ada teks tersembunyi di
@@ -68,8 +68,8 @@ faq:
       Pilih PDF Anda, pilih Blur, lalu klik dan seret untuk menggambar kotak di
       atas teks. Sesuaikan kotaknya, lalu pilih Unduh. Tanpa daftar, tanpa
       unggah, tanpa tanda air. Halaman dengan kotak blur disimpan sebagai
-      gambar. Kata-katanya hilang permanen, sama seperti Hitamkan: blurnya
-      dibuat dari coretan buatan, bukan dari teks Anda.
+      gambar. Blur hanya menyamarkan, jadi gunakan Hitamkan untuk teks yang
+      rahasia.
   - question: 'Bagaimana cara menghitamkan teks di PDF secara gratis?'
     answer: >-
       Buka PDF Anda, pilih Hitamkan, lalu gambar kotak di atas seluruh kata,
@@ -86,14 +86,14 @@ faq:
       muncul untuk gambar.
   - question: 'Bisakah orang lain menghilangkan blur atau kotak hitam setelah diunduh?'
     answer: >-
-      Tidak. Kotak Blur, Hitamkan, atau Tipe-X menyensor apa yang ditutupinya secara
+      Tidak. Kotak Hitamkan atau Tipe-X menyensor apa yang ditutupinya secara
       permanen. PDkef menyimpan halaman sebagai gambar, jadi kotaknya menjadi
       bagian dari gambar dan tidak ada teks tersembunyi di bawahnya. Anda bisa
       memeriksanya sendiri: buka PDF yang diunduh dan cari kata yang Anda
       tutupi. Kata itu tidak akan ditemukan, karena sudah tidak ada lagi
-      sebagai teks. Blurnya pun tidak bisa dibalik: PDkef mengosongkan bagian itu
-      dulu, lalu mem-blur coretan buatan di tempatnya, jadi tidak ada jejak
-      kata-kata Anda. Periksa juga detail yang sama di bagian lain PDF.
+      sebagai teks. Blur hanya menyamarkan, dan piksel yang disamarkan masih
+      bisa memberi petunjuk, jadi gunakan Hitamkan untuk apa pun yang
+      sensitif. Periksa juga detail yang sama di bagian lain PDF.
   - question: 'Bagaimana dengan detail file, seperti penulis dan judul?'
     answer: >-
       Unduhan Anda menyimpannya apa adanya, kecuali Anda mengubahnya. Jika judul,

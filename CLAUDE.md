@@ -4,14 +4,15 @@ Guidance for Claude Code and any other coding agent in this repository. This fil
 short: it holds what every agent needs in every session. Everything else is loaded on demand:
 
 - **`.claude/rules/*.md`** - topic rules with `paths:` frontmatter, loaded automatically when you read a
-  matching file. The table at the end says what each covers. Working from a prompt alone, open the relevant rule before editing.
+  matching file. Each starts with a one-paragraph summary; the table at the end of this file says which
+  rule covers what. If you are working from a prompt alone, open the relevant rule before editing.
 - **[docs/troubleshooting.md](./docs/troubleshooting.md)** - read *before* debugging a silent island, a Playwright suite all red at once, or hydration dying on `'__H'`.
 - **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one. [docs/error-triage.md](./docs/error-triage.md) is how to trace it, or a slow save.
 - **Linear** (workspace PDkef, team `PDK`, through the Linear MCP connector) - every task. No task state in the repo.
 - **[README.md](./README.md)** - for humans and the GitHub landing page, not agent guidance.
 - **`docs/`** - design records for individual pieces of work, linked from the rule that needs them.
   [docs/sign-tool-product-decisions.md](./docs/sign-tool-product-decisions.md) is the confirmed Sign
-  scope; consult it before reviving older proposals.
+  scope; consult it before reviving assumptions from older proposals.
 
 **Keeping this file thin is a rule, enforced by `npm run check:guidance` in CI.** A lesson earns one
 line here only if every agent needs it every session; its narrative and evidence go in the topic rule
@@ -105,7 +106,8 @@ npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:
 
 ## Invariants every change must respect
 
-Each fixed a shipped bug or protects the product's reason to exist; the rule in brackets carries the evidence.
+Each of these fixed a shipped bug or protects the product's reason to exist. The rule file named in
+brackets carries the evidence; do not relearn it.
 
 - **No file bytes ever leave the device.** No `fetch`/XHR of PDF contents, no external `connect-src`,
   no cookies or accounts. Anonymous, allowlisted maintenance telemetry is permitted and must never block
@@ -113,8 +115,6 @@ Each fixed a shipped bug or protects the product's reason to exist; the rule in 
   Google (`drive.file`), keeps its short-lived token on the device, and moves only the files a person
   picks or saves, directly between their device and `www.googleapis.com`. Other pages only link to it
   and never touch Google, except the press-only video frame on `/` and `/redact/`. [csp-scripts-pwa]
-- **Every Redact cover hides for good, and the site says so.** Nothing under a Blur, Blackout or Whiteout
-  may shape the saved file; Blur blurs made-up marks, never the words. [redact]
 - **The SEO shell stays static HTML.** Marketing, how-to, FAQ and JSON-LD are never moved into an
   island or injected client-side. One `<h1>` per page; primary keyword in title, h1 and description;
   FAQ JSON-LD must match on-page content. Off the table: SSR, any external `connect-src`, any JS
@@ -132,7 +132,7 @@ Each fixed a shipped bug or protects the product's reason to exist; the rule in 
   one placement; double-click locks it; the "Stop" chip is the only exit on touch. [editor]
 - **Fonts render identically on screen and in the export.** Always resolve a family through
   `src/editor/text/fonts.js`; every script needs a `SCRIPT_FALLBACKS` row and a shaping guard; never rasterise
-  text to fix a mismatch. [fonts-and-text]
+  text to fix a mismatch. Adding a font is a nine-step unit of work. [fonts-and-text]
 - **Every canonical URL ends in a slash.** Internal links carry the slash; a new route needs its
   non-slash → slash redirect pair in `vercel.json` in the same change (`npm run test:redirects`). [routing-and-pages]
 - **Colors come from `:root` tokens in `global.css`, never literals.** Tailwind's `@theme` skips the
