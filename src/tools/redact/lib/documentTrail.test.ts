@@ -80,11 +80,11 @@ describe('what is sent', () => {
     recorder.restore();
   });
 
-  it('an opening goes once as the document and once as the browser, with no browser name, system or place', async () => {
+  it('an opening goes once as the document and once as the browser, with the device class and system but no browser name or place', async () => {
     expect(reportTrail(IDS, { stage: 'opened' }, { source: 'pick', since: 'first' })).toBe(true);
     const [doc, browser] = await sent();
     const properties = {
-      tool: 'redact', stage: 'opened', source: 'pick', since: 'first', device: expect.any(String), $geoip_disable: true,
+      tool: 'redact', stage: 'opened', source: 'pick', since: 'first', device: expect.any(String), os: expect.any(String), $geoip_disable: true,
       $process_person_profile: false, $current_url: expect.any(String), $pathname: expect.any(String),
     };
     expect(doc).toMatchObject({ event: 'tool_document', distinct_id: IDS.document });
