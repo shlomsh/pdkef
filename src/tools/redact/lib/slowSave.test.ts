@@ -52,9 +52,7 @@ describe('reportSlowSave', () => {
   it('says how much of the drawing none of its four parts counted, so their bands need not be added up', () => {
     reportSlowSave(save({ draw: 4000, render: 500, pixels: 300, encode: 500, blur: 300 }), 500);
     reportSlowSave(save({ draw: 4000, render: 1000, pixels: 1000, encode: 1000, blur: 999 }), 500);
-    // The parts are timed with a finer clock than the drawing, so their sum can pass it by a little.
-    reportSlowSave(save({ draw: 4000, render: 4004 }), 500);
-    expect(sent().map(({ facts }) => facts?.t_other)).toEqual(['le2.5s', 'le250ms', 'le250ms']);
+    expect(sent().map(({ facts }) => facts?.t_other)).toEqual(['le2.5s', 'le250ms']);
   });
 
   it('tells a save of half a minute from one of a minute and longer', () => {

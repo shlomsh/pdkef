@@ -61,9 +61,9 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   if (total <= SLOW_MS || save.hidden) return;
   const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
   const Slow = slowest === 'draw' && (ms.encode ?? 0) > (ms.draw ?? 0) / 2 ? RedactEncodeSlow : SLOWEST[slowest];
-  // What is left of the drawing once its timed parts are taken out: opening each page, painting the boxes and colours.
+  // What is left of the drawing once its timed parts are taken out: opening each page, painting the boxes and colours, embedding the pictures.
   const other = ms.draw === undefined || ms.render === undefined ? undefined
-    : Math.max(0, ms.draw - ms.render - (ms.pixels ?? 0) - (ms.encode ?? 0) - (ms.blur ?? 0));
+    : ms.draw - ms.render - (ms.pixels ?? 0) - (ms.encode ?? 0) - (ms.blur ?? 0);
   const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
