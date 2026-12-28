@@ -105,6 +105,26 @@ describe('readSavedStructure: what a kept page carries (PDK-178)', () => {
     expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1]);
   });
 
+  it('says what an undrawn part is: a picture and a font', async () => {
+    const doc = await saved(async (d, _picture, text) => {
+      await d.embedFont(StandardFonts.Courier).then((font) => text.node.setFontDictionary(N('Spare'), font.ref));
+      text.node.setXObject(N('Left'), (await d.embedJpg(JPEG)).ref);
+    });
+    expect(readSavedStructure(doc, [0])).toMatchObject({ undrawnParts: [1], undrawnKinds: ['font', 'image'] });
+  });
+
+  // The export keeps every resource of a page it cannot read, so the check flags it: the report must say that is why.
+  it('says so when a kept page is flagged only because its content could not be read', async () => {
+    const source = await PDFDocument.create({ updateMetadata: false });
+    source.addPage([300, 300]);
+    const page = source.addPage([300, 300]);
+    page.drawText('kept', { x: 20, y: 150, size: 12, font: await source.embedFont(StandardFonts.Helvetica) });
+    const unreadable = source.context.stream('x', { Filter: 'NoSuchDecode' });
+    page.node.addContentStream(source.context.register(unreadable));
+    const out = await PDFDocument.load(await assemble(await reload(source), new Map([[0, { jpeg: JPEG, width: 300, height: 300 }]])), { updateMetadata: false });
+    expect(readSavedStructure(out, [0])).toMatchObject({ undrawnParts: [1], undrawnKinds: ['unread'] });
+  });
+
   it('flags every kept page that draws a form carrying an undrawn picture', async () => {
     const doc = await saved((d, _picture, text) => {
       const ctx = d.context;
