@@ -58,6 +58,7 @@ Both ids are one-way hashes. The browser makes a random 128-bit secret, keeps it
 - Counted as new: another browser, device or private window, changed contents, cleared site data, and any document after the 90 days.
 - Not counted: a file the browser could not store, and a page without Web Crypto. The practice letter has `source` `practice` when first opened: leave it out.
 - Lost: the time of a page closed before the file was stored, a moment after opening.
+- When the page is hidden, `left` and `tool_left` go in one request (`sendTogether`). As two, the second was missing in 4 of 10 such moments on Chrome on Android in the first day (2026-12-27), and in none of 18 elsewhere. For days before that change, read the time and `left` on phones as too low.
 
 ## Star ratings
 

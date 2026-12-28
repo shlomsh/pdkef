@@ -5,7 +5,7 @@ import { setScreen } from '../../test/support/screen.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { setReportingEnabledForTests } from './errorReport.ts';
 import { clientBuckets } from './clientBuckets.ts';
-import { readSinkConfig, resetSinkForTests, sendToSink, toCapture } from './analyticsSink.ts';
+import { readSinkConfig, resetSinkForTests, sendTogether, sendToSink, toCapture } from './analyticsSink.ts';
 
 const CLIENT = { device: 'phone', browser: 'safari', os: 'ios', ref: 'search' } as const;
 const EVENT = { name: 'tool_page_viewed', properties: { tool: 'merge', visit: 'new', since: 'first' } };
@@ -142,6 +142,36 @@ describe('sendToSink', () => {
     expect(sendToSink(EVENT, new Date(Date.now() + offset))).toBe(false);
     expect(recorder.calls).toHaveLength(0);
     expect(localStorage).toHaveLength(0);
+  });
+
+  it('sends what one moment reports in one request, each event under its own id', async () => {
+    configure();
+    sendTogether(() => {
+      expect(sendToSink(EVENT)).toBe(true);
+      expect(sendToSink({ name: 'tool_document', properties: { stage: 'left' } }, undefined, 'a document')).toBe(true);
+    });
+    expect(recorder.calls).toHaveLength(1);
+    expect(recorder.calls[0].url).toMatch(/^https:\/\/e\.example\.test\/batch\/\?_=\d+$/);
+    expect(recorder.calls[0].blob.type).toBe('text/plain');
+    expect(await body(0)).toMatchObject({ api_key: 'k', batch: [{ event: 'tool_page_viewed' }, { event: 'tool_document', distinct_id: 'a document' }] });
+    sendToSink(EVENT);
+    expect(await body(1)).toMatchObject({ event: 'tool_page_viewed' });
+  });
+
+  it('sends a moment with one event as usual, and nothing for an empty one', async () => {
+    configure();
+    sendTogether(() => {});
+    expect(recorder.calls).toHaveLength(0);
+    sendTogether(() => { sendToSink(EVENT); });
+    expect(recorder.calls).toHaveLength(1);
+    expect(await body(0)).toMatchObject({ event: 'tool_page_viewed' });
+  });
+
+  it('sends what was reported before a report failed, and the next event at once', async () => {
+    configure();
+    expect(() => sendTogether(() => { sendToSink(EVENT); throw new Error('no'); })).not.toThrow();
+    sendToSink(EVENT);
+    expect(recorder.calls).toHaveLength(2);
   });
 
   it('does nothing while reporting is disabled', () => {

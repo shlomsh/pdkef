@@ -11,6 +11,7 @@ import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetTrailForTests } from '../lib/documentTrail.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { sinkCaptures } from '../../../test/support/sinkEvents.ts';
 import { installBeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
@@ -102,8 +103,12 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     change({ edits: { ...state.edits, elements: [mark('a'), mark('c', { repeatGroupId: 'a', pageIndex: 1 })] } });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const before = recorder.calls.length;
     document.dispatchEvent(new Event('visibilitychange'));
     hidden.mockRestore();
+    // Both reports of the moment go in one request: a second one is often lost on Chrome on Android.
+    expect(sinkCaptures((await recorder.bodies()).slice(before)).map(({ event }) => event)).toEqual(['tool_left', 'tool_document']);
+    expect(recorder.calls).toHaveLength(before + 1);
     act(() => render(null, root)); // the next page load
     state = { ...state, edits: { ...state.edits, elements: [] } };
     await open(bytes);

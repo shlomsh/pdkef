@@ -1,7 +1,7 @@
 # Redact data view (PDK-281)
 
 What to read from `tool_document` and `tool_browser` ([maintenance-telemetry.md](./maintenance-telemetry.md)), one entry for
-each chart agreed for the Redact dashboard. Not created in PostHog yet. A document is one `distinct_id` of
+each chart of the [Redact dashboard](https://eu.posthog.com/project/346713/dashboard/1251915). A document is one `distinct_id` of
 `tool_document`, a browser one of `tool_browser`. "Own file" is any `source` on `opened` but `practice`,
 `restore` and `recent` (none at all is a file opened from the system's Open with), which leaves out the practice letter and work
 already saved before this began. The per-visit numbers from before counted only `pick`, `drop` and `paste`. A week shows its full rate only after seven more days.
@@ -13,7 +13,6 @@ already saved before this began. The per-visit numbers from before counted only 
 | Main number: finished within 7 days | Funnel, historical trend by week, `tool_document` `opened` (own file) then `finished`, window 7 days |
 | 1. Which step loses them | Funnel steps, `opened` (own file), `used`, `pressed`, `finished`, window 7 days, breakdown `device` |
 | 4. Do people come back | Retention by week, first time, `tool_browser` `opened` (own file) to the same |
-| 7. Which way of hiding | Four funnels, `used` with that `kind` then `finished`, window 7 days; again with `repeated` `true` |
 
 The first weeks of chart 4 take people who knew Redact before for new ones: filter `since` to `first` and `day` for only new ones.
 It counts a return with the same file picked again; the exact count, with another document, needs `properties.document` in SQL.
@@ -56,23 +55,41 @@ FROM (SELECT distinct_id, countIf(properties.stage = 'finished') AS done, countI
 WHERE done = 0 AND own > 0 AND started < now() - INTERVAL 7 DAY GROUP BY stopped ORDER BY stopped
 ```
 
-**5. Does finishing the first one matter.** Came back with another document in the 4 weeks after the first.
+**5. Does finishing the first one matter.** Share that opened another document in each of the 4 weeks after the first. `{filters}` is the chart's own dates, 90 days.
 
 ```sql
-SELECT if(finished > 0, 'Finished their first', 'Did not finish it') AS first_document, count() AS people, round(100 * countIf(others > 0) / count()) AS came_back_percent
-FROM (SELECT e.distinct_id AS person, countIf(e.properties.stage = 'finished' AND e.properties.document = f.doc AND e.timestamp <= f.started + INTERVAL 7 DAY) AS finished,
-    countIf(e.properties.stage = 'opened' AND ifNull(e.properties.source, '') NOT IN ('practice', 'restore', 'recent') AND e.properties.document != f.doc AND e.timestamp > f.started + INTERVAL 1 DAY AND e.timestamp <= f.started + INTERVAL 28 DAY) AS others
-  FROM events AS e JOIN (SELECT distinct_id, argMin(toString(properties.document), timestamp) AS doc, min(timestamp) AS started
-    FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND timestamp >= now() - INTERVAL 85 DAY GROUP BY distinct_id) AS f ON e.distinct_id = f.distinct_id
-  WHERE e.event = 'tool_browser' AND e.timestamp >= now() - INTERVAL 85 DAY AND f.started < now() - INTERVAL 28 DAY GROUP BY person)
-GROUP BY first_document
+SELECT concat('Week ', toString(w)) AS week, if(done, 'Finished their first', 'Did not finish it') AS first_document,
+  round(100 * countIf(arrayExists(t -> t >= started + toIntervalDay(7 * w) AND t < started + toIntervalDay(7 * w + 7), opens)) / count()) AS came_back_percent, count() AS people
+FROM (SELECT started, done, opens, arrayJoin([1, 2, 3, 4]) AS w FROM (
+  SELECT b, min(opened) AS started, argMin(finished, opened) AS done, groupArray(opened) AS opens FROM (
+    SELECT distinct_id AS b, toString(properties.document) AS doc,
+      minIf(timestamp, properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS opened,
+      countIf(properties.stage = 'finished') > 0 AND minIf(timestamp, properties.stage = 'finished') <= opened + toIntervalDay(7) AS finished,
+      countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own
+    FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY b, doc HAVING own > 0)
+  GROUP BY b))
+WHERE started < now() - toIntervalDay(7 * w + 7) GROUP BY w, done ORDER BY w, first_document
 ```
 
-**6. New and returning**, people a week by the month they first used Redact. An id lasts 90 days, so nobody shows as older than that.
+**6. New and returning**, people a week by the month they first used Redact, over 180 days. An id lasts 90 days, so nobody shows as older than that.
 
 ```sql
-SELECT toStartOfWeek(e.timestamp) AS week, toStartOfMonth(f.started) AS first_used, uniq(e.distinct_id) AS people
-FROM events AS e JOIN (SELECT distinct_id, min(timestamp) AS started FROM events WHERE event = 'tool_browser' AND timestamp >= now() - INTERVAL 180 DAY GROUP BY distinct_id) AS f ON e.distinct_id = f.distinct_id
-WHERE e.event = 'tool_browser' AND e.properties.stage = 'opened' AND e.timestamp >= now() - INTERVAL 90 DAY
+SELECT week, formatDateTime(first_month, '%Y-%m') AS first_used, count() AS people
+FROM (SELECT distinct_id, toStartOfMonth(min(timestamp)) AS first_month, arrayJoin(groupUniqArray(toDate(toStartOfWeek(timestamp)))) AS week
+  FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND {filters} GROUP BY distinct_id)
 GROUP BY week, first_used ORDER BY week, first_used
+```
+
+**7. Which way of hiding.** Documents that used each, and the share finished, once or repeated on other pages, over 28 days.
+
+```sql
+SELECT kind AS way_of_hiding, countIf(repeated = 0) AS used_once, round(100 * countIf(repeated = 0 AND done) / nullIf(countIf(repeated = 0), 0)) AS once_finished_percent,
+  countIf(repeated = 1) AS repeated_on_pages, round(100 * countIf(repeated = 1 AND done) / nullIf(countIf(repeated = 1), 0)) AS repeated_finished_percent
+FROM (SELECT d, tupleElement(k, 1) AS kind, tupleElement(k, 2) AS repeated, done FROM (
+  SELECT distinct_id AS d, countIf(properties.stage = 'finished') > 0 AS done,
+    countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own,
+    arrayJoin(arrayMap(x -> tuple(x, if(has(groupUniqArrayIf(toString(properties.kind), properties.stage = 'used' AND toString(properties.repeated) = 'true'), x), 1, 0)),
+      groupUniqArrayIf(toString(properties.kind), properties.stage = 'used'))) AS k
+  FROM events WHERE event = 'tool_document' AND {filters} GROUP BY d) WHERE own > 0)
+GROUP BY kind ORDER BY used_once + repeated_on_pages DESC
 ```

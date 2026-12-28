@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { sendTogether } from '#lib/telemetry/analyticsSink.ts';
 import { reportLeft } from '#lib/telemetry/productAnalytics.ts';
 import { LEFT_STEPS, type LeftStep, type MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import { markBand, stayBand } from '../lib/leftBands.ts';
@@ -27,12 +28,15 @@ function kindOf(elements: readonly RedactElement[]): MarkKind | undefined {
 /**
  * PDK-280: says where the work on the file stood each time the page is hidden, when that changed since the last time.
  * A page being closed is hidden first, so this is also the last word on a file nobody downloaded.
+ * `also` runs on every such change while a file is open, and what it reports goes in the same request.
  */
-export default function useLeftReport(state: RedactState): void {
+export default function useLeftReport(state: RedactState, also: () => void): void {
   const { file } = state.document;
   const { elements } = state.edits;
   const latest = useRef(elements);
   latest.current = elements;
+  const other = useRef(also);
+  other.current = also;
   const reached = useRef<{ file: File | null; step: LeftStep }>({ file: null, step: 'chosen' });
   const sent = useRef({ last: '', count: 0 });
 
@@ -48,7 +52,7 @@ export default function useLeftReport(state: RedactState): void {
     if (!file) return undefined;
     let seenMs = 0;
     let shownAt = document.visibilityState === 'hidden' ? null : performance.now();
-    const onVisibility = () => {
+    const tell = () => {
       if (document.visibilityState !== 'hidden') {
         shownAt ??= performance.now();
         return;
@@ -62,6 +66,10 @@ export default function useLeftReport(state: RedactState): void {
       sent.current = { last: said, count: sent.current.count + 1 };
       reportLeft('redact', left);
     };
+    const onVisibility = () => sendTogether(() => {
+      tell();
+      other.current();
+    });
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [file]);
