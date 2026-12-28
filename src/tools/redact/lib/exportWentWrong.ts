@@ -31,6 +31,7 @@ export function exportFault({ unsolidPages, structure, traces, context }: CheckO
   };
   if (!Object.values(kinds).includes(true)) return null;
   // What an undrawn part is: a picture left behind is a leak, a font is not, and unread content says nothing either way.
+  // Only the first list found on each page is read, so a missing kind proves nothing.
   const undrawn = Object.fromEntries((structure.undrawnKinds ?? []).map((kind) => [`undrawn_${kind}`, true]));
   return new RedactExportWentWrong({ ...kinds, ...undrawn, bytes: savedBytes, pages: context.saved.pages.length, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes });
 }
