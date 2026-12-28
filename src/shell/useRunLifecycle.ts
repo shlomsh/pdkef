@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'preact/hooks';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { reportSavedFileChecks } from '#lib/telemetry/swFileCheckReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
-import { known } from '#lib/telemetry/failed.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 
 /** How big a run is, as far as its tool knows. */
@@ -12,10 +11,8 @@ export type RunSize = { bytes?: number; pages?: number; files?: number };
 class ToolRunStalled extends DocumentError {
   declare readonly limitMs: number;
 
-  constructor({ limitMs, size, tool, status }: { limitMs: number; size: RunSize; tool: string; status: string }) {
-    super('ToolRunStalled', 'a tool run is taking longer than expected', {
-      bytes: known(size.bytes), pages: known(size.pages), ...(size.files ? { files: size.files } : {}), tool, status,
-    }, { limitMs });
+  constructor({ limitMs, size, tool, status }: { limitMs: number; size?: RunSize; tool: string; status: string }) {
+    super('ToolRunStalled', 'a tool run is taking longer than expected', { bytes: 'unknown', pages: 'unknown', ...size, tool, status }, { limitMs });
   }
 }
 
@@ -29,7 +26,7 @@ const isRunning = (status: string | undefined) => status === 'processing' || sta
  * 'done' is a result only when it ends a run. After a Download the tap stays 'done', so a failed rebuild that
  * is built again reads error, then 'done' with nothing delivered (PDK-232).
  */
-export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined, size: RunSize = {}): void {
+export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined, size?: RunSize): void {
   const previousStatusRef = useRef<string | undefined>(undefined);
   const runRef = useRef({ tool: '', status: '', size });
   runRef.current = { tool: analyticsTool ?? '', status: analyticsStatus ?? '', size };

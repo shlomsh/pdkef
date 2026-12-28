@@ -16,9 +16,7 @@ import { errorName } from './errorIdentity.ts';
 import { IGNORED_ERROR_NAMES, dropCause, isPdfLibEncryptedError } from './errorReport.ts';
 
 /** Why it failed: the word that ends the name, which also writes the sentence a reader sees (`OutOfMemory`, out of memory). The first that fits wins. */
-const CAUSES: [word: string, fits: (name: string, cause: string | undefined, message: string) => boolean][] = [
-  // pdf.js could start neither its worker nor the stand-in it falls back to: its code file was out of reach.
-  ['WorkerNotLoaded', (_, __, message) => message.startsWith('Setting up fake worker failed')],
+const CAUSES: [word: string, fits: (name: string, cause: string | undefined) => boolean][] = [
   ['CodeNotLoaded', (_, cause) => cause === 'module_load'],
   ['OutOfMemory', (_, cause) => cause === 'memory'],
   ['FileNotFound', (name) => name === 'NotFoundError'],
@@ -38,7 +36,7 @@ const toError = (thrown: unknown): Error => (thrown instanceof Error ? thrown : 
 
 function named(job: string, error: Error, facts: Facts, ofFile = false): [name: string, what: string, facts: Facts, options: ErrorOptions] {
   const failedWith = errorName(error);
-  const hit = CAUSES.find(([, fits]) => fits(failedWith, dropCause(error), String(error.message)));
+  const hit = CAUSES.find(([, fits]) => fits(failedWith, dropCause(error)));
   // Only a document job knows the missing thing was the file; the store and the page throw the same names.
   const why = ofFile ? hit?.[0] : hit?.[0].replace('File', '');
   const chunk = why === 'CodeNotLoaded' ? chunkFileName(error) : undefined;

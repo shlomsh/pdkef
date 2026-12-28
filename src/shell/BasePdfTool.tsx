@@ -214,7 +214,7 @@ function BasePdfTool({
 
   useFileAccepted({ analyticsTool, hasFiles, file, multiple });
 
-  useRunLifecycle(analyticsTool, analyticsStatus, analytics?.size ?? { bytes: identity?.file?.size });
+  useRunLifecycle(analyticsTool, analyticsStatus, analytics?.size ?? (identity?.file ? { bytes: identity.file.size } : undefined));
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasFiles && fileInputRef.current) {

@@ -91,7 +91,7 @@ describe('draftIdb', () => {
       await saving;
     });
 
-    it('says in the stall report whether another transaction on this page was already open', async () => {
+    it('says in the stall report how many transactions on this page were already open', async () => {
       vi.useFakeTimers();
       const db = { transaction: () => ({ objectStore: () => ({}) }), close: () => {} };
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
@@ -102,8 +102,8 @@ describe('draftIdb', () => {
       await vi.advanceTimersByTimeAsync(10_001);
       const said = vi.mocked(reportError).mock.calls
         .filter(([, , step]) => step === 'stall_idb_tx')
-        .map(([, error]) => (error as unknown as { facts: Record<string, unknown> }).facts.other_tx_open);
-      expect(said).toEqual([false, true]);
+        .map(([, error]) => (error as unknown as { facts: Record<string, unknown> }).facts.busy);
+      expect(said).toEqual([0, 1]);
     });
 
     describe('the allowance grows with what a save puts', () => {

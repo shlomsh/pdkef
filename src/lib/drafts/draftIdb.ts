@@ -172,7 +172,7 @@ function countingStore(store: IDBObjectStore, seen: { writes: number; deletes: n
 }
 
 // Transactions this page has open now: a stall behind one of our own is not a slow disk.
-let openTransactions = 0;
+let open = 0;
 
 // Run a single transaction against the workspace store and resolve with `resultFn`'s
 // value once the transaction commits. Closes the connection afterwards.
@@ -181,9 +181,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
   // A save can be slow on a phone and still commit, so a slow transaction is reported, never failed.
   // At the deadline the report also says how much was written and whether our work had finished (so the commit is slow).
   let workDone = false;
-  const otherOpen = openTransactions > 0;
-  openTransactions += 1;
-  const seen = { writes: 0, deletes: 0, put_bytes: 0 };
+  const seen = { writes: 0, deletes: 0, put_bytes: 0, busy: open++ };
   const t0 = performance.now();
   let stall = { done() {} };
   // Whole MiB the current watch allows for; Infinity once it has reported or the transaction is over, so no later put arms another.
@@ -204,7 +202,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
       () => (first ? ((first = false), t0) : performance.now()),
       () => {
         allowed = Infinity;
-        return { ...seen, work_done: workDone, other_tx_open: otherOpen };
+        return { ...seen, work_done: workDone };
       },
     );
   };
@@ -237,7 +235,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
     allowed = Infinity;
     stall.done();
     db.close();
-    openTransactions -= 1;
+    open--;
   }
 }
 

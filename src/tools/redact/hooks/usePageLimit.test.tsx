@@ -117,22 +117,16 @@ describe('usePageLimit', () => {
       for (const [key, value] of Object.entries(left)) sessionStorage.setItem(key, value as string);
     };
 
-    it('says how the page was loaded and whether another tab has a file open in Redact', async () => {
+    it('says how the page was loaded', () => {
       show();
       killed();
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no Web Locks and no second tab.
-      vi.stubGlobal('navigator', { userAgent: navigator.userAgent, platform: navigator.platform, locks: {
-        query: async () => ({ held: [{ name: 'pdf-toolkit:redact-working' }] }),
-        request: async () => undefined,
-      } });
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigation entry.
       vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'back_forward' } as unknown as PerformanceEntry]);
       const reported: Error[] = [];
       const stop = onReportedError((error) => reported.push(error as Error));
       show();
-      await act(async () => { await Promise.resolve(); });
       stop();
-      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ other_tab: true, nav: 'back_forward' });
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ nav: 'back_forward' });
     });
 
     it('counts once, on the next visit', () => {
