@@ -106,7 +106,8 @@ function sendKept(): void {
 /**
  * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
  * for later instead. `as`: an id to send it under in place of the page load's, and then of the four buckets only
- * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept; never throws.
+ * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept; true inside `sendTogether`
+ * once it is waiting there. Never throws.
  */
 export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
   try {
@@ -162,7 +163,8 @@ export function sendTogether(report: () => void): void {
     if (!config || !events.length) return;
     if (events.length > 1) beacon(config.host, { api_key: config.key, batch: events }, '/batch/');
     else beacon(config.host, events[0]!);
+    sendKept();
   } catch {
-    // expected: the same
+    // expected: telemetry never throws and never blocks a tool
   }
 }

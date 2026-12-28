@@ -242,6 +242,14 @@ describe('sendToSink', () => {
       expect((await body(0)).distinct_id).not.toBe((await body(1)).distinct_id);
     });
 
+    it('sends what was kept after a moment sent together, too', async () => {
+      configure();
+      sendToSink(EVENT);
+      vi.restoreAllMocks();
+      sendTogether(() => { sendToSink(EVENT); sendToSink(EVENT); });
+      expect(recorder.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/batch/', '/i/v0/e/']);
+    });
+
     it('gives each kept event its own id, so two tabs sending it at once count it once', async () => {
       configure();
       const comeOnline = goOffline();
