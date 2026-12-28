@@ -56,7 +56,7 @@ function useExportStall() {
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
   const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean, pages: number) => {
     const has = (type: string) => elements.some((el) => el.type === type);
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, pictures, blur: has('blur') || has('blurStroke'), deleted: has('delete') });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };
