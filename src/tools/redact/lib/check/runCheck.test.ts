@@ -220,6 +220,12 @@ describe('runSavedFileCheck', () => {
     }
   });
 
+  it('names the matching as the stage when matching throws', async () => {
+    const finder = () => { throw new Error('matching failed'); };
+    await expect(run([SECRET], [SECRET], { extraTerms: [{ label: 'Secret', source: 'deleted', finder }] }))
+      .rejects.toMatchObject({ name: expect.stringMatching(/^RedactCheck/), facts: { stage: 'match' } });
+  });
+
   it('still throws when the original fails for another reason, naming the stage', async () => {
     const savedBytes = await buildPdf([SECRET]);
     const { doc, close } = await openOriginal(await buildPdf([SECRET]), PDFJS_WASM_URL);

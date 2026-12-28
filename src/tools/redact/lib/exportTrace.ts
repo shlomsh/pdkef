@@ -3,7 +3,7 @@ import { known } from '#lib/telemetry/failed.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
 
-/** A part of the saved-file check: reading the original, reading the copy, matching words and details, looking at the pages. */
+/** A part of the saved-file check: reading the original, reading the copy, parsing both files for their details and the copy's structure and matching words, looking at the pages. */
 export type CheckPart = 'check_original' | 'check_saved' | 'check_match' | 'check_sight';
 
 /** A step of the save that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw`, a `CheckPart` of the check. */

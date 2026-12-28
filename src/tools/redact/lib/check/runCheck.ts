@@ -256,6 +256,7 @@ async function checkCopy({
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages, savedBytes.byteLength);
+    at.stage = 'match';
     const found = checkSavedFile({ ...context, terms });
     took('check_match');
     at.stage = 'sight';

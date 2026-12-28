@@ -56,6 +56,16 @@ describe('reportSlowSave', () => {
     expect(sent()).toMatchObject([{ name: 'RedactCheckSlow', facts: { t_check: 'le10s', t_check_original: 'le250ms', t_check_saved: 'le4s', t_check_match: 'le1s', t_check_sight: 'le2.5s' } }]);
   });
 
+  it('keeps every fact of the fullest report, which is at the cap on facts', () => {
+    reportSlowSave(save({ load: 20_000, open: 500, draw: 9000, render: 3000, pixels: 1500, encode: 900, blur: 2000, finish: 500, check_original: 200, check_saved: 3000, check_match: 900, check_sight: 2000 }, { pictures: true, deleted: true }), 6100);
+    expect(sent()[0].name).toBe('RedactCodeLoadSlow');
+    expect(Object.keys(sent()[0].facts ?? {})).toEqual([
+      't_total', 't_load', 't_open', 't_draw', 't_render', 't_pixels', 't_encode', 't_blur', 't_finish', 't_check',
+      't_check_original', 't_check_saved', 't_check_match', 't_check_sight', 't_other',
+      'bytes', 'pages', 'covered_pages', 'canvas_mp', 'elements', 'pictures', 'has_blur', 'has_delete', 'asset',
+    ]);
+  });
+
   it('tells a save of half a minute from one of a minute and longer', () => {
     for (const draw of [30_000, 55_000, 60_001]) reportSlowSave(save({ draw }), 0);
     expect(sent().map(({ facts }) => facts?.t_draw)).toEqual(['le30s', 'le60s', 'gt60s']);

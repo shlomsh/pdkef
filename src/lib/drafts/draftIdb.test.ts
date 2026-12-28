@@ -93,17 +93,28 @@ describe('draftIdb', () => {
 
     it('says in the stall report how many transactions on this page were already open', async () => {
       vi.useFakeTimers();
-      const db = { transaction: () => ({ objectStore: () => ({}) }), close: () => {} };
+      const txs: Record<string, unknown>[] = [];
+      const db = { transaction: () => { const tx = { objectStore: () => ({}) } as Record<string, unknown>; txs.push(tx); return tx; }, close: () => {} };
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
       vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
-      void withStore('readwrite', () => 'first');
-      await vi.advanceTimersByTimeAsync(1);
-      void withStore('readonly', () => 'second');
-      await vi.advanceTimersByTimeAsync(10_001);
-      const said = vi.mocked(reportError).mock.calls
+      const said = () => vi.mocked(reportError).mock.calls
         .filter(([, , step]) => step === 'stall_idb_tx')
         .map(([, error]) => (error as unknown as { facts: Record<string, unknown> }).facts.busy);
-      expect(said).toEqual([0, 1]);
+      const first = withStore('readwrite', () => 'first');
+      await vi.advanceTimersByTimeAsync(1);
+      const second = withStore('readonly', () => 'second');
+      await vi.advanceTimersByTimeAsync(10_001);
+      expect(said()).toEqual([0, 1]);
+      const end = () => { for (const tx of txs) (tx.oncomplete as () => void)(); };
+      end();
+      await Promise.all([first, second]);
+      // Once both have ended, a later one is behind nothing.
+      vi.mocked(reportError).mockClear();
+      const third = withStore('readonly', () => 'third');
+      await vi.advanceTimersByTimeAsync(10_001);
+      expect(said()).toEqual([0]);
+      end();
+      await third;
     });
 
     describe('the allowance grows with what a save puts', () => {

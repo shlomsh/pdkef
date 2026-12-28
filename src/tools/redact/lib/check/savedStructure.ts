@@ -100,24 +100,39 @@ function isPictureOnly(doc: PDFDocument, pageIndex: number): boolean {
   return picture instanceof PDFStream && picture.dict.get(N('Subtype')) === N('Image');
 }
 
+/** Each resource dictionary's keys by decoded name, built once: many entries, and many pages, ask the same one. */
+type KeysByName = WeakMap<PDFDict, Map<string, PDFName>>;
+
+function keysByName(cache: KeysByName, dict: PDFDict): Map<string, PDFName> {
+  let keys = cache.get(dict);
+  if (!keys) {
+    keys = new Map(dict.keys().map((key) => [key.decodeText(), key]));
+    cache.set(dict, keys);
+  }
+  return keys;
+}
+
 /** The kind of one `Category/Name` entry of `resources` that nothing draws. */
-function undrawnKind(context: PDFContext, resources: PDFDict, entry: string): UndrawnKind {
+function undrawnKind(context: PDFContext, resources: PDFDict, entry: string, cache: KeysByName): UndrawnKind {
   const slash = entry.indexOf('/');
   const category = entry.slice(0, slash);
   if (category === 'Font') return 'font';
   if (category !== 'XObject') return 'other';
   const dict = categoryDict(context, resources, category);
-  const key = dict?.keys().find((name) => name.decodeText() === entry.slice(slash + 1));
+  const key = dict && keysByName(cache, dict).get(entry.slice(slash + 1));
   const object = key ? context.lookup(dict!.get(key)) : undefined;
   const subtype = object instanceof PDFStream ? object.dict.get(N('Subtype')) : undefined;
   return subtype === N('Image') ? 'image' : subtype === N('Form') ? 'form' : 'other';
 }
 
+/** What the read of the kept pages has seen so far. */
+type Walk = { seen: Set<PDFObject>; flagged: Set<PDFObject>; kinds: Set<UndrawnKind>; names: KeysByName };
+
 /**
  * Whether `resources` list something `contents` never draws, or the contents cannot be read. What kinds are added to
  * `kinds`.
  */
-function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDFObject | undefined, kinds: Set<UndrawnKind>): boolean {
+function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDFObject | undefined, { kinds, names }: Walk): boolean {
   const dict = resources === undefined ? undefined : context.lookup(resources);
   if (!(dict instanceof PDFDict)) return false;
   const used = usedNames(context, contents, dict);
@@ -126,7 +141,7 @@ function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDF
     return true;
   }
   const undrawn = undrawnNames(context, dict, used);
-  for (const entry of undrawn) kinds.add(undrawnKind(context, dict, entry));
+  for (const entry of undrawn) kinds.add(undrawnKind(context, dict, entry, names));
   return undrawn.length > 0;
 }
 
@@ -135,11 +150,11 @@ function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDF
  * resource nothing there draws. `walk` is shared across pages: what another
  * page reached was read then, and what it flagged flags this page too.
  */
-function carriesUndrawn(doc: PDFDocument, pageIndex: number, walk: { seen: Set<PDFObject>; flagged: Set<PDFObject>; kinds: Set<UndrawnKind> }): boolean {
-  const { seen, flagged, kinds } = walk;
+function carriesUndrawn(doc: PDFDocument, pageIndex: number, walk: Walk): boolean {
+  const { seen, flagged } = walk;
   const { context } = doc;
   const { node } = doc.getPage(pageIndex);
-  if (listsUndrawn(context, pageContentStreams(context, node), node.Resources(), kinds)) return true;
+  if (listsUndrawn(context, pageContentStreams(context, node), node.Resources(), walk)) return true;
   const stack: PDFObject[] = node.entries().filter(([key]) => key !== N('Parent')).map(([, value]) => value);
   while (stack.length > 0) {
     const value = stack.pop()!;
@@ -152,7 +167,7 @@ function carriesUndrawn(doc: PDFDocument, pageIndex: number, walk: { seen: Set<P
       // Another page is read on its own.
       if (isPageNode(dict)) continue;
       const contents = ownContents(context, obj as PDFStream | PDFDict);
-      if (contents && listsUndrawn(context, contents, dict.get(N('Resources')), kinds)) {
+      if (contents && listsUndrawn(context, contents, dict.get(N('Resources')), walk)) {
         flagged.add(obj);
         return true;
       }
@@ -198,7 +213,7 @@ export function readSavedStructure(doc: PDFDocument, coveredPages: readonly numb
   const pageCount = doc.getPageCount();
   const covered = new Set(coveredPages.filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount));
   const notOnlyPicture = [...covered].filter((pageIndex) => !isPictureOnly(doc, pageIndex)).sort((a, b) => a - b);
-  const walk = { seen: new Set<PDFObject>(), flagged: new Set<PDFObject>(), kinds: new Set<UndrawnKind>() };
+  const walk: Walk = { seen: new Set(), flagged: new Set(), kinds: new Set(), names: new WeakMap() };
   const undrawnParts = covered.size === 0 ? [] : doc.getPages().map((_, i) => i).filter((i) => !covered.has(i) && carriesUndrawn(doc, i, walk));
   const formParts = covered.size === 0 ? [] : unshownFormParts(doc, covered);
   const undrawnKinds = walk.kinds.size > 0 ? { undrawnKinds: [...walk.kinds].sort() } : {};
