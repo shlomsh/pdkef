@@ -13,6 +13,7 @@ import { MAX_CANVAS_AREA, RASTER_SCALE, RASTER_JPEG_QUALITY } from '#editor/adap
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { EVERY_PLACE, pageWithWordsEverywhere, placesStillIn } from '../../../test/support/pdfWordsEverywhere.js';
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's canvas holds no pixels, so what each blur is asked for is the evidence; blurPixels.test.ts blurs real ones.
 vi.mock('./blurPixels.ts', () => ({ blurPixels: vi.fn() }));
@@ -120,7 +121,7 @@ describe('redactPdf library integration with real fixtures', () => {
             return target[prop];
           }
           if (prop === 'getTransform') {
-            return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+            return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, invertSelf() { return this; } });
           }
           if (prop === 'fillRect') {
             return () => {
@@ -220,6 +221,29 @@ describe('redactPdf library integration with real fixtures', () => {
     const details = await getPdfDocDetails(blob);
     expect(details.pageCount).toBe(5);
     expect(details.pageTexts).toEqual(['11', '12', '13', '', '15']);
+  });
+
+  // The picture is all that is saved of what a covered page holds. The box misses some of the words on purpose: they go too.
+  // The file's own details (title, attached files) are kept and listed for the person: exportTraces.test.js.
+  it.each([
+    ['a blur box', { type: 'blur', left: 10, top: 10, width: 60, height: 20 }],
+    ['a blur brush stroke', { type: 'blurStroke', left: 10, top: 10, width: 60, height: 20, points: [[20, 20], [60, 20]], sizePt: 40, strength: 'light' }],
+    ['a blackout box', { type: 'blackout', left: 10, top: 10, width: 60, height: 20, color: '#000000' }],
+    ['a whiteout box', { type: 'whiteout', left: 10, top: 10, width: 60, height: 20, color: '#ffffff' }],
+  ])('leaves nothing behind %s: no text, layer, picture, comment or field', async (_, element) => {
+    const source = await pageWithWordsEverywhere();
+    expect(await placesStillIn(source), 'the search finds every word that was put in').toEqual(EVERY_PLACE);
+
+    const { blob } = await redactPdf(source, [{ id: 'r1', pageIndex: 0, ...element }]);
+    const saved = new Uint8Array(await blob.arrayBuffer());
+    expect(await placesStillIn(saved)).toEqual([]);
+
+    const doc = await PDFDocument.load(saved);
+    const { node } = doc.getPage(0);
+    const pictures = node.Resources().lookup(PDFName.of('XObject'), PDFDict);
+    expect(pictures.keys(), 'one picture is the whole page').toHaveLength(1);
+    expect(node.lookup(PDFName.of('Annots'))?.size() ?? 0, 'no comment or field').toBe(0);
+    expect(doc.catalog.has(PDFName.of('OCProperties')), 'no layers').toBe(false);
   });
 
   // num-5.pdf's pages render at 500x500px at the export's scale of 2.5, so a
