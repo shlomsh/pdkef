@@ -127,6 +127,16 @@ describe('COLOURS_READ', () => {
   });
 });
 
+describe('BLUR_BASES_READ', () => {
+  it('fills in a waiting blur without an edit', () => {
+    const before = run(fresh(), addCommit([{ ...box('a'), type: 'blur', blurBasis: 'unread' } as RedactElement]));
+    const s = redactReducer(before, { type: 'BLUR_BASES_READ', bases: new Map([['a', 4]]) });
+    expect(s.edits.elements[0]).toMatchObject({ blurBasis: 4 });
+    expect(s.edits.documentRevision).toBe(before.edits.documentRevision);
+    expect(redactReducer(s, { type: 'BLUR_BASES_READ', bases: new Map([['a', 9]]) })).toBe(s);
+  });
+});
+
 describe('EDIT_COMMITTED', () => {
   it('add appends the elements, logs one entry, clears the future and advances the revision', () => {
     const s = run(fresh(), addCommit([box('a')]));

@@ -34,6 +34,7 @@ import type { BrushSettings } from '../components/BrushControls.tsx';
 import type { FinishPhase } from '../lib/finishState.ts';
 import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import { hasUnreadColour } from '../lib/unreadColour.ts';
+import { withBases } from '../lib/blurBasis.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
 import { placesAfter, quietAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
 import { askAfter, type SaveAsking } from '../lib/saveAsk.ts';
@@ -214,6 +215,8 @@ export type RedactAction =
   | ({ type: 'EDIT_COMMITTED' } & EditCommit<RedactElement>)
   /** Colours read from their page for whiteouts placed before it was drawn (unreadColour.ts), by element id. */
   | { type: 'COLOURS_READ'; colours: ReadonlyMap<string, string> }
+  /** What blur boxes placed before their page was drawn are a share of (blurBasis.ts), by element id. */
+  | { type: 'BLUR_BASES_READ'; bases: ReadonlyMap<string, number | null> }
   | { type: 'PLACE_REMOVED'; entry: PlaceHistoryEntry }
   | { type: 'DETAIL_EDITED'; id: string; edit: DetailEdit }
   | { type: 'DETAIL_RESTORED'; id: string }
@@ -560,6 +563,10 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
       };
     }
     case 'COLOURS_READ': return withColours(state, action.colours);
+    case 'BLUR_BASES_READ': {
+      const elements = withBases(state.edits.elements, action.bases);
+      return elements === state.edits.elements ? state : withEdits(state, { elements: [...elements] });
+    }
     case 'PLACE_REMOVED':
       return {
         ...state,

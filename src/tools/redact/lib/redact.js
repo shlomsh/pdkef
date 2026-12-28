@@ -20,6 +20,8 @@ import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
+import { readBases, withBases } from './blurBasis.ts';
+import { blurBasisUnder } from './blurBasisUnder.ts';
 import { withPage } from './withPage.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
@@ -192,13 +194,15 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
 export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace) {
   const colours = readColours(/** @type {readonly RedactElement[]} */ (pageElements), (element) => sampleRingColor(canvas, element) ?? '#ffffff');
   if (colours.size > 0) onColours?.(colours);
+  // A blur on a page never drawn on screen is measured here too, before anything covers the page.
+  const boxes = withBases(/** @type {readonly RedactElement[]} */ (pageElements), readBases(/** @type {readonly RedactElement[]} */ (pageElements), (_page, box) => blurBasisUnder(canvas, box)));
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
 
   // Each type owns the instruction it contributes to this destructive,
   // page-scoped flatten pass. The registry makes the type decision; this
   // module intentionally only owns PDF-wide canvas/raster orchestration.
-  const instructions = /** @type {readonly RedactElement[]} */ (pageElements).map((element) =>
+  const instructions = boxes.map((element) =>
     /** @type {ElementDefinition} */ (getElementDefinition(/** @type {EditorElement['type']} */ (element.type))).serialize(/** @type {EditorElement} */ (colours.has(element.id) ? { ...element, color: colours.get(element.id) } : element), /** @type {SerializeContext} */ ({ redaction: true })),
   );
 

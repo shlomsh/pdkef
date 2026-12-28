@@ -6,12 +6,12 @@ import { readColours } from '../lib/unreadColour.ts';
 import type { RedactAction } from '../state/redactState.ts';
 import { pageCanvas } from '../lib/pageCanvas.ts';
 import { blurBasisUnder } from '../lib/blurBasisUnder.ts';
-import type { MeasureBasis } from '../lib/blurBasis.ts';
+import { readBases, type MeasureBasis } from '../lib/blurBasis.ts';
 
 /**
  * RED-51: the page's colour just outside a box, read from that page's canvas. PDK-165: only a page that has been drawn can
  * be read, so a box placed on one that has not gets its colour here, as soon as the page is drawn.
- * `measureBasis` reads how tall the words under a box are from the same canvas, for a blur's strength.
+ * `measureBasis` reads how tall the words under a box are from the same canvas, for a blur's strength, and waits for the page the same way.
  */
 export default function usePageColours({ elements, dispatch, pageWrapperRefs }: {
   elements: readonly RedactElement[];
@@ -31,6 +31,8 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
   const readWaiting = () => {
     const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));
     if (colours.size > 0) dispatch({ type: 'COLOURS_READ', colours });
+    const bases = readBases(elementsRef.current, measureBasis);
+    if (bases.size > 0) dispatch({ type: 'BLUR_BASES_READ', bases });
   };
   useEffect(readWaiting, [elements]);
 

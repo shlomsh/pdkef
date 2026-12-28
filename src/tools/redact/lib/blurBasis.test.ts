@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blurBasisChanges, withBlurBasis } from './blurBasis.ts';
+import { blurBasisChanges, readBases, withBases, withBlurBasis } from './blurBasis.ts';
 import type { RedactBoxElement } from './redactElements.ts';
 
 const blur = { id: 'b', type: 'blur', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, strength: 0.22, blurBasis: 2 } as RedactBoxElement;
@@ -23,8 +23,8 @@ describe('blurBasisChanges', () => {
     expect(blurBasisChanges({ ...blur, blurBasis: null } as RedactBoxElement, { top: 40 }, measure)).toEqual({ blurBasis: 5 });
   });
 
-  it('keeps the basis it had on a page that is not drawn', () => {
-    expect(blurBasisChanges(blur, { top: 40 }, () => undefined)).toEqual({});
+  it('waits on a page that is not drawn, and never keeps the old place\'s basis', () => {
+    expect(blurBasisChanges(blur, { top: 40 }, () => undefined)).toEqual({ blurBasis: 'unread' });
   });
 
   it('leaves a box saved before boxes had a basis, and other kinds, as they are', () => {
@@ -42,8 +42,20 @@ describe('withBlurBasis', () => {
     expect(withBlurBasis(blur, () => null)).toMatchObject({ blurBasis: null });
   });
 
-  it('leaves a copy on a page not drawn yet, a brush copy and other kinds as they came', () => {
-    expect(withBlurBasis(blur, () => undefined)).toBe(blur);
+  it('waits for a page not drawn yet, and leaves a brush copy and other kinds as they came', () => {
+    expect(withBlurBasis(blur, () => undefined)).toMatchObject({ blurBasis: 'unread' });
     for (const other of [{ ...blur, roundEnds: [0.1, 0.1] }, { ...blur, type: 'blackout' }] as RedactBoxElement[]) expect(withBlurBasis(other, measure)).toBe(other);
+  });
+});
+
+describe('readBases and withBases', () => {
+  const waiting = { ...blur, id: 'w', blurBasis: 'unread' } as RedactBoxElement;
+  it('fill in only the boxes that wait, once their page is drawn', () => {
+    const bases = readBases([blur, waiting], measure);
+    expect([...bases]).toEqual([['w', 5]]);
+    expect(withBases([blur, waiting], bases)).toEqual([blur, { ...waiting, blurBasis: 5 }]);
+    expect(readBases([waiting], () => undefined).size).toBe(0);
+    const settled = [blur];
+    expect(withBases(settled, new Map([[blur.id, 9]]))).toBe(settled);
   });
 });
