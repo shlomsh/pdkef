@@ -106,7 +106,7 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
   dispatch({ type: 'EXPORT_MADE', copy: made });
   progress.reset();
   const checkStarted = performance.now();
-  const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
+  const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); }, trace.checked);
   const tookMs = performance.now() - checkStarted;
   if (!isCurrent()) return null;
   settle();

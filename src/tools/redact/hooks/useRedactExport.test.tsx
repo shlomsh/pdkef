@@ -16,6 +16,7 @@ import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { reportSlowSave } from '../lib/slowSave.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
@@ -25,6 +26,7 @@ vi.mock('../lib/buildRedactedFile.ts', { spy: true });
 vi.mock('../lib/exportTrace.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('../lib/slowSave.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 
@@ -486,7 +488,8 @@ describe('useRedactExport progress (PDK-171)', () => {
       return new Blob(['%PDF-redacted'], { type: 'application/pdf' });
     });
     // PDK-179: the check that follows reports on the same ticker, per page too.
-    api.checkGate.check = async (_blob, onProgress) => {
+    api.checkGate.check = async (_blob, onProgress, onPart) => {
+      onPart?.('check_saved', 5);
       for (let i = 1; i <= 300; i++) onProgress(i / 300);
       return 'clean';
     };
@@ -496,5 +499,7 @@ describe('useRedactExport progress (PDK-171)', () => {
     // Start, saved, check started, delivered (and the colours read, when the build reports them): never one per page.
     expect(seen.length).toBeLessThan(8);
     expect(api.progress.get()).toBe(1);
+    // PDK-249: the check's own parts reach the slow-save report.
+    expect(vi.mocked(reportSlowSave).mock.lastCall?.[0].ms).toMatchObject({ check_saved: 5 });
   });
 });

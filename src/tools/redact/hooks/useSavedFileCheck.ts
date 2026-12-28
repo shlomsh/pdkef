@@ -109,7 +109,7 @@ export default function useSavedFileCheck({
   }, [saved]);
 
   useEffect(() => {
-    const check: CheckRun = async (blob, onProgress) => {
+    const check: CheckRun = async (blob, onProgress, onPart) => {
       const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, uncounted, skipped } = latest.current;
       if (!pdfDocument || !heldBytes) {
         // A picture holds no PDF bytes and has no check to run.
@@ -138,7 +138,7 @@ export default function useSavedFileCheck({
       try {
         const { runSavedFileCheck } = await import('../lib/check/runCheck.ts');
         stage = 'run';
-        const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure, onProgress });
+        const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure, onProgress, onPart });
         if (!current()) return 'unchecked';
         stage = 'verdict';
         const asks = undecided(outcome, uncounted, skipped);

@@ -1,11 +1,10 @@
 /**
  * A save that finished but took long, reported like a failure so the name alone says which step was slow.
- * memory_gb, browser_version, build and device, OS and browser already travel on every report.
+ * memory_gb, cores, browser_version, build and device, OS and browser already travel on every report.
  */
 import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { coresBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
@@ -64,10 +63,9 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   // What is left of the drawing once its timed parts are taken out: opening each page, painting the boxes and colours, embedding the pictures.
   const other = ms.draw === undefined || ms.render === undefined ? undefined
     : ms.draw - ms.render - (ms.pixels ?? 0) - (ms.encode ?? 0) - (ms.blur ?? 0);
-  const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
-    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check'] as const)
+    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check', 'check_original', 'check_saved', 'check_match', 'check_sight'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     ...(other === undefined ? {} : { t_other: stageBand(other) }),
     bytes: save.bytes,
@@ -78,6 +76,5 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     pictures: save.pictures,
     has_blur: save.blur,
     has_delete: save.deleted,
-    ...(typeof cores === 'number' && cores > 0 ? { cores: coresBand(cores) } : {}),
   }), 'slow_save');
 }
