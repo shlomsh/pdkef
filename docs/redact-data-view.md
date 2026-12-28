@@ -122,3 +122,20 @@ SELECT toDate(toStartOfWeek(timestamp)) AS week, toString(properties.device) AS 
 FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters}
 GROUP BY week, device ORDER BY week, device
 ```
+
+**On phones: who finished, and how much did the others do first**, people over 28 days. Marks are the most a person had when leaving any document;
+a mark repeated on other pages is one. "Unknown" is a person who marked and whose `left` never arrived ([maintenance-telemetry.md](./maintenance-telemetry.md)), never a zero.
+
+```sql
+SELECT multiIf(done > 0, '1 Finished', last > now() - toIntervalHour(1), '8 May still be working', length(kinds) = 0, '2 Left without marking', most = 0, '7 Marked, how much is unknown',
+    most = 1, '3 Marked, then removed it', most = 2, '4 Left after 1 mark', most = 3, '5 Left after 2 to 5 marks', '6 Left after 6 or more marks') AS what_happened,
+  multiIf(length(kinds) = 0, 'No element', length(kinds) = 1, 'One type of element', 'Several types') AS elements, count() AS people
+FROM (SELECT b.person AS person, sum(d.done) AS done, max(d.last) AS last, max(d.most) AS most, arrayDistinct(arrayFlatten(groupArray(d.kinds))) AS kinds
+  FROM (SELECT distinct_id AS person, toString(properties.document) AS doc FROM events WHERE event = 'tool_browser' AND properties.device = 'phone' AND {filters} GROUP BY person, doc
+    HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0) AS b
+  JOIN (SELECT distinct_id AS doc, countIf(properties.stage = 'finished') AS done, max(timestamp) AS last, groupUniqArrayIf(toString(properties.kind), properties.stage = 'used') AS kinds,
+      max(if(properties.stage = 'left', indexOf(['0', '1', '2_5', '6_20', 'over_20'], toString(properties.marks)), 0)) AS most
+    FROM events WHERE event = 'tool_document' AND properties.device = 'phone' AND {filters} GROUP BY distinct_id) AS d ON b.doc = d.doc
+  GROUP BY person)
+GROUP BY what_happened, elements ORDER BY what_happened, elements
+```
