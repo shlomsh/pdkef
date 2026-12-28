@@ -113,3 +113,12 @@ FROM (SELECT d, tupleElement(k, 1) AS kind, tupleElement(k, 2) AS repeated, done
   FROM events WHERE event = 'tool_document' AND {filters} GROUP BY d) WHERE own > 0)
 GROUP BY kind ORDER BY used_once + repeated_on_pages DESC
 ```
+
+**Phone people or desktop people**, each browser once a week, over 180 days. Someone who uses both counts on each side: a phone and a computer
+cannot be linked, so a person who starts on one and finishes on the other reads as an unfinished phone document and a new desktop one.
+
+```sql
+SELECT toDate(toStartOfWeek(timestamp)) AS week, concat(upper(substring(toString(properties.device), 1, 1)), substring(toString(properties.device), 2)) AS device, uniq(distinct_id) AS people
+FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters}
+GROUP BY week, device ORDER BY week, device
+```
