@@ -152,8 +152,8 @@ sections:
   - sketch: 'grid'
     icon: 'Droplets'
     iconPos: 'br'
-    kicker: 'Use case: soften visual detail'
-    heading: 'Blur keeps the shape and context of an area'
+    kicker: 'Use case: hide it softly'
+    heading: 'Blur hides an area without a hard box'
     blocks:
       - kind: 'prose'
         text: >-
@@ -169,7 +169,7 @@ sections:
         width: 1000
         height: 240
         caption: >-
-          <strong>Blur on its light setting: you can see a number was there, not read it.</strong>
+          <strong>Blur on its light setting: you can see something was there, and nobody can read it.</strong>
           The box stays adjustable in the editor and is baked into the page on Download.
         wipe: true
       - kind: 'prose'
@@ -196,7 +196,7 @@ sections:
       - kind: 'prose'
         text: >-
           Blur hides as completely as Blackout does; the difference is how it looks. Choose the result that fits
-          your document: softened context with Blur, an explicit solid cover with Blackout, a clean
+          your document: a soft smudge with Blur, an explicit solid cover with Blackout, a clean
           patch with Whiteout, or actual element removal with Delete.
   - variant: 'highlight'
     sketch: 'arcs'

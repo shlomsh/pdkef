@@ -32,8 +32,8 @@ subhead: >-
 ariaLabel: 'Alat blur dan sensor PDF'
 aboutHeading: 'Cara blur, menghitamkan, menutupi dengan Tipe-X, atau menghapus isi PDF'
 aboutLead: >-
-  Pilih hasil yang Anda inginkan. Blur menutupinya dengan sapuan
-  yang lembut, Hitamkan menutupinya dengan warna hitam pekat, dan Tipe-X menutupinya
+  Pilih hasil yang Anda inginkan. Blur menutupi isi di bawah kotak
+  dengan sapuan yang lembut, Hitamkan menutupinya dengan warna hitam pekat, dan Tipe-X menutupinya
   dengan kotak putih yang bersih. Ketiganya bekerja pada PDF ketikan maupun
   hasil pindai. Halaman yang memiliki salah satu kotak ini disimpan sebagai
   gambar saat diunduh, jadi sensornya permanen: tidak ada teks tersembunyi di
@@ -69,7 +69,7 @@ faq:
       atas teks. Sesuaikan kotaknya, lalu pilih Unduh. Tanpa daftar, tanpa
       unggah, tanpa tanda air. Halaman dengan kotak blur disimpan sebagai
       gambar. Kata-katanya hilang permanen, sama seperti Hitamkan: blurnya
-      dibuat-buat, bukan dibuat dari teks Anda.
+      dibuat dari coretan buatan, bukan dari teks Anda.
   - question: 'Bagaimana cara menghitamkan teks di PDF secara gratis?'
     answer: >-
       Buka PDF Anda, pilih Hitamkan, lalu gambar kotak di atas seluruh kata,

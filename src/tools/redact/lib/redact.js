@@ -15,7 +15,8 @@ import { dropUnreachable } from './reachability.js';
 import { copyKeptPages } from '#editor/adapters/pdf/keptPages.ts';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
-import { fillShape, paintMadeUpBlurs, shapeOn } from './madeUpBlur.ts';
+import { pageForColours, paintMadeUpBlurs, paintSolid, releaseCanvas, shapeOn } from './madeUpBlur.ts';
+import { followsPage } from '#editor-ui/whiteout/pageColor.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
@@ -53,6 +54,26 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
 }
 
 /**
+ * The colours the page gives its whiteouts: those that have none yet (PDK-165), and those beside a blur, whose colour was
+ * read on screen from a page that still shows the words (madeUpBlur.ts, pageForColours).
+ * @param {HTMLCanvasElement} canvas
+ * @param {readonly RedactElement[]} elements
+ * @param {number} scale
+ */
+function coloursOnPage(canvas, elements, scale) {
+  const blurs = elements.filter((el) => el.type === 'blur' || el.type === 'blurStroke');
+  const following = elements.filter((el) => el.type !== 'delete' && followsPage(el));
+  const beside = pageForColours(canvas, /** @type {import('./madeUpBlur.ts').Cover[]} */ (following), blurs, scale);
+  const colours = readColours(elements, (element) => (beside?.again.has(element.id) ? null : sampleRingColor(canvas, element) ?? '#ffffff'));
+  if (!beside) return colours;
+  for (const element of following) {
+    if (beside.again.has(element.id)) colours.set(element.id, sampleRingColor(beside.copy, /** @type {import('#editor-ui/whiteout/pageColor.ts').PercentBox} */ (element)) ?? '#ffffff');
+  }
+  releaseCanvas(beside.copy);
+  return colours;
+}
+
+/**
  * Paints the page's redaction boxes onto its rendered canvas. A whiteout placed before its page was ever drawn has no
  * colour yet (PDK-165): it is read here, before anything covers the page, and passed to `onColours`.
  * @param {CanvasRenderingContext2D} ctx
@@ -63,10 +84,10 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
  * @param {import('./exportTrace.ts').ExportTrace} [trace]
  */
 export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace) {
-  const colours = readColours(/** @type {readonly RedactElement[]} */ (pageElements), (element) => sampleRingColor(canvas, element) ?? '#ffffff');
-  if (colours.size > 0) onColours?.(colours);
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
+  const colours = coloursOnPage(canvas, /** @type {readonly RedactElement[]} */ (pageElements), scale);
+  if (colours.size > 0) onColours?.(colours);
 
   // Each type owns the instruction it contributes to this destructive,
   // page-scoped flatten pass. The registry makes the type decision; this
@@ -79,9 +100,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
   const solids = placed.filter(({ kind }) => kind !== 'blur');
   const paintSolids = () => {
     for (const { element } of solids) {
-      ctx.fillStyle = element.color || '#000000';
-      ctx.strokeStyle = ctx.fillStyle;
-      fillShape(ctx, shapeOn(element, viewport, scale));
+      paintSolid(ctx, shapeOn(element, viewport, scale), element.color || '#000000');
     }
   };
 

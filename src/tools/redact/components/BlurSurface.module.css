@@ -5,6 +5,11 @@
   pointer-events: none;
 }
 
+/* Under the paint: what a box shows until its page is drawn. */
+.box {
+  background: color-mix(in srgb, var(--color-text) 20%, var(--color-surface));
+}
+
 /* The box's own thin edge, over the paint, so the paint stays exactly as large as the box. */
 .box::after {
   position: absolute;

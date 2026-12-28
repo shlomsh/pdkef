@@ -117,13 +117,15 @@ describe('loading a file', () => {
 describe('COLOURS_READ', () => {
   const waiting = { ...box('a'), type: 'whiteout', colorMode: 'auto', color: undefined } as RedactElement;
   it('fills in a colour that was not read yet, without an edit: no history, and a saved export stays good', () => {
-    const before = run(fresh(), addCommit([waiting, { ...waiting, id: 'b', color: '#111111' } as RedactElement]), { type: 'EXPORT_MADE', copy: { blob, name: 'x' } });
+    const before = run(fresh(), addCommit([waiting, { ...waiting, id: 'b', color: '#111111', colorMode: 'custom' } as RedactElement]), { type: 'EXPORT_MADE', copy: { blob, name: 'x' } });
     const s = redactReducer(before, { type: 'COLOURS_READ', colours: new Map([['a', '#fafafa'], ['b', '#fafafa'], ['gone', '#fafafa']]) });
     expect(s.edits.elements.map((el) => (el as { color?: string }).color)).toEqual(['#fafafa', '#111111']);
     expect(s.edits.documentRevision).toBe(before.edits.documentRevision);
     expect(s.edits.history).toBe(before.edits.history);
     expect(s.save).toBe(before.save);
-    expect(redactReducer(s, { type: 'COLOURS_READ', colours: new Map([['a', '#000000']]) })).toBe(s);
+    expect(redactReducer(s, { type: 'COLOURS_READ', colours: new Map([['a', '#fafafa']]) })).toBe(s);
+    // Beside a blur the download reads a colour again, and the screen shows what was saved.
+    expect(redactReducer(s, { type: 'COLOURS_READ', colours: new Map([['a', '#000000']]) }).edits.elements[0]).toMatchObject({ color: '#000000' });
   });
 });
 

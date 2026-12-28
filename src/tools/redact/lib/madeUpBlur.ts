@@ -55,7 +55,7 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
  * box, a box with the round ends of a brush copy, or a round-capped stroke. A stroke of one spot is a filled disc,
  * so a tap is a dot whatever the canvas implementation does with zero-length lines.
  */
-export function fillShape(ctx: CanvasRenderingContext2D, { x, y, w, h, stroke, roundEnds }: CoverShape): void {
+function fillShape(ctx: CanvasRenderingContext2D, { x, y, w, h, stroke, roundEnds }: CoverShape): void {
   if (stroke) {
     const { points, diameter } = stroke;
     const [fx, fy] = points[0];
@@ -83,23 +83,48 @@ export function fillShape(ctx: CanvasRenderingContext2D, { x, y, w, h, stroke, r
   }
 }
 
+/**
+ * Paints a Blackout or Whiteout. A box ends on whole pixels, rounded outwards: a pixel it covered only in part would keep
+ * a share of what was there.
+ */
+export function paintSolid(ctx: CanvasRenderingContext2D, shape: CoverShape, color: string): void {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  fillShape(ctx, shape.stroke || shape.roundEnds ? shape : onWholePixels(shape));
+}
+
+function onWholePixels({ x, y, w, h }: Box): CoverShape {
+  const [left, top] = [Math.floor(x), Math.floor(y)];
+  return { x: left, y: top, w: Math.ceil(x + w) - left, h: Math.ceil(y + h) - top, stroke: null };
+}
+
 /** How far past its edge a cover is emptied, so no pixel its soft edge touches keeps a share of what was there. */
 const EDGE_PX = 1.5;
 
-/** Empties a cover's spot: every pixel it touches becomes transparent. */
-export function emptyShape(ctx: CanvasRenderingContext2D, shape: CoverShape): void {
-  const { x, y, w, h, stroke } = shape;
-  if (!stroke) {
-    const [left, top] = [Math.floor(x), Math.floor(y)];
-    ctx.clearRect(left, top, Math.ceil(x + w) - left, Math.ceil(y + h) - top);
+/** Empties a cover's spot: every pixel it touches becomes transparent. `more` widens it, on a copy smaller than the page. */
+function emptyShape(ctx: CanvasRenderingContext2D, shape: CoverShape, more = 0): void {
+  if (!shape.stroke) {
+    const { x, y, w, h } = onWholePixels({ x: shape.x - more, y: shape.y - more, w: shape.w + 2 * more, h: shape.h + 2 * more });
+    ctx.clearRect(x, y, w, h);
     return;
   }
   ctx.save();
-  ctx.globalCompositeOperation = 'destination-out';
+  cut(ctx, widened(shape, EDGE_PX + more), 'destination-out');
+  ctx.restore();
+}
+
+/** The shape with room for its soft edge: a stroke's brush wider by `by` on every side, a box out to whole pixels. */
+function widened(shape: CoverShape, by: number): CoverShape {
+  const { stroke } = shape;
+  return stroke ? { ...shape, stroke: { ...stroke, diameter: stroke.diameter + 2 * by } } : onWholePixels(shape);
+}
+
+/** Takes the shape out of what is drawn ('destination-out'), or everything but the shape ('destination-in'). */
+function cut(ctx: CanvasRenderingContext2D, shape: CoverShape, how: 'destination-out' | 'destination-in'): void {
+  ctx.globalCompositeOperation = how;
   ctx.fillStyle = '#000000';
   ctx.strokeStyle = '#000000';
-  fillShape(ctx, { ...shape, stroke: { ...stroke, diameter: stroke.diameter + 2 * EDGE_PX } });
-  ctx.restore();
+  fillShape(ctx, shape);
 }
 
 /**
@@ -155,14 +180,25 @@ function paperAround({ data }: ImageData): number | null {
   return alike / total >= PAPER_SHARE ? middle : null;
 }
 
-/** A finished blur and where it goes on the page. `under` is what to lay beneath its soft edges. Release both. */
-interface MadeUpBlur { blurred: HTMLCanvasElement; under: HTMLCanvasElement; x: number; y: number; width: number; height: number }
+/** A finished blur and where it goes on the page. `under` is what to lay beneath its soft edges, a little larger. Release both. */
+interface MadeUpBlur { blurred: HTMLCanvasElement; under: HTMLCanvasElement; x: number; y: number }
+
+/** Any mark on a page, as this module reads it. */
+export interface Cover { id: string; type: string; left: number; top: number; width: number; height: number; color?: string }
+const isBlur = (cover: Cover) => cover.type === 'blur' || cover.type === 'blurStroke';
 
 /**
  * The blur for one cover, cut to its shape. `page` is the whole page's canvas; the covered spot is emptied on a copy
- * before anything is read from it, so `page` may still hold it.
+ * before anything is read from it, so `page` may still hold it. `others` are the page's other covers, where `page` does not
+ * show them yet: a blur is made from the page as it will be saved, never from words another cover hides. `size` makes it
+ * smaller than the page, for the screen: x and y stay the page's, and the canvases are that much smaller.
  */
-export function madeUpBlur(page: HTMLCanvasElement, element: BlurCover, scale: number, strength: BlurStrength | undefined = element.strength, trace?: ExportTrace): MadeUpBlur {
+export function madeUpBlur(page: HTMLCanvasElement, element: BlurCover, scale: number, { strength = element.strength, others = [], size = 1, trace }: {
+  strength?: BlurStrength;
+  others?: readonly Cover[];
+  size?: number;
+  trace?: ExportTrace;
+} = {}): MadeUpBlur {
   const shape = shapeOn(element, page, scale);
   const lineHeight = shape.stroke ? shape.stroke.diameter : shape.h;
   const radius = blurRadiusPx(strength, lineHeight, scale);
@@ -173,17 +209,24 @@ export function madeUpBlur(page: HTMLCanvasElement, element: BlurCover, scale: n
   const width = Math.max(1, Math.min(page.width, Math.ceil(shape.x + shape.w + margin)) - x);
   const height = Math.max(1, Math.min(page.height, Math.ceil(shape.y + shape.h + margin)) - y);
 
-  const blurred = newCanvas(width, height);
+  const [w, h] = [Math.ceil(width * size), Math.ceil(height * size)];
+  const blurred = newCanvas(w, h);
   const ctx = contextOf(blurred);
   // A browser that draws on the graphics card does the waiting here, for the page and for its pixels.
   const readStarted = performance.now();
-  ctx.drawImage(page, x, y, width, height, 0, 0, width, height);
-  ctx.setTransform(1, 0, 0, 1, -x, -y);
-  emptyShape(ctx, shape);
-  const paper = paperAround(ctx.getImageData(0, 0, width, height));
+  ctx.setTransform(size, 0, 0, size, -x * size, -y * size);
+  ctx.drawImage(page, x, y, width, height, x, y, width, height);
+  // One pixel of a smaller copy holds several of the page's, some from under the cover.
+  const spill = size < 1 ? 1 / size : 0;
+  const near = others.map((cover) => ({ cover, at: shapeOn(cover, page, scale) }))
+    .filter(({ at }) => at.x < x + width && at.x + at.w > x && at.y < y + height && at.y + at.h > y);
+  for (const { cover, at } of near) if (!isBlur(cover)) paintSolid(ctx, at, cover.color || '#000000');
+  for (const { cover, at } of near) if (isBlur(cover)) emptyShape(ctx, at, spill);
+  emptyShape(ctx, shape, spill);
+  const paper = paperAround(ctx.getImageData(0, 0, w, h));
   trace?.pixelsRead(performance.now() - readStarted);
 
-  const under = surroundings(blurred);
+  const around = surroundings(blurred);
   // Everything from here on is laid beneath what is there, so it shows in the empty spot and nowhere else.
   ctx.globalCompositeOperation = 'destination-over';
   if (paper !== null) {
@@ -193,21 +236,25 @@ export function madeUpBlur(page: HTMLCanvasElement, element: BlurCover, scale: n
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(under, 0, 0, width, height);
+  ctx.drawImage(around, 0, 0, w, h);
 
   // Never the context's own `filter`: Safari ignores it (PDK-203).
-  const pixels = ctx.getImageData(0, 0, width, height);
+  const pixels = ctx.getImageData(0, 0, w, h);
   const started = performance.now();
-  blurPixels(pixels, radius);
+  blurPixels(pixels, radius * size);
   trace?.blurred(performance.now() - started);
   ctx.putImageData(pixels, 0, 0);
 
-  ctx.setTransform(1, 0, 0, 1, -x, -y);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = '#000000';
-  ctx.strokeStyle = '#000000';
-  fillShape(ctx, shape);
-  return { blurred, under, x, y, width, height };
+  ctx.setTransform(size, 0, 0, size, -x * size, -y * size);
+  cut(ctx, shape, 'destination-in');
+
+  const under = newCanvas(w, h);
+  const underCtx = contextOf(under);
+  underCtx.drawImage(around, 0, 0, w, h);
+  underCtx.setTransform(size, 0, 0, size, -x * size, -y * size);
+  cut(underCtx, widened(shape, 2 * EDGE_PX), 'destination-in');
+  releaseCanvas(around);
+  return { blurred, under, x, y };
 }
 
 /** Paints blur covers onto a page's canvas. Every spot is emptied before the first is painted, so none is made from another's words. */
@@ -217,14 +264,38 @@ export function paintMadeUpBlurs(ctx: CanvasRenderingContext2D, page: HTMLCanvas
   const source = newCanvas(page.width, page.height);
   source.getContext('2d')!.drawImage(page, 0, 0);
   for (const cover of covers) {
-    const { blurred, under, x, y, width, height } = madeUpBlur(source, cover, scale, cover.strength, trace);
+    const { blurred, under, x, y } = madeUpBlur(source, cover, scale, { trace });
     ctx.drawImage(blurred, x, y);
     ctx.save();
     ctx.globalCompositeOperation = 'destination-over';
-    ctx.drawImage(under, x, y, width, height);
+    ctx.drawImage(under, x, y);
     ctx.restore();
     releaseCanvas(blurred);
     releaseCanvas(under);
   }
   releaseCanvas(source);
+}
+
+/** Whether a whiteout's colour would be read next to a blur, where the page still shows the words. `reach` in pixels. */
+function besideBlur(whiteout: CoverShape, blurs: readonly CoverShape[], reach: number): boolean {
+  return blurs.some(({ x, y, w, h }) => x < whiteout.x + whiteout.w + reach && x + w > whiteout.x - reach && y < whiteout.y + whiteout.h + reach && y + h > whiteout.y - reach);
+}
+
+/** How far around a whiteout its colour may have been read from, on any zoom, in points. */
+const COLOUR_REACH_PT = 16;
+
+/**
+ * The page to read whiteouts' colours from, and which of `whiteouts` need theirs read again. Beside a blur the page still
+ * shows the words, and their colour would be a trace of them, so it is read from a copy with the blurs on it.
+ * Null where no whiteout is beside a blur. Release the copy.
+ */
+export function pageForColours(page: HTMLCanvasElement, whiteouts: readonly Cover[], blurs: readonly BlurCover[], scale: number): { copy: HTMLCanvasElement; again: Set<string> } | null {
+  const places = blurs.map((blur) => shapeOn(blur, page, scale));
+  const again = new Set(whiteouts.filter((el) => besideBlur(shapeOn(el, page, scale), places, COLOUR_REACH_PT * scale)).map(({ id }) => id));
+  if (again.size === 0) return null;
+  const copy = newCanvas(page.width, page.height);
+  const ctx = contextOf(copy);
+  ctx.drawImage(page, 0, 0);
+  paintMadeUpBlurs(ctx, copy, blurs, scale);
+  return { copy, again };
 }

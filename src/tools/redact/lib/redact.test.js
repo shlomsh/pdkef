@@ -469,10 +469,11 @@ describe('redactPdf: brush strokes', () => {
 
   it('cuts a blur copy of a stroke to the same shape, and only that one', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [brushCopy({ type: 'blur' }), brushCopy({ type: 'blur', id: 'drawn', top: 60, roundEnds: undefined })]);
+    // Each blur is cut, and then what lies beneath its soft edge, out to whole pixels.
     const cuts = calls.filter((c) => c.composite === 'destination-in');
-    expect(cuts.map((c) => c.op)).toEqual(['beginPath', 'ellipse', 'ellipse', 'closePath', 'fill', 'fillRect']);
+    expect(cuts.map((c) => c.op)).toEqual(['beginPath', 'ellipse', 'ellipse', 'closePath', 'fill', 'fillRect', 'fillRect', 'fillRect']);
     expect(cuts.filter((c) => c.op === 'ellipse').map((c) => c.args)).toEqual(ENDS);
-    expect(cuts[5].args).toEqual([50, 300, 200, 100]);
+    expect(cuts.slice(5).map((c) => c.args)).toEqual([[50, 100, 200, 100], [50, 300, 200, 100], [50, 300, 200, 100]]);
   });
 
   it('paints a tap as a disc of the brush diameter', async () => {

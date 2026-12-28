@@ -1,7 +1,7 @@
 // SITE-41 / RED-24 / RED-30: the blur redaction's strength, and the one place
 // that says how strong a given strength is. The on-screen paint
-// (redactionSurface.ts), the export flatten (redact.js) and the toolbar
-// slider all read this module, so the three can never disagree.
+// and the export (madeUpBlur.ts) and the toolbar
+// slider all read this module, so they can never disagree.
 //
 // How strong a blur is says how it LOOKS, never how much it hides. What is
 // blurred is made up (src/tools/redact/lib/madeUpBlur.ts), so every strength
@@ -53,7 +53,6 @@ export type BlurStrength = number;
  * @testSeam
  */
 export const BLUR_MIN = 0.05;
-/** @testSeam */
 export const BLUR_MAX = 0.55;
 
 /** What the slider offers: the range where a blur still looks like a blur. */

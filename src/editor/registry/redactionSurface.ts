@@ -13,11 +13,6 @@ import type { RoundEnds, WhiteoutStrokeElement } from '../model/editorModel.ts';
  * the mouse and when selected (PDK-188) are workspace chrome owned by PdfRedactTool.module.css's
  * `.redact-box--whiteout` (outlines, so they take no space), not a
  * redaction-surface visual.
- *
- * A placed blur is not painted here: Redact supplies its component (BlurSurface.tsx), which shows the same made-up smear the
- * saved file gets. Only the preview under a drag is a CSS blur of the page, and it never reaches a file. Its radius is a
- * fraction of the box's height in container query units (`cqh`, against a `containerType: 'size'` ancestor), so it needs no
- * size while the drag writes the DOM.
  */
 /**
  * RED-53: the colour picker's live paint (the gesture golden rule: no
@@ -83,7 +78,11 @@ export function redactionDrawingPreviewStyle(kind: 'blackout' | 'blur' | 'whiteo
   };
 }
 
-/** The preview's blur layer, or null for the other kinds. Its box's height is not known while it is drawn, so the radius is the plain fraction. */
+/**
+ * The preview's blur layer, or null for the other kinds: a CSS blur of the page, which never reaches a file. A placed blur is not painted
+ * here: Redact supplies its component (BlurSurface.tsx), which shows the made-up smear the saved file gets. The radius is a
+ * fraction of the box's height in container query units (`cqh`), so it needs no size while the drag writes the DOM.
+ */
 export function renderRedactionDrawingPreviewContent(kind: 'blackout' | 'blur' | 'whiteout', strength?: BlurStrength) {
   if (kind !== 'blur') return null;
   const filter = `blur(calc(${resolveBlurStrength(strength)} * 100cqh))`;
