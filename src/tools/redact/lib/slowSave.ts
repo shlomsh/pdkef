@@ -64,7 +64,7 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
-    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check'] as const)
+    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check', 'check_original', 'check_saved', 'check_match', 'check_sight'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     bytes: save.bytes,
     pages: known(save.pages),

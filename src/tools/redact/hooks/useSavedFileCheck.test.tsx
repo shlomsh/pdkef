@@ -51,7 +51,7 @@ const exportOf = (data: Uint8Array) => new Blob([data as BlobPart]);
 const unreadable = () => Object.assign(new Error('The requested file could not be read'), { name: 'NotReadableError' });
 
 /** PDK-179: the export asks the check through the gate, before the copy leaves; the verdict says whether it may. */
-async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes), { picturePages = [], deletedWords = [], uncounted = 'all' }: { picturePages?: number[]; deletedWords?: CheckTerm[]; uncounted?: Uncounted } = {}) {
+async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes), { picturePages = [], deletedWords = [], uncounted = 'all', onPart }: { picturePages?: number[]; deletedWords?: CheckTerm[]; uncounted?: Uncounted; onPart?: (part: string) => void } = {}) {
   const pdfDocument = original.doc;
   const gate = createCheckGate();
   let latest: SavedFileCheckState = { status: 'idle' };
@@ -65,11 +65,19 @@ async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(origina
   const container = document.createElement('div');
   act(() => render(<Probe />, container));
   let verdict: CheckVerdict | undefined;
-  await act(async () => { verdict = await gate.verify(saved, () => {}); });
+  await act(async () => { verdict = await gate.verify(saved, () => {}, onPart); });
   // Then the promise work still queued behind that state (a report, an announcement) runs.
   await act(async () => { await drainPromises(); });
   return Object.assign(latest, { verdict });
 }
+
+describe('useSavedFileCheck: the check times its parts (PDK-249)', () => {
+  it('passes each part on to whoever asked for the check', async () => {
+    const parts: string[] = [];
+    await run(exportOf(savedPlain), undefined, { onPart: (part) => { parts.push(part); } });
+    expect(parts).toContain('check_saved');
+  });
+});
 
 describe('useSavedFileCheck: a Delete that did not come out', () => {
   // The saved file is the original itself, so the words marked as deleted are all still in it.

@@ -84,7 +84,7 @@ If PostHog did not map a frame, `npm run errors:resolve -- <frames> --build <sha
 
 A Redact save over 4 seconds is reported under its slowest step (`RedactDrawSlow`, `RedactCheckSlow`...). `t_load`, `t_open`, `t_draw`,
 `t_render` (pdf.js), `t_pixels` (the browser handing over the pixels to blur), `t_encode` and `t_blur` (all four part of `t_draw`), `t_finish`
-and `t_check` are time bands, so the report already says **where** the time went. A browser that draws on the graphics card may put off a page's
+and `t_check` (with its parts `t_check_original`, `t_check_saved`, `t_check_match` and `t_check_sight`) are time bands, so the report already says **where** the time went. A browser that draws on the graphics card may put off a page's
 drawing until its pixels are read, so a large `t_pixels` can hold
 drawing too; on a page with no blur that wait lands in `t_encode` instead.
 

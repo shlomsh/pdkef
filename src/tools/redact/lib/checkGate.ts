@@ -8,6 +8,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedPlace, UnreadParts } from './check/types.ts';
 import type { SavedExport, UncheckedReason } from './saveStep.ts';
+import type { CheckPart } from './exportTrace.ts';
 
 /** @testSeam clean: everything was read and nothing found. unread: nothing found, but these parts could not be read (PDK-251), so the copy goes and the person is told. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks; as an object when the person is told why. */
 export type CheckVerdict = 'clean' | 'unchecked' | { unread: UnreadParts } | { unchecked: UncheckedReason } | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
@@ -21,7 +22,8 @@ export type HeldDecision =
   | { kind: 'fix'; result: Promise<ExportResult> }
   | { kind: 'stale' };
 
-export type CheckRun = (blob: Blob, onProgress: (fraction: number) => void) => Promise<CheckVerdict>;
+/** `onPart` hears how long each part of the check took, for the report of a slow save. */
+export type CheckRun = (blob: Blob, onProgress: (fraction: number) => void, onPart?: (part: CheckPart, ms: number) => void) => Promise<CheckVerdict>;
 
 export interface CheckGate {
   /** The saved-file check, plugged in by useSavedFileCheck; null until it is. */
@@ -44,8 +46,8 @@ export function createCheckGate(): CheckGate {
   let answer: ((decision: HeldDecision) => void) | null = null;
   const gate: CheckGate = {
     check: null,
-    verify: (blob, onProgress) => {
-      if (gate.check) return gate.check(blob, onProgress);
+    verify: (blob, onProgress, onPart) => {
+      if (gate.check) return gate.check(blob, onProgress, onPart);
       // A picture has no check to run.
       if (!blob.type.startsWith('image/')) reportError('redact', new RedactCheckNotAttached(blob.size), 'check_not_attached');
       return Promise.resolve('unchecked');

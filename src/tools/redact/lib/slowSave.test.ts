@@ -49,6 +49,11 @@ describe('reportSlowSave', () => {
     expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_render: 'le4s', t_pixels: 'le2.5s', t_encode: 'le1s', t_blur: 'le2.5s' } }]);
   });
 
+  it('says which part of the check took the time', () => {
+    reportSlowSave(save({ check_original: 200, check_saved: 3000, check_match: 900, check_sight: 2000 }), 6100);
+    expect(sent()).toMatchObject([{ name: 'RedactCheckSlow', facts: { t_check: 'le10s', t_check_original: 'le250ms', t_check_saved: 'le4s', t_check_match: 'le1s', t_check_sight: 'le2.5s' } }]);
+  });
+
   it('tells a save of half a minute from one of a minute and longer', () => {
     for (const draw of [30_000, 55_000, 60_001]) reportSlowSave(save({ draw }), 0);
     expect(sent().map(({ facts }) => facts?.t_draw)).toEqual(['le30s', 'le60s', 'gt60s']);
