@@ -19,7 +19,27 @@ It counts a return with the same file picked again; the exact count, with anothe
 
 ## SQL
 
-PostHog's time-to-convert bars are of equal width, and it has no report for the others.
+PostHog's time-to-convert bars are of equal width, and it has no report for the others. `{filters}` stands for the chart's own dates.
+
+**2. How long finished documents took**, by the clock, from first opening to first finished file, over 90 days. No wait of 7 days and only finished
+ones, so long times show up as days pass. `people` are browsers: one person with many documents counts once in each bar.
+
+```sql
+SELECT tupleElement(row, 1) AS time, tupleElement(row, 2) AS documents, tupleElement(row, 3) AS people FROM (SELECT arrayJoin([
+  tuple('1 Under 1 min', countIf(secs <= 60), uniqIf(person, secs <= 60)),
+  tuple('2 1 to 5 min', countIf(secs > 60 AND secs <= 300), uniqIf(person, secs > 60 AND secs <= 300)),
+  tuple('3 5 to 30 min', countIf(secs > 300 AND secs <= 1800), uniqIf(person, secs > 300 AND secs <= 1800)),
+  tuple('4 30 min to 3 hours', countIf(secs > 1800 AND secs <= 10800), uniqIf(person, secs > 1800 AND secs <= 10800)),
+  tuple('5 3 to 24 hours', countIf(secs > 10800 AND secs <= 86400), uniqIf(person, secs > 10800 AND secs <= 86400)),
+  tuple('6 1 to 3 days', countIf(secs > 86400 AND secs <= 259200), uniqIf(person, secs > 86400 AND secs <= 259200)),
+  tuple('7 3 to 7 days', countIf(secs > 259200 AND secs <= 604800), uniqIf(person, secs > 259200 AND secs <= 604800)),
+  tuple('8 Over 7 days', countIf(secs > 604800), uniqIf(person, secs > 604800))]) AS row
+FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, minIf(timestamp, properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS started,
+    minIf(timestamp, properties.stage = 'finished') AS done, dateDiff('second', started, done) AS secs
+  FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
+  HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0 AND countIf(properties.stage = 'finished') > 0)
+WHERE secs >= 0) ORDER BY time
+```
 
 **2. Slow, or gave up**, by the clock. Documents opened over 7 days ago.
 
@@ -55,7 +75,7 @@ FROM (SELECT distinct_id, countIf(properties.stage = 'finished') AS done, countI
 WHERE done = 0 AND own > 0 AND started < now() - INTERVAL 7 DAY GROUP BY stopped ORDER BY stopped
 ```
 
-**5. Does finishing the first one matter.** Share that opened another document in each of the 4 weeks after the first. `{filters}` is the chart's own dates, 90 days.
+**5. Does finishing the first one matter.** Share that opened another document in each of the 4 weeks after the first. Over 90 days.
 
 ```sql
 SELECT concat('Week ', toString(w)) AS week, if(done, 'Finished their first', 'Did not finish it') AS first_document,
