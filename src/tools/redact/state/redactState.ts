@@ -415,6 +415,11 @@ function withColours(state: RedactState, colours: ReadonlyMap<string, string>): 
   return withEdits(state, { elements });
 }
 
+function withBlurBases(state: RedactState, bases: ReadonlyMap<string, number | null>): RedactState {
+  const elements = withBases(state.edits.elements, bases);
+  return elements === state.edits.elements ? state : withEdits(state, { elements: [...elements] });
+}
+
 /** The armed tool, its settings and the draw under way. */
 function toolReducer(state: RedactState, action: Extract<RedactAction, { type: 'TOOL_ARMED' | 'TOOL_DISARMED' | 'PLACEMENT_COMMITTED' | 'COLOR_CHOSEN' | 'BLUR_STRENGTH_CHOSEN' | 'BRUSH_CHOSEN' | 'EYEDROPPER_TOGGLED' | 'EYEDROPPER_STOPPED' | 'DRAW_STARTED' | 'DRAW_ENDED' }>): RedactState {
   switch (action.type) {
@@ -563,10 +568,7 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
       };
     }
     case 'COLOURS_READ': return withColours(state, action.colours);
-    case 'BLUR_BASES_READ': {
-      const elements = withBases(state.edits.elements, action.bases);
-      return elements === state.edits.elements ? state : withEdits(state, { elements: [...elements] });
-    }
+    case 'BLUR_BASES_READ': return withBlurBases(state, action.bases);
     case 'PLACE_REMOVED':
       return {
         ...state,
