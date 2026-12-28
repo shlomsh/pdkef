@@ -20,7 +20,7 @@ const isCapture = (payload: unknown): payload is SinkCapture =>
   typeof payload === 'object' && payload !== null && typeof (payload as { event?: unknown }).event === 'string';
 
 export const sinkCaptures = (payloads: unknown[], event?: string): SinkCapture[] =>
-  payloads.flatMap((payload) => (payload as { batch?: unknown[] } | null)?.batch ?? [payload]).filter(isCapture).filter((capture) => event === undefined || capture.event === event);
+  payloads.flat().filter(isCapture).filter((capture) => event === undefined || capture.event === event);
 
 /** What the sink adds to every event (`toCapture`): `$` keys and the client buckets. */
 const ADDED = new Set(['device', 'browser', 'os', 'ref']);

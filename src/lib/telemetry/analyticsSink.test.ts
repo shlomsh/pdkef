@@ -151,27 +151,26 @@ describe('sendToSink', () => {
       expect(sendToSink({ name: 'tool_document', properties: { stage: 'left' } }, undefined, 'a document')).toBe(true);
     });
     expect(recorder.calls).toHaveLength(1);
-    expect(recorder.calls[0].url).toMatch(/^https:\/\/e\.example\.test\/batch\/\?_=\d+$/);
+    expect(recorder.calls[0].url).toMatch(/^https:\/\/e\.example\.test\/i\/v0\/e\/\?_=\d+$/);
     expect(recorder.calls[0].blob.type).toBe('text/plain');
-    expect(await body(0)).toMatchObject({ api_key: 'k', batch: [{ event: 'tool_page_viewed' }, { event: 'tool_document', distinct_id: 'a document' }] });
+    expect(await body(0)).toMatchObject([{ event: 'tool_page_viewed', api_key: 'k' }, { event: 'tool_document', api_key: 'k', distinct_id: 'a document' }]);
     sendToSink(EVENT);
     expect(await body(1)).toMatchObject({ event: 'tool_page_viewed' });
   });
 
-  it('sends a moment with one event as usual, and nothing for an empty one', async () => {
+  it('sends nothing for a moment without events, and the next event at once', () => {
     configure();
     sendTogether(() => {});
     expect(recorder.calls).toHaveLength(0);
-    sendTogether(() => { sendToSink(EVENT); });
+    sendToSink(EVENT);
     expect(recorder.calls).toHaveLength(1);
-    expect(await body(0)).toMatchObject({ event: 'tool_page_viewed' });
   });
 
-  it('sends what was reported before a report failed, and the next event at once', async () => {
+  it('sends the next event at once after a report failed', () => {
     configure();
-    expect(() => sendTogether(() => { sendToSink(EVENT); throw new Error('no'); })).not.toThrow();
+    expect(() => sendTogether(() => { throw new Error('no'); })).not.toThrow();
     sendToSink(EVENT);
-    expect(recorder.calls).toHaveLength(2);
+    expect(recorder.calls).toHaveLength(1);
   });
 
   it('does nothing while reporting is disabled', () => {
@@ -244,10 +243,11 @@ describe('sendToSink', () => {
 
     it('sends what was kept after a moment sent together, too', async () => {
       configure();
-      sendToSink(EVENT);
-      vi.restoreAllMocks();
-      sendTogether(() => { sendToSink(EVENT); sendToSink(EVENT); });
-      expect(recorder.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/batch/', '/i/v0/e/']);
+      const comeOnline = goOffline();
+      sendToSink(EVENT, THEN);
+      comeOnline();
+      sendTogether(() => { sendToSink(EVENT); });
+      expect(await recorder.bodies()).toMatchObject([[{ event: 'tool_page_viewed' }], { event: 'tool_page_viewed', timestamp: THEN.toISOString() }]);
     });
 
     it('gives each kept event its own id, so two tabs sending it at once count it once', async () => {

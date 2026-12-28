@@ -87,9 +87,9 @@ export function resetSinkForTests(): void {
   buckets = undefined;
 }
 
-function beacon(host: string, capture: object, path = '/i/v0/e/'): boolean {
+function beacon(host: string, capture: object): boolean {
   // `_` is when it goes, in milliseconds: the host reads that only from the address, and uses it to correct a wrong clock.
-  return navigator.sendBeacon(`${host}${path}?_=${Date.now()}`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
+  return navigator.sendBeacon(`${host}/i/v0/e/?_=${Date.now()}`, new Blob([JSON.stringify(capture)], { type: 'text/plain' }));
 }
 
 /** Sends what was kept while offline. What the browser refuses goes back, for the next try. */
@@ -106,8 +106,8 @@ function sendKept(): void {
 /**
  * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
  * for later instead. `as`: an id to send it under in place of the page load's, and then of the four buckets only
- * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept; true inside `sendTogether`
- * once it is waiting there. Never throws.
+ * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept;
+ * true inside `sendTogether` once it is waiting there. Never throws.
  */
 export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
   try {
@@ -136,7 +136,7 @@ export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
       // Its own id lets the host count it once if two tabs send the list at the same moment.
       return keepUnsent({ ...capture, uuid: makeId() });
     }
-    if (together) return together.push(capture) > 0;
+    if (together) return !!together.push(capture);
     const taken = beacon(config.host, capture);
     sendKept(); // after it, so a long list never crowds out the event of now
     return taken;
@@ -147,24 +147,18 @@ export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
 }
 
 /**
- * Sends the events that `report` hands over in one request, so a page being left loses none of them: of two beacons
+ * Sends the events that `report` hands over in one request, as a list, so a page being left loses none of them: of two beacons
  * sent at that moment, Chrome on Android often delivers only the first (PDK-280). Never throws.
  */
 export function sendTogether(report: () => void): void {
-  const events: object[] = together = [];
   try {
+    together = [];
     report();
-  } catch {
-    // expected: telemetry never throws; what was reported before still goes
-  }
-  together = null;
-  try {
-    const config = readSinkConfig();
-    if (!config || !events.length) return;
-    if (events.length > 1) beacon(config.host, { api_key: config.key, batch: events }, '/batch/');
-    else beacon(config.host, events[0]!);
+    if (together[0]) beacon(readSinkConfig()!.host, together);
     sendKept();
   } catch {
     // expected: telemetry never throws and never blocks a tool
+  } finally {
+    together = null;
   }
 }
