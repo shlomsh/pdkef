@@ -5,7 +5,7 @@
  * files, the scrubbed message, the error's pillar and facts); a dropped report as a count only. Ratings never do. The capture carries the event, a random id made for this page
  * load, the page's origin and path, and four coarse buckets (device class, browser family,
  * operating system, kind of referrer): no query, fragment, referrer address or user agent string.
- * Redact's document events go under a one-way hash instead, with the device class alone (documentTrail.ts).
+ * Redact's document events go under a one-way hash instead, with the device class and operating system alone (documentTrail.ts).
  * An event made offline waits on the device for up to a week (`unsentEvents.ts`) and goes out when the page is
  * back online, or after the first event of a later visit. Our own test traffic sends no event and keeps none.
  */
@@ -106,7 +106,7 @@ function sendKept(): void {
 /**
  * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
  * for later instead. `as`: an id to send it under in place of the page load's, and then of the four buckets only
- * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept;
+ * the device class and operating system go along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept;
  * true inside `sendTogether` once it is waiting there. Never throws.
  */
 export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
@@ -129,7 +129,7 @@ export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
       now: at ?? new Date(),
       origin: location.origin,
       pathname: location.pathname,
-      client: as ? { device: buckets.device } : buckets,
+      client: as ? { device: buckets.device, os: buckets.os } : buckets,
     });
     if (navigator.onLine === false) {
       window.addEventListener('online', sendKept); // the same function, so however often it is added it runs once
