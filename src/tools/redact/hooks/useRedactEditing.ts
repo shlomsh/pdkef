@@ -4,7 +4,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useEyedropper } from '#editor-ui/whiteout/pageSampling.ts';
 import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 import { pageColourChanges } from '../lib/unreadColour.ts';
-import { blurBasisChanges, type MeasureBasis } from '../lib/blurBasis.ts';
+import { blurBasisChanges, withBlurBasis, type MeasureBasis } from '../lib/blurBasis.ts';
 import type { ElementUpdateKind } from '#editor/model/updateKind.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
@@ -56,15 +56,21 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   // RED-14: the one commit path every edit below goes through - one
   // EDIT_COMMITTED (elements, selection, history entry and revision change
   // together) and, for a removal, the undo chip.
-  const commands = useRedactCommands<RedactElement>({
+  const plainCommands = useRedactCommands<RedactElement>({
     elements,
     commit: (commit) => dispatch({ type: 'EDIT_COMMITTED', ...commit }),
     registerUndo,
     describeUpdate: (kind, element) => describeElementUpdate(kind, element, t),
   });
 
+  // Every new box comes through here, so a blur starts from the words it covers whichever way it was made.
+  const commands: typeof plainCommands = {
+    ...plainCommands,
+    add: (additions, options) => plainCommands.add(additions.map((element) => withBlurBasis(element, measureBasis)), options),
+  };
+
   const { handlePointerDown, commitDrawn, addStroke, drawingPreviewRef } = useRedactDrawing({
-    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, measureBasis, add: commands.add, onDrawn,
+    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add: commands.add, onDrawn,
   });
 
   // RED-14: the Delete tool's own state and marking, moved out wholesale -

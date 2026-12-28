@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blurBasisChanges } from './blurBasis.ts';
+import { blurBasisChanges, withBlurBasis } from './blurBasis.ts';
 import type { RedactBoxElement } from './redactElements.ts';
 
 const blur = { id: 'b', type: 'blur', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, strength: 0.22, blurBasis: 2 } as RedactBoxElement;
@@ -18,13 +18,32 @@ describe('blurBasisChanges', () => {
     expect(blurBasisChanges(blur, { left: 10, top: 10 }, measure)).toEqual({});
   });
 
-  it('keeps the basis it had where the new place shows none', () => {
-    expect(blurBasisChanges(blur, { top: 40 }, () => null)).toEqual({});
+  it('goes back to the box itself where the new place has no words, and is measured again after that', () => {
+    expect(blurBasisChanges(blur, { top: 40 }, () => null)).toEqual({ blurBasis: null });
+    expect(blurBasisChanges({ ...blur, blurBasis: null } as RedactBoxElement, { top: 40 }, measure)).toEqual({ blurBasis: 5 });
+  });
+
+  it('keeps the basis it had on a page that is not drawn', () => {
+    expect(blurBasisChanges(blur, { top: 40 }, () => undefined)).toEqual({});
   });
 
   it('leaves a box saved before boxes had a basis, and other kinds, as they are', () => {
     const { blurBasis: _none, ...older } = blur as RedactBoxElement & { blurBasis?: number };
     expect(blurBasisChanges(older as RedactBoxElement, { top: 40 }, measure)).toEqual({});
     expect(blurBasisChanges({ ...older, type: 'blackout' } as RedactBoxElement, { top: 40 }, measure)).toEqual({});
+  });
+});
+
+describe('withBlurBasis', () => {
+  it('measures a new blur box on its own page, a copy too', () => {
+    const asked: number[] = [];
+    expect(withBlurBasis({ ...blur, pageIndex: 7 }, (page) => { asked.push(page); return 5; })).toMatchObject({ strength: 0.22, blurBasis: 5 });
+    expect(asked).toEqual([7]);
+    expect(withBlurBasis(blur, () => null)).toMatchObject({ blurBasis: null });
+  });
+
+  it('leaves a copy on a page not drawn yet, a brush copy and other kinds as they came', () => {
+    expect(withBlurBasis(blur, () => undefined)).toBe(blur);
+    for (const other of [{ ...blur, roundEnds: [0.1, 0.1] }, { ...blur, type: 'blackout' }] as RedactBoxElement[]) expect(withBlurBasis(other, measure)).toBe(other);
   });
 });

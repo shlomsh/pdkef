@@ -26,7 +26,7 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
     (paintedRef.current.has(pageIndex) ? sampleRingColor(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : undefined);
 
   const measureBasis: MeasureBasis = (pageIndex, box) =>
-    (paintedRef.current.has(pageIndex) ? blurBasisUnder(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : null);
+    (paintedRef.current.has(pageIndex) ? blurBasisUnder(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : undefined);
 
   const readWaiting = () => {
     const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));

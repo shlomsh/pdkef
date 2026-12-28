@@ -258,7 +258,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
         continue;
       }
       const { strength, blurBasis } = /** @type {import('#editor/model/editorModel.ts').BlurElement} */ (instruction.element);
-      const radius = blurRadiusPx(strength, h, scale, blurBasis === undefined ? h : (blurBasis / 100) * viewport.height);
+      const radius = blurRadiusPx(strength, h, scale, typeof blurBasis !== 'number' ? h : (blurBasis / 100) * viewport.height);
       const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius, trace);
       ctx.save();
       if (instruction.element.roundEnds) {

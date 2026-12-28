@@ -19,16 +19,20 @@ const PAPER_SHARE = 0.6;
 const [INK, ROW_SHARE] = [24, 0.15];
 /** Lines at least as tall as the answer hold this share of the ink: a stray rule holds less, a heading or a photo more. */
 const TALL_SHARE = 0.2;
+const RULE_SHARE = 0.75;
 
 interface Band { top: number; bottom: number; ink: number; filled: number }
 
 /** The runs of rows with ink in one strip. A slightly tilted scan keeps its lines apart in a strip, not across a page. */
-function bandsIn({ data, width }: Pixels, from: number, to: number, height: number, paper: number): Band[] {
+function bandsIn(pixels: Pixels, from: number, to: number, paper: number): Band[] {
+  const { data, width, height } = pixels;
   const rows = new Float64Array(height);
   const filled = new Uint32Array(height);
   let busiest = 0;
+  const columns = [];
+  for (let x = from; x < to; x += 1) if (!isRule(pixels, x, paper)) columns.push(x);
   for (let y = 0; y < height; y += 1) {
-    for (let x = from; x < to; x += 1) {
+    for (const x of columns) {
       const at = (y * width + x) * 4;
       const off = Math.abs(luma(data, at) - paper);
       if (off <= INK) continue;
@@ -50,6 +54,13 @@ function bandsIn({ data, width }: Pixels, from: number, to: number, height: numb
   return bands;
 }
 
+/** Whether a column is the upright line of a table or a form: ink nearly from top to bottom, taller than any letter gets here. */
+function isRule({ data, width, height }: Pixels, x: number, paper: number): boolean {
+  let ink = 0;
+  for (let y = 0; y < height; y += 1) if (Math.abs(luma(data, (y * width + x) * 4) - paper) > INK) ink += 1;
+  return ink > height * RULE_SHARE;
+}
+
 const luma = (data: ArrayLike<number>, at: number) => 0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2];
 
 /** The brightness of the paper, or null where no colour is common enough to be one. */
@@ -63,12 +74,12 @@ function paperOf({ data }: Pixels): number | null {
 
 /** The basis in pixels, or null where there are no words to measure. The box is the rows from `top` to `bottom`; past them is only looked at to see how tall a cut line really is. */
 export function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
-  const { width, height } = pixels;
+  const { width } = pixels;
   const paper = paperOf(pixels);
   if (paper === null) return null;
   const lines: { height: number; ink: number }[] = [];
   for (let i = 0; i < strips; i += 1) {
-    const strip = bandsIn(pixels, Math.round((i * width) / strips), Math.round(((i + 1) * width) / strips), height, paper);
+    const strip = bandsIn(pixels, Math.round((i * width) / strips), Math.round(((i + 1) * width) / strips), paper);
     // A line the box only grazes is not what it hides.
     for (const band of strip) {
       const tall = band.bottom - band.top;

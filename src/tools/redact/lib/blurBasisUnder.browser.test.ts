@@ -35,6 +35,7 @@ describe('blurBasisUnder', () => {
     ['one line of 28pt', lines(28, 1), [55, 172, 400, 36], 28],
     ['a tall box over 11pt', lines(11, 8), [55, 185, 240, 120], 11],
     ['a tilted scan', lines(11, 8, 1.2), [55, 185, 240, 130], 11],
+    ['a table with lines', (ctx: CanvasRenderingContext2D) => { lines(11, 8)(ctx); for (const x of [57, 120, 200]) ctx.fillRect(x, 60, 1, 400); }, [50, 185, 160, 120], 11],
     ['letters taller than the box', lines(30, 1), [55, 180, 300, 14], 30],
     ['a heading over small text', (ctx: CanvasRenderingContext2D) => { lines(11, 6)(ctx); ctx.font = '32px sans-serif'; ctx.fillText('Heading here', 60, 180); }, [55, 145, 300, 140], 32],
   ])('measures the words, not the box: %s', (_, draw, box, size) => {

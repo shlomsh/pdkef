@@ -15,6 +15,10 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   This is not a promise that a blur can't be read: at the default strength a program worked 40 of 40 nine digit numbers
   in 16pt type out of the smudge (2026-12-28, one-off run on the export). The site says Blur only softens and points to
   Blackout; keep it so.
+- **A blur's setting is one canonical strength; its radius follows the words it covers** (Shlomi, 2026-12-28). The slider
+  and the remembered value never change with size. `blurBasisUnder.ts` measures the words from the drawn page, so a scan
+  works too, and the box keeps the result as `blurBasis`; with none, its own height counts. Every new box gets it in one
+  place, the `add` in `hooks/useRedactEditing.ts`. It is a starting point: the person judges the blur by eye.
 - **What has been done about a place is decided in `lib/placeState.ts` and nowhere else.** The note beside a box and the
   count on Download read it and say only which states they take as an answer. Find, the check of the copy and Fix it ask
   less, whether the words can still be read: `hiddenBy` in `lib/find/findMatches.ts`, which `placeState.ts` uses too (the

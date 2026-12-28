@@ -36,7 +36,7 @@
 // smaller than the letters left them readable. So a box carries its basis (blurBasis, measured by Redact's
 // blurBasisUnder.ts from the size of the words) and the radius is factor x max(basis, 24pt), with its own height as the
 // basis where nothing was measured. The setting itself never moves with size: the slider shows it, and the next box
-// starts from it, so the same words in any box start with the same blur.
+// starts from it.
 //
 // RED-54: Shlomi (2026-10-02): the middle of the slider was already a flat grey
 // wash and the top end was fog, but a blur is meant to stay a blur - a solid
