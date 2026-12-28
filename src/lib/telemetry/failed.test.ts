@@ -84,3 +84,8 @@ describe('what comes back untouched or merged', () => {
     expect([known(0), known(undefined), known(null), known(3)]).toEqual(['unknown', 'unknown', 'unknown', 3]);
   });
 });
+
+it('names a pdf.js worker that could not be started, as under a translation proxy', () => {
+  const failed = documentFailed('RedactOpen', new Error('Setting up fake worker failed: "Importing a module script failed."'), { bytes: 1, pages: 'unknown' });
+  expect(failed.name).toBe('RedactOpenWorkerNotLoaded');
+});

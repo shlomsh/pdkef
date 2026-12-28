@@ -11,6 +11,36 @@ const ONE_CAUSE_MS = 10_000;
 /** Kept in the tab while a file is open and on screen. Still there when the tab loads again: the browser killed it. */
 const WORKING_KEY = 'pdf-toolkit:redact-working:v1';
 
+/** A lock every tab holds while it has a file open, so a report can tell a killed tab from a copied one. */
+const WORKING_LOCK = 'pdf-toolkit:redact-working';
+
+/**
+ * How this page was loaded, and whether another tab has a file open in Redact. A duplicated tab gets a copy of the
+ * note, so `other_tab` says the tab that wrote it may well be alive.
+ */
+function howItCameBack(report: (facts: { nav?: string; other_tab?: boolean }) => void): void {
+  const nav = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+  const base = nav ? { nav } : {};
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return report(base);
+  locks.query().then(
+    ({ held }) => report({ ...base, other_tab: !!held?.some((lock) => lock.name === WORKING_LOCK) }),
+    () => {
+      // expected: locks refused here, the report goes without that fact
+      report(base);
+    },
+  );
+}
+
+/** Holds the shared lock until the returned call. Without Web Locks it does nothing. */
+function holdWorkingLock(): () => void {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  // expected: locks refused here, so another tab's report just cannot see this one; the promise is let go
+  globalThis.navigator?.locks?.request(WORKING_LOCK, { mode: 'shared' }, () => held)?.catch(release);
+  return release;
+}
+
 /** The browser killed the tab with a file open; the name says whether a save was running. */
 class RedactTabKilled extends DocumentError {
   constructor(saving: boolean, facts: DocumentFacts) {
@@ -70,8 +100,11 @@ export default function usePageLimit({
   useEffect(() => {
     if (!killedRef.current) return;
     const { saving, bytes, pages } = readNote(killedRef.current);
-    reportError('redact', new RedactTabKilled(saving, { bytes, pages, limit_mb: Math.round(limitRef.current / 1024 ** 2) }), 'tab_killed');
+    const limit_mb = Math.round(limitRef.current / 1024 ** 2);
+    howItCameBack((back) => reportError('redact', new RedactTabKilled(saving, { bytes, pages, limit_mb, ...back }), 'tab_killed'));
   }, []);
+
+  useEffect(() => (working ? holdWorkingLock() : undefined), [working]);
 
   useEffect(() => onReportedError((error) => {
     if (!isDeviceTrouble(error) || Date.now() - loweredAtRef.current < ONE_CAUSE_MS) return;

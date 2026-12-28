@@ -38,6 +38,14 @@ describe('BasePdfTool run watchdog (PDK-146)', () => {
     expect((error as Error).name).toBe('ToolRunStalled');
   });
 
+  it('says how big the job was when the tool knows', () => {
+    act(() => render(
+      <BasePdfTool hasFiles onFilesAdded={vi.fn()} analytics={{ tool: 'merge', status: 'processing', size: { bytes: 5_000_000, pages: 120, files: 12 } }} />, container));
+    act(() => { vi.advanceTimersByTime(60_000); });
+    const error = vi.mocked(reportError).mock.calls[0]![1] as unknown as { facts: Record<string, unknown> };
+    expect(error.facts).toMatchObject({ bytes: 'under_10mb', pages: '51_200', files: '11_50' });
+  });
+
   it('reports a run stuck in converting', () => {
     show('converting');
     act(() => { vi.advanceTimersByTime(60_000); });

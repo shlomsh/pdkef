@@ -58,6 +58,10 @@ export function mergeSignatureOf(entries: FileEntry[]): string {
 
 // The files in list order once the set is mergeable, else null: fewer than
 // two files, a page count still being read, or a file that cannot take part.
+/** How big a merge is, for the report of one that stalls. */
+export const runSizeOf = (entries: FileEntry[], pages: number) =>
+  ({ bytes: entries.reduce((sum, e) => sum + e.file.size, 0), pages, files: entries.length });
+
 export function readyFilesOf(entries: FileEntry[]): File[] | null {
   if (entries.length < 2) return null;
   if (entries.some((e) => e.pageCount == null || e.error)) return null;
