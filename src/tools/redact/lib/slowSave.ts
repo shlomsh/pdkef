@@ -1,11 +1,10 @@
 /**
  * A save that finished but took long, reported like a failure so the name alone says which step was slow.
- * memory_gb, browser_version, build and device, OS and browser already travel on every report.
+ * memory_gb, cores, browser_version, build and device, OS and browser already travel on every report.
  */
 import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { coresBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
@@ -61,7 +60,6 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   if (total <= SLOW_MS || save.hidden) return;
   const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
   const Slow = slowest === 'draw' && (ms.encode ?? 0) > (ms.draw ?? 0) / 2 ? RedactEncodeSlow : SLOWEST[slowest];
-  const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
     ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check', 'check_original', 'check_saved', 'check_match', 'check_sight'] as const)
@@ -74,6 +72,5 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     pictures: save.pictures,
     has_blur: save.blur,
     has_delete: save.deleted,
-    ...(typeof cores === 'number' && cores > 0 ? { cores: coresBand(cores) } : {}),
   }), 'slow_save');
 }
