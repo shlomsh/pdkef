@@ -139,3 +139,14 @@ FROM (SELECT b.person AS person, sum(d.done) AS done, max(d.last) AS last, max(d
   GROUP BY person)
 GROUP BY what_happened, elements ORDER BY what_happened, elements
 ```
+
+**How many documents does each person open**, different own documents per browser, over 90 days, as long as an id lasts.
+
+```sql
+SELECT tupleElement(row, 2) AS documents, tupleElement(row, 3) AS people FROM (SELECT arrayJoin([
+  tuple(1, '1 document', countIf(n = 1)), tuple(2, '2 documents', countIf(n = 2)), tuple(3, '3 to 5', countIf(n BETWEEN 3 AND 5)),
+  tuple(4, '6 to 9', countIf(n BETWEEN 6 AND 9)), tuple(5, '10 to 15', countIf(n BETWEEN 10 AND 15)), tuple(6, 'Over 15', countIf(n > 15))]) AS row
+FROM (SELECT distinct_id, uniq(toString(properties.document)) AS n FROM events
+  WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters} GROUP BY distinct_id))
+ORDER BY tupleElement(row, 1)
+```
