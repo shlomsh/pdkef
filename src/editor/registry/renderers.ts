@@ -69,10 +69,8 @@ export function createElementRenderers(
     // (blurStrength.ts's blurFraction); `element.height` is a percent of the
     // page, so the host supplies the page's height in points.
     blur: ({ element, pageHeightPoints }) => {
-      const boxHeightPt = typeof pageHeightPoints === 'number'
-        ? (element.height / 100) * pageHeightPoints
-        : undefined;
-      return renderRedactionSurface('blur', undefined, element.strength, boxHeightPt, element.roundEnds);
+      const inPoints = (percent?: number) => (typeof pageHeightPoints === 'number' && percent !== undefined ? (percent / 100) * pageHeightPoints : undefined);
+      return renderRedactionSurface('blur', undefined, element.strength, inPoints(element.height), element.roundEnds, inPoints(element.lineHeight));
     },
     // RED-32: brush strokes are core-only surfaces like blur and blackout.
     blurStroke: ({ element, pageWidthPoints, pageHeightPoints }) => renderStrokeSurface(element, pageWidthPoints, pageHeightPoints),

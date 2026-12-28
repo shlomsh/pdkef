@@ -242,7 +242,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
   // what the solid boxes left, and a solid box always ends on top.
   paintSolids();
   if (blurs.length > 0) {
-    // A blur box's radius is a fraction of its OWN height (blurStrength.ts),
+    // A blur box's radius follows the line it covers, or its OWN height (blurStrength.ts),
     // so boxes can't share one page-wide blurred canvas. One snapshot, taken
     // after the solid boxes and before any blur, is every blur's source, so
     // overlapping blurs don't blur each other twice.
@@ -257,7 +257,8 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
         releaseCanvas(piece);
         continue;
       }
-      const radius = blurRadiusPx(instruction.element.strength, h, scale);
+      const { strength, lineHeight } = /** @type {import('#editor/model/editorModel.ts').BlurElement} */ (instruction.element);
+      const radius = blurRadiusPx(strength, h, scale, lineHeight === undefined ? h : (lineHeight / 100) * viewport.height);
       const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius, trace);
       ctx.save();
       if (instruction.element.roundEnds) {

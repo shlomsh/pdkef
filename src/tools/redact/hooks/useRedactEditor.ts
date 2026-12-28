@@ -31,7 +31,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   const [drawnId, onDrawn] = useState<string | null>(null);
   const editing = useRedactEditing({
     state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs: pages.pageWrapperRefs,
-    samplePage: pages.samplePage, arming, onDrawn,
+    samplePage: pages.samplePage, measureLine: pages.measureLine, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
   const lookup = usePlaceLookup(findKit);

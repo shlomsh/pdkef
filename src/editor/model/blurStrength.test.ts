@@ -118,3 +118,23 @@ describe('blurRadiusPx at the slider ends (RED-30)', () => {
     expect(blurRadiusPx('strong', 100, 1)).toBe(blurRadiusPx(0.5, 100, 1));
   });
 });
+
+describe('the line a box covers sets the radius, not the box (2026-12-28)', () => {
+  const [oneLine, tall] = [36, 180];
+  it('blurs the same text the same, whatever the height of the box around it', () => {
+    expect(blurRadiusPx(0.18, tall, 1, oneLine)).toBeCloseTo(blurRadiusPx(0.18, oneLine, 1, oneLine));
+    expect(blurRadiusPx(0.18, tall, 1, oneLine)).toBeCloseTo(0.18 * oneLine);
+  });
+
+  it('blurs letters taller than the box by the letters', () => {
+    expect(blurRadiusPx(0.18, 20, 1, 80)).toBeCloseTo(0.18 * 80);
+  });
+
+  it('keeps the 24pt floor for small text, at any scale', () => {
+    expect(blurRadiusPx(0.18, tall * 2.5, 2.5, 14 * 2.5)).toBeCloseTo(0.18 * 24 * 2.5);
+  });
+
+  it('gives the screen the same radius as the export', () => {
+    expect(blurFraction(0.18, tall, oneLine) * tall).toBeCloseTo(blurRadiusPx(0.18, tall, 1, oneLine));
+  });
+});

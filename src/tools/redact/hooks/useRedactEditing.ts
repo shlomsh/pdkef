@@ -4,6 +4,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useEyedropper } from '#editor-ui/whiteout/pageSampling.ts';
 import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 import { pageColourChanges } from '../lib/unreadColour.ts';
+import { blurLineChanges, type MeasureLine } from '../lib/blurLine.ts';
 import type { ElementUpdateKind } from '#editor/model/updateKind.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
@@ -32,13 +33,14 @@ export const describeElementUpdate = (kind: ElementUpdateKind, element: { type: 
  * the Delete tool, linked boxes, undo and redo (keyboard and the chip), colour
  * picks and the eyedropper, and drawing a box on a page.
  */
-export default function useRedactEditing({ state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs, samplePage, arming, onDrawn }: {
+export default function useRedactEditing({ state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs, samplePage, measureLine, arming, onDrawn }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   pageWrapperRefs: { current: (HTMLDivElement | null)[] };
   samplePage: (pageIndex: number, box: PercentBox) => string | null | undefined;
+  measureLine: MeasureLine;
   arming: RedactArming;
   onDrawn: (id: string) => void;
 }) {
@@ -62,7 +64,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   });
 
   const { handlePointerDown, commitDrawn, addStroke, drawingPreviewRef } = useRedactDrawing({
-    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add: commands.add, onDrawn,
+    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, measureLine, add: commands.add, onDrawn,
   });
 
   // RED-14: the Delete tool's own state and marking, moved out wholesale -
@@ -103,7 +105,10 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     uniqueId,
     commands,
     select: (id) => dispatch({ type: 'BOX_SELECTED', id }),
-    derive: (element, changes) => (isDeleteElement(element) ? {} : pageColourChanges(element, changes as Partial<typeof element>, samplePage)),
+    derive: (element, changes) => (isDeleteElement(element) ? {} : {
+      ...pageColourChanges(element, changes as Partial<typeof element>, samplePage),
+      ...blurLineChanges(element, changes as Partial<typeof element>, measureLine),
+    }),
   });
   const { unlinkFromGroup, clearPageOptions } = linkedBoxes;
   // The trail names what the edit was: a patch that reaches width or height is a resize, one that

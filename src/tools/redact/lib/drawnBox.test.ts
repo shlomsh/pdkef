@@ -4,7 +4,7 @@ import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from './drawnBox.t
 const patch = { left: 10, top: 20, width: 30, height: 5 };
 
 function build(type: DrawnBoxType, overrides: Partial<Parameters<typeof drawnBoxElement>[0]> = {}) {
-  return drawnBoxElement({ newId: () => 'box-1', pageIndex: 2, type, patch, blurStrength: 0.55, samplePage: () => null, ...overrides });
+  return drawnBoxElement({ newId: () => 'box-1', pageIndex: 2, type, patch, blurStrength: 0.55, samplePage: () => null, measureLine: () => null, ...overrides });
 }
 
 describe('drawnBoxElement', () => {
@@ -14,6 +14,15 @@ describe('drawnBoxElement', () => {
 
   it('places a blur at the given strength', () => {
     expect(build('blur')).toEqual({ id: 'box-1', pageIndex: 2, ...patch, type: 'blur', strength: 0.55 });
+  });
+
+  it('keeps the height of the line a blur covers, and measures for no other kind', () => {
+    const asked: unknown[] = [];
+    const measureLine = (pageIndex: number, box: unknown) => { asked.push([pageIndex, box]); return 1.8; };
+    expect(build('blur', { measureLine })).toMatchObject({ strength: 0.55, lineHeight: 1.8 });
+    build('blackout', { measureLine });
+    build('whiteout', { measureLine });
+    expect(asked).toEqual([[2, patch]]);
   });
 
   it('places a whiteout in the sampled page colour, following the page', () => {
