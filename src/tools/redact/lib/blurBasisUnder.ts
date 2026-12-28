@@ -73,7 +73,7 @@ function paperOf({ data }: Pixels): number | null {
 }
 
 /** The basis in pixels, or null where there are no words to measure. The box is the rows from `top` to `bottom`; past them is only looked at to see how tall a cut line really is. */
-export function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
+function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
   const { width } = pixels;
   const paper = paperOf(pixels);
   if (paper === null) return null;
