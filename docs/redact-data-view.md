@@ -175,7 +175,7 @@ FROM (SELECT distinct_id AS person, any(toString(properties.device)) AS device, 
 WHERE documents > 0 ORDER BY documents DESC, days_used DESC, person LIMIT 10
 ```
 
-**Which features do people use**, people over 28 days, one person in several bars. `way` is on marks from 2026-12-28 on, so box and brush start there.
+**Which features do people use**, people over 28 days, one person in several bars. `way` came later than the rest, so box and brush start at PR 117.
 
 ```sql
 SELECT feature, device, people FROM (SELECT feature, device, uniq(person) AS people, sum(uniq(person)) OVER (PARTITION BY feature) AS everyone

@@ -101,6 +101,7 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     change({ edits: { ...state.edits, elements: [mark('a')] } });
     change({ edits: { ...state.edits, elements: [mark('a'), mark('b')] } });
     change({ edits: { ...state.edits, elements: [mark('a'), mark('c', { repeatGroupId: 'a', pageIndex: 1 })] } });
+    change({ edits: { ...state.edits, elements: [mark('a'), mark('s', { type: 'whiteoutStroke' })] } });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const before = recorder.calls.length;
@@ -112,16 +113,17 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     act(() => render(null, root)); // the next page load
     state = { ...state, edits: { ...state.edits, elements: [] } };
     await open(bytes);
-    await waitUntil(() => document_().length === 5);
+    await waitUntil(() => document_().length === 6);
     change({ save: { at: 'saved', copy: { blob: new Blob([]), name: 'copy.pdf' }, anyway: null } });
     change({ save: { at: 'idle' } });
     change({ save: { at: 'saved', copy: { blob: new Blob([]), name: 'copy.pdf' }, anyway: null } });
 
-    expect(document_().map(({ properties: { stage, kind, repeated, marks } }) => ({ stage, kind, repeated, marks }))).toEqual([
+    expect(document_().map(({ properties: { stage, kind, way, repeated, marks } }) => ({ stage, kind, way, repeated, marks }))).toEqual([
       { stage: 'opened' },
-      { stage: 'used', kind: 'whiteout', repeated: false },
-      { stage: 'used', kind: 'whiteout', repeated: true },
-      { stage: 'left', marks: '1' },
+      { stage: 'used', kind: 'whiteout', way: 'box', repeated: false },
+      { stage: 'used', kind: 'whiteout', way: 'box', repeated: true },
+      { stage: 'used', kind: 'whiteout', way: 'brush', repeated: false },
+      { stage: 'left', marks: '2_5' },
       { stage: 'opened' },
       { stage: 'pressed' },
       { stage: 'finished' },
@@ -136,14 +138,14 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     // Another file takes this one's place unfinished, and then the first comes back: nothing is said of it twice.
     state = { ...state, edits: { ...state.edits, elements: [] } };
     await open(await buildPdf([{ lines: ['three'] }]));
-    await waitUntil(() => document_().length === 8);
+    await waitUntil(() => document_().length === 9);
     change({ edits: { ...state.edits, elements: [mark('d')] } });
     state = { ...state, edits: { ...state.edits, elements: [] } };
     await open(bytes);
-    await waitUntil(() => document_().length === 10);
-    await open(await buildPdf([{ lines: ['four'] }]));
     await waitUntil(() => document_().length === 11);
-    expect(document_().slice(7).map(({ properties: { stage, marks }, as }) => [stage, marks, as === document_()[0].as])).toEqual([
+    await open(await buildPdf([{ lines: ['four'] }]));
+    await waitUntil(() => document_().length === 12);
+    expect(document_().slice(8).map(({ properties: { stage, marks }, as }) => [stage, marks, as === document_()[0].as])).toEqual([
       ['opened', undefined, false], ['used', undefined, false], ['left', '1', false], ['opened', undefined, false],
     ]);
     setReportingEnabledForTests(false);

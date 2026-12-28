@@ -12,7 +12,7 @@ export const KIND_OF: Record<RedactElement['type'], UsedKind> = {
 };
 
 /** One tool and way of using it: drawn as a box or painted with the brush. What Delete removes is picked, neither of the two. */
-export interface Used {
+interface Used {
   kind: UsedKind;
   way?: MarkWay;
   repeated: boolean;
