@@ -36,12 +36,13 @@ describe('blurBasisUnder', () => {
     ['a tall box over 11pt', lines(11, 8), [55, 185, 240, 120], 11],
     ['a tilted scan', lines(11, 8, 1.2), [55, 185, 240, 130], 11],
     ['a table with lines', (ctx: CanvasRenderingContext2D) => { lines(11, 8)(ctx); for (const x of [57, 120, 200]) ctx.fillRect(x, 60, 1, 400); }, [50, 185, 160, 120], 11],
+    ['heavy type', (ctx: CanvasRenderingContext2D) => { ctx.font = '900 16px sans-serif'; ctx.fillText('Hannah Zimmer', 60, 200); }, [55, 183, 200, 22], 16],
     ['letters taller than the box', lines(30, 1), [55, 180, 300, 14], 30],
     ['a heading over small text', (ctx: CanvasRenderingContext2D) => { lines(11, 6)(ctx); ctx.font = '32px sans-serif'; ctx.fillText('Heading here', 60, 180); }, [55, 145, 300, 140], 32],
   ])('measures the words, not the box: %s', (_, draw, box, size) => {
     const line = lineIn(page(draw), box)!;
-    expect(line).toBeGreaterThan(size * 1.6);
-    expect(line).toBeLessThan(size * 3);
+    expect(line).toBeGreaterThan(size * 2.4);
+    expect(line).toBeLessThan(size * 4.4);
   });
 
   it('measures nothing inside a picture or on blank paper', () => {

@@ -7,19 +7,22 @@ import { boxPixelRect, type PercentBox } from '#editor-ui/whiteout/pageColor.ts'
 interface Pixels { width: number; height: number; data: ArrayLike<number> }
 
 /**
- * The words' ink times this is what their blur's strength is a share of. 11pt text then lands on the 24pt floor of
- * blurStrength.ts, the look the slider was tuned on, and larger text gets the same look for its size.
+ * The words' ink times this is what their blur's strength is a share of. Set by test readers (2026-12-28) on 46 kinds of
+ * text, 7pt to 64pt: at 3 a vision model still read about a third of them, at 3.7 none, and more only makes it fog.
  */
-const BASIS_PER_INK = 3;
+const BASIS_PER_INK = 4;
 /** Letters leave paper between them. A band with more ink than this is a picture, and has no line to measure. */
-const PICTURE_SHARE = 0.5;
+const PICTURE_SHARE = 0.7;
+/** Taller than this share of the page, 63pt on Letter, is a picture too and not a line of words. */
+const TALLEST_SHARE = 0.08;
 /** Words stand on paper: less of one even colour than this is a picture. */
 const PAPER_SHARE = 0.6;
 /** How far from the paper a pixel must be to count as ink, and the share of a strip's busiest row a row of words has. */
 const [INK, ROW_SHARE] = [24, 0.15];
 /** Lines at least as tall as the answer hold this share of the ink: a stray rule holds less, a heading or a photo more. */
 const TALL_SHARE = 0.2;
-const RULE_SHARE = 0.75;
+const [RULE_SHARE, RULE_ROW_SHARE] = [0.75, 0.9];
+const TAIL_SHARE = 0.03;
 
 interface Band { top: number; bottom: number; ink: number; filled: number }
 
@@ -39,6 +42,8 @@ function bandsIn(pixels: Pixels, from: number, to: number, paper: number): Band[
       rows[y] += off;
       filled[y] += 1;
     }
+    // A line ruled across is no row of words, and would make the words look faint beside it.
+    if (filled[y] > columns.length * RULE_ROW_SHARE) rows[y] = filled[y] = 0;
     busiest = Math.max(busiest, rows[y]);
   }
   const bands: Band[] = [];
@@ -51,6 +56,13 @@ function bandsIn(pixels: Pixels, from: number, to: number, paper: number): Band[
       open.filled += filled[y] / (to - from);
     } else open = null;
   }
+  // Tails, stems and capitals hold little ink: a line reaches as far as they do, and stops at the next line.
+  const faint = busiest * TAIL_SHARE;
+  bands.forEach((band, i) => {
+    const [above, below] = [bands[i - 1]?.bottom ?? 0, bands[i + 1]?.top ?? height];
+    while (band.top > above && rows[band.top - 1] > faint) band.top -= 1;
+    while (band.bottom < below && rows[band.bottom] > faint) band.bottom += 1;
+  });
   return bands;
 }
 
@@ -73,7 +85,7 @@ function paperOf({ data }: Pixels): number | null {
 }
 
 /** The basis in pixels, or null where there are no words to measure. The box is the rows from `top` to `bottom`; past them is only looked at to see how tall a cut line really is. */
-function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
+function basisIn(pixels: Pixels, top: number, bottom: number, strips: number, tallest: number): number | null {
   const { width } = pixels;
   const paper = paperOf(pixels);
   if (paper === null) return null;
@@ -85,7 +97,7 @@ function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): n
       const tall = band.bottom - band.top;
       const inside = Math.min(band.bottom, bottom) - Math.max(band.top, top);
       if (inside <= 0 || (inside * 2 < tall && inside * 2 < bottom - top)) continue;
-      lines.push({ height: band.filled / tall > PICTURE_SHARE ? inside : tall * BASIS_PER_INK, ink: band.ink });
+      lines.push({ height: tall > tallest || band.filled / tall > PICTURE_SHARE ? inside : tall * BASIS_PER_INK, ink: band.ink });
     }
   }
   lines.sort((a, b) => b.height - a.height);
@@ -99,7 +111,7 @@ function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): n
 }
 
 /** A basis is at most twice the box, so a face mistaken for a letter is no fog; a box smaller than the letters may reach this percent of the page, 60pt on Letter. */
-const SMALL_BOX_CAP = 7.6;
+const SMALL_BOX_CAP = 12;
 /** The widest picture worth reading, and a strip's width as a share of the page. */
 const [READ_PX, STRIP_SHARE] = [600, 0.12];
 
@@ -119,7 +131,7 @@ export function blurBasisUnder(canvas: HTMLCanvasElement | null | undefined, box
   ctx.fillRect(0, 0, small.width, small.height);
   ctx.drawImage(canvas, rect.x, from, rect.width, to - from, 0, 0, small.width, small.height);
   const strips = Math.max(1, Math.round(rect.width / (STRIP_SHARE * canvas.width)));
-  const line = basisIn(ctx.getImageData(0, 0, small.width, small.height), rect.y - from, rect.y - from + rect.height, strips);
+  const line = basisIn(ctx.getImageData(0, 0, small.width, small.height), rect.y - from, rect.y - from + rect.height, strips, canvas.height * TALLEST_SHARE);
   small.width = 0;
-  return line === null ? null : Math.min((line / canvas.height) * 100, Math.max(2 * box.height, SMALL_BOX_CAP));
+  return line === null ? null : Math.min((line / canvas.height) * 100, Math.max(3 * box.height, SMALL_BOX_CAP));
 }
