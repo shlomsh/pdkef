@@ -3,6 +3,11 @@
 // (redactionSurface.ts), the export flatten (redact.js) and the toolbar
 // slider all read this module, so the three can never disagree.
 //
+// How strong a blur is says how it LOOKS, never how much it hides. What is
+// blurred is made up (src/tools/redact/lib/madeUpBlur.ts), so every strength
+// hides everything. The findings below on what stayed readable are from when
+// the words themselves were blurred; they still explain the range.
+//
 // This is deliberately strength, not opacity: the export pastes the blurred
 // pixels opaquely over the original. A fixed pixel radius could not keep
 // text unreadable: measured on a real export (2026-09-27), a 12px blur left
@@ -22,7 +27,7 @@
 // RED-30: strength is now a continuous factor from BLUR_MIN to BLUR_MAX.
 // 0.4 was the default and exactly the old "medium". Going below the old
 // lightest level (0.3) is a deliberate choice the person makes with the
-// slider: a vaguely readable blur is allowed, and nothing warns about it.
+// slider.
 // The floor rule above is unchanged. The three legacy names still resolve
 // (light 0.3, medium 0.4, strong 0.5) so drafts and undo history saved
 // before the slider keep rendering and exporting the same.

@@ -4,7 +4,6 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BlurStrengthSlider from './BlurStrengthSlider.tsx';
 import { DEFAULT_BLUR_STRENGTH } from '#editor/model/blurStrength.ts';
-import { renderRedactionSurface } from '#editor/registry/redactionSurface.ts';
 
 const labels = { title: 'Blur strength', lighter: 'Lighter', stronger: 'Stronger' };
 let host: HTMLElement | null = null;
@@ -21,15 +20,16 @@ function mount(onChange: (s: number) => void, value?: unknown) {
   host.innerHTML = '';
   const box = document.createElement('div');
   box.setAttribute('data-redact-box-id', 'b1');
-  const surface = document.createElement('div');
-  surface.className = 'redact-surface__blur';
-  surface.dataset.boxHeightPt = '100';
+  const surface = document.createElement('canvas');
+  surface.setAttribute('data-blur-surface', '');
+  const painted: number[] = [];
+  surface.addEventListener('blur-strength', (event) => painted.push((event as CustomEvent<number>).detail));
   box.appendChild(surface);
   host.appendChild(box);
   const slot = document.createElement('div');
   host.appendChild(slot);
   act(() => { render(<BlurStrengthSlider elementId="b1" value={value} onChange={onChange} labels={labels} />, slot); });
-  return { surface, input: slot.querySelector<HTMLInputElement>('[data-editor-blur-strength-input]')! };
+  return { painted, input: slot.querySelector<HTMLInputElement>('[data-editor-blur-strength-input]')! };
 }
 
 describe('BlurStrengthSlider', () => {
@@ -57,17 +57,17 @@ describe('BlurStrengthSlider', () => {
 
   it('double-click resets to the default with exactly one onChange', async () => {
     const onChange = vi.fn();
-    const { input, surface } = mount(onChange, 0.5);
+    const { input, painted } = mount(onChange, 0.5);
     await act(async () => { input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
     expect(input.value).toBe('0.18');
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(DEFAULT_BLUR_STRENGTH);
-    expect(surface.style.backdropFilter).toContain(`blur(calc(${DEFAULT_BLUR_STRENGTH * 100}cqh))`);
+    expect(painted).toEqual([DEFAULT_BLUR_STRENGTH]);
   });
 
   it('paints the box live during the drag and commits once on release, snapped', async () => {
     const onChange = vi.fn();
-    const { input, surface } = mount(onChange);
+    const { input, painted } = mount(onChange);
     for (const v of ['0.1', '0.14', '0.19']) {
       await act(async () => {
         input.value = v;
@@ -75,17 +75,11 @@ describe('BlurStrengthSlider', () => {
       });
     }
     expect(onChange).not.toHaveBeenCalled();
-    // 0.19 snapped to 0.18: 0.18 x max(100, 24) / 100 = 0.18.
-    expect(surface.style.backdropFilter).toContain('blur(calc(18cqh))');
+    // 0.19 is within reach of the default's notch.
+    expect(painted).toEqual([0.1, 0.14, 0.18]);
     expect(input.value).toBe('0.18');
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(0.18);
-  });
-
-  it('renderRedactionSurface records the box height so the live paint can apply the floor', () => {
-    const vnode = renderRedactionSurface('blur', undefined, 0.3, 12) as any;
-    const layer = vnode.props.children;
-    expect(layer.props['data-box-height-pt']).toBe('12');
   });
 });

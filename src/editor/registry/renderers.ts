@@ -24,9 +24,9 @@ import { renderRedactionSurface, renderStrokeSurface } from './redactionSurface.
 // boundary rules forbid. Inverted here: the core exposes `createElementRenderers`,
 // a factory each tool calls once, at module load, with its own node components
 // (Sign's `PdfWorkspace.tsx` calls it with all seven types it draws; Redact
-// calls it with `{}` - its whiteout/blackout/blur elements always take the
-// `renderTarget: 'redact'` branch below, which is core-only and never touches
-// a supplied component). The returned map throws a clear error if something
+// calls it with its blur's painter alone - its whiteout and blackout elements
+// take the `renderTarget: 'redact'` branch below, which is core-only and never
+// touches a supplied component). The returned map throws a clear error if something
 // tries to render a registerable type whose component was not supplied.
 //
 // The map is typed as `ElementRenderers` (one shared signature) rather than
@@ -39,9 +39,9 @@ type ElementRenderer = (context: NodeRenderContext<any>) => ComponentChildren;
 type ElementRenderers = Record<ElementType, ElementRenderer>;
 
 export function createElementRenderers(
-  nodeComponents: Partial<Record<SignToolType, ComponentType<any>>>,
+  nodeComponents: Partial<Record<SignToolType | 'blur' | 'blurStroke', ComponentType<any>>>,
 ): ElementRenderers {
-  function requireComponent(type: SignToolType): ComponentType<any> {
+  function requireComponent(type: SignToolType | 'blur' | 'blurStroke'): ComponentType<any> {
     const component = nodeComponents[type];
     if (!component) {
       throw new Error(
@@ -62,20 +62,12 @@ export function createElementRenderers(
     symbol: ({ element, messages }) => h(requireComponent('symbol'), { element, messages, isActive: false, onResizeStart: () => {} }),
     signature: ({ element, messages }) => h(requireComponent('signature'), { element, messages, isActive: false, onResizeStart: () => {} }),
     whiteout: ({ element, renderTarget, messages }) => renderTarget === 'redact'
-      ? renderRedactionSurface('whiteout', element.color, undefined, undefined, element.roundEnds)
+      ? renderRedactionSurface('whiteout', element.color, element.roundEnds)
       : h(requireComponent('whiteout'), { element, messages, isActive: false, onResizeStart: () => {} }),
     blackout: ({ element }) => renderRedactionSurface('blackout', element.color),
-    // RED-24: the on-screen blur depends on the box's own height in points
-    // (blurStrength.ts's blurFraction); `element.height` is a percent of the
-    // page, so the host supplies the page's height in points.
-    blur: ({ element, pageHeightPoints }) => {
-      const boxHeightPt = typeof pageHeightPoints === 'number'
-        ? (element.height / 100) * pageHeightPoints
-        : undefined;
-      return renderRedactionSurface('blur', undefined, element.strength, boxHeightPt, element.roundEnds);
-    },
-    // RED-32: brush strokes are core-only surfaces like blur and blackout.
-    blurStroke: ({ element, pageWidthPoints, pageHeightPoints }) => renderStrokeSurface(element, pageWidthPoints, pageHeightPoints),
+    // A blur is painted from the page around it (Redact's BlurSurface.tsx), never by the core.
+    blur: ({ element, pageWidthPoints }) => h(requireComponent('blur'), { element, pageWidthPoints }),
+    blurStroke: ({ element, pageWidthPoints }) => h(requireComponent('blurStroke'), { element, pageWidthPoints }),
     whiteoutStroke: ({ element, pageWidthPoints, pageHeightPoints }) => renderStrokeSurface(element, pageWidthPoints, pageHeightPoints),
   };
   return renderers;

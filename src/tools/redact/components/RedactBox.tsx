@@ -14,6 +14,7 @@ import useElementResize from '#editor-ui/hooks/useElementResize.js';
 import useVisualViewportScale from '#editor-ui/hooks/useVisualViewportScale.ts';
 import visualViewportClamp, { toolbarScaleOriginCss, getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
+import BlurSurface from './BlurSurface.tsx';
 import PeekDots from './PeekDots.tsx';
 import styles from '../PdfRedactTool.module.css';
 import { pressOnBox } from '../lib/pressOnBox.ts';
@@ -35,11 +36,8 @@ const toolbarScaleOrigin = toolbarScaleOriginCss;
 /** RED-53: the pill's gap above the box, px. Wider than TOOLBAR_FLOATING_OFFSET so the top handles can be grabbed. */
 export const BOX_TOOLBAR_GAP = 16;
 
-// Redact never renders a registered node component - its whiteout/blackout/
-// blur elements always take the `renderTarget: 'redact'` branch inside
-// createElementRenderers(), which is core-only. So this map is built with no
-// components at all; see registry/renderers.ts's own header comment.
-const ELEMENT_RENDERERS = createElementRenderers({});
+// Redact's whiteout and blackout are painted by the core; only its blur is its own (see registry/renderers.ts).
+const ELEMENT_RENDERERS = createElementRenderers({ blur: BlurSurface, blurStroke: BlurSurface });
 
 interface RedactBoxProps {
   el: RedactBoxElement | RedactStrokeElement;

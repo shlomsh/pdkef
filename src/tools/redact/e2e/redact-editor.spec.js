@@ -272,33 +272,22 @@ test.describe('Redact editor browser guardrails', () => {
       const toolbarRect = await getBox(toolbar, 'blur toolbar');
       offsetAboveBoxTop.blur = boxRect.y - (toolbarRect.y + toolbarRect.height);
 
-      // The strength a person picks scales the blur with the box's own
-      // rendered height (container query units), not a fixed pixel radius -
-      // proof this is real in a browser, not just what the style says.
-      const blurLayer = blur.locator('.redact-surface__blur');
-      const readBlurPx = async () => {
-        const filter = await blurLayer.evaluate((el) => getComputedStyle(el).backdropFilter);
-        const match = filter.match(/blur\(([\d.]+)px\)/);
-        expect(match, `expected a blur() filter, got "${filter}"`).not.toBeNull();
-        return Number(match[1]);
-      };
-      // cqh resolves against the container's content box, inside its 1px border.
-      const surfaceHeight = await blur.locator('.redact-surface').evaluate((el) => el.clientHeight);
-
-      // 0.18 is DEFAULT_BLUR_STRENGTH, the middle of the slider (RED-54).
-      expect(await readBlurPx()).toBeCloseTo(0.18 * surfaceHeight, 0);
-      await toolbar.locator('[data-editor-blur-strength-input]').evaluate((input) => {
-        input.value = '0.22';
+      // The slider repaints the box, and what it painted is what stays once the strength is committed.
+      const look = (box) => box.locator('[data-blur-surface]').evaluate((canvas) => canvas.toDataURL());
+      const atDefault = await look(blur);
+      const strength = toolbar.locator('[data-editor-blur-strength-input]');
+      await strength.evaluate((input) => {
+        input.value = '0.08';
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
       });
-      expect(await readBlurPx()).toBeCloseTo(0.22 * surfaceHeight, 0);
-      // The pick is committed to the box, so a duplicate is drawn from it too.
+      const lighter = await look(blur);
+      expect(lighter).not.toBe(atDefault);
+      await strength.evaluate((input) => input.dispatchEvent(new Event('change', { bubbles: true })));
+      expect(await look(blur)).toBe(lighter);
+      // The pick is committed to the box, so a duplicate starts from it too.
       await toolbar.getByRole('button', { name: 'Duplicate' }).click();
-      const copyLayer = page.locator('.redact-surface__blur').last();
-      await expect(page.locator('.redact-surface__blur')).toHaveCount(2);
-      const copyPx = await copyLayer.evaluate((el) => Number(getComputedStyle(el).backdropFilter.match(/blur\(([\d.]+)px\)/)?.[1]));
-      expect(copyPx).toBeCloseTo(0.22 * surfaceHeight, 0);
+      await expect(page.locator('[data-blur-surface]')).toHaveCount(2);
+      await expect(page.locator('[data-editor-blur-strength-input]')).toHaveValue('0.08');
     }
 
     await dragBy(page, blur, 2000, -2000);

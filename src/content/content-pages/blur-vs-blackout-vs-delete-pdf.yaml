@@ -28,7 +28,7 @@ sections:
           - ['Delete', 'Remove an existing text or image element', 'Take out a wrong answer or a watermark', 'The selected element is deleted from the page; the rest stays selectable']
           - ['Whiteout', 'Cover an area with a clean, page-colored box', 'Hide an old form value and type a replacement over the cleared field', 'The marked page is flattened into one image']
           - ['Blackout', 'Cover an area with a clear solid redaction', 'Black out a name, reference number, address, or part of a scan', 'The marked page is flattened into one image']
-          - ['Blur', 'Soften visual detail while leaving context visible', 'Blur a phone number, face, signature or screenshot detail', 'The marked page is flattened into one image']
+          - ['Blur', 'Cover something softly, so the page still looks natural', 'Blur a phone number, face, signature or screenshot detail', 'The marked page is flattened into one image']
       - kind: 'prose'
         text: >-
           There is no single “best” option because these are different jobs. <strong>Delete changes
@@ -176,8 +176,9 @@ sections:
         text: >-
           To <a href="/redact/">blur text in a PDF</a>, choose Blur and drag a box over the words.
           There is no text-selection step, so on a phone zoom in first to place the box precisely.
-          After Download the page is one flattened image and the words are gone as text, but blurred
-          pixels can still hint at a short or predictable value.
+          After Download the page is one flattened image and the words are gone for good. PDkef
+          empties the spot first and blurs made-up marks in their place, so the smudge holds no trace of
+          what was there.
       - kind: 'prose'
         text: >-
           Not everything sits in a neat rectangle. To blur handwriting, a signature or
@@ -194,7 +195,7 @@ sections:
           stays clear.
       - kind: 'prose'
         text: >-
-          Blur is a design choice rather than a substitute for Blackout. Choose the result that fits
+          Blur hides as completely as Blackout does; the difference is how it looks. Choose the result that fits
           your document: softened context with Blur, an explicit solid cover with Blackout, a clean
           patch with Whiteout, or actual element removal with Delete.
   - variant: 'highlight'
@@ -261,9 +262,9 @@ faq:
       on a scan. Download the result, then use Sign & Fill PDF to enter the replacement value.
   - question: 'What is the difference between Blackout and Blur?'
     answer: >-
-      Blackout creates a solid, unmistakable cover that shows information was withheld. Blur softens
-      an area while keeping its shape and surrounding visual context. Both are adjustable in the
-      editor and become part of a flattened page image when downloaded.
+      Blackout creates a solid, unmistakable cover that shows information was withheld. Blur covers it
+      with a soft smudge that blends into the page. Both hide what was there for good, are adjustable in the
+      editor, and become part of a flattened page image when downloaded.
   - question: 'What does flattening a PDF page do?'
     answer: >-
       Flattening renders a page and its Whiteout, Blackout or Blur marks into one page image. The
