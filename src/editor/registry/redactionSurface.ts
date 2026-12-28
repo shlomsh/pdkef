@@ -14,7 +14,7 @@ import type { BlurStrokeElement, RoundEnds, WhiteoutStrokeElement } from '../mod
  * `.redact-box--whiteout` (outlines, so they take no space), not a
  * redaction-surface visual.
  *
- * Blur's radius is a fraction of the box's own height, from blurStrength.ts, worked out from the line it covers.
+ * Blur's radius is a fraction of the box's own height, from blurStrength.ts, worked out from the size of the words it covers.
  * Applying it in container query units (`cqh`, against a `containerType:
  * 'size'` ancestor) means the on-screen blur scales with the box exactly as
  * the export does, at any zoom, instead of a fixed pixel radius that only
@@ -27,10 +27,10 @@ import type { BlurStrokeElement, RoundEnds, WhiteoutStrokeElement } from '../mod
  * know the box's height in points yet, `boxHeightPt` is left undefined and
  * `blurFraction` falls back to the plain, unfloored factor.
  */
-function blurFilter(strength: unknown, boxHeightPt?: number, linePt?: number): string {
+function blurFilter(strength: unknown, boxHeightPt?: number, basisPt?: number): string {
   // Rounded so boxes of the same size write the same string, whatever float
   // noise their percent geometry carries.
-  const fraction = Number(blurFraction(strength, boxHeightPt ?? NaN, linePt).toFixed(4));
+  const fraction = Number(blurFraction(strength, boxHeightPt ?? NaN, basisPt).toFixed(4));
   return `blur(calc(${fraction} * 100cqh))`;
 }
 
@@ -46,8 +46,8 @@ export function paintBlurStrength(root: ParentNode, elementId: string, strength:
     .find((node) => node.dataset.redactBoxId === elementId);
   const layer = box?.querySelector<HTMLElement>('.redact-surface__blur');
   if (!layer) return false;
-  const { boxHeightPt, linePt } = layer.dataset;
-  const filter = blurFilter(strength, boxHeightPt ? Number(boxHeightPt) : undefined, linePt ? Number(linePt) : undefined);
+  const { boxHeightPt, basisPt } = layer.dataset;
+  const filter = blurFilter(strength, boxHeightPt ? Number(boxHeightPt) : undefined, basisPt ? Number(basisPt) : undefined);
   layer.style.backdropFilter = filter;
   layer.style.setProperty('-webkit-backdrop-filter', filter);
   return true;
@@ -74,12 +74,12 @@ export function paintWhiteoutColor(root: ParentNode, elementId: string, color: s
   return true;
 }
 
-function blurLayer(strength?: BlurStrength, boxHeightPt?: number, linePt?: number) {
-  const filter = blurFilter(strength, boxHeightPt, linePt);
+function blurLayer(strength?: BlurStrength, boxHeightPt?: number, basisPt?: number) {
+  const filter = blurFilter(strength, boxHeightPt, basisPt);
   return h('div', {
     class: 'redact-surface__blur',
     'data-box-height-pt': boxHeightPt === undefined ? undefined : String(boxHeightPt),
-    'data-line-pt': linePt === undefined ? undefined : String(linePt),
+    'data-basis-pt': basisPt === undefined ? undefined : String(basisPt),
     style: {
       position: 'absolute',
       inset: 0,
@@ -97,7 +97,7 @@ function brushLook([left, right]: RoundEnds) {
   return { border: 'none', borderRadius: `${l} ${r} ${r} ${l} / 50%` };
 }
 
-export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', color?: string, strength?: BlurStrength, boxHeightPt?: number, roundEnds?: RoundEnds, linePt?: number) {
+export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', color?: string, strength?: BlurStrength, boxHeightPt?: number, roundEnds?: RoundEnds, basisPt?: number) {
   const isBlur = kind === 'blur';
   const isWhiteout = kind === 'whiteout';
   return h('div', {
@@ -113,7 +113,7 @@ export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', c
       border: isBlur ? '1px solid rgba(0,0,0,0.2)' : (isWhiteout ? 'none' : '1px solid #333'),
       ...(roundEnds && brushLook(roundEnds)),
     },
-  }, isBlur ? blurLayer(strength, boxHeightPt, linePt) : null);
+  }, isBlur ? blurLayer(strength, boxHeightPt, basisPt) : null);
 }
 
 /**

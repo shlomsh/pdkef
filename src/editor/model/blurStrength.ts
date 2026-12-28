@@ -33,9 +33,10 @@
 
 // Shlomi (2026-12-28): the strength is one canonical setting, and how much blur it gives follows what is covered. A box's
 // height stands for its text only when it is drawn round one line: a tall box over small text came out as fog, and a box
-// smaller than the letters left them readable. So a box carries the height of one line of what it covers (lineHeight,
-// measured by Redact's lineUnder.ts) and the radius is factor x max(that, 24pt), its own height where nothing could be
-// measured. The setting itself never moves with size: the slider shows it, and it is what the next box starts from.
+// smaller than the letters left them readable. So a box carries its basis (blurBasis, measured by Redact's
+// blurBasisUnder.ts from the size of the words) and the radius is factor x max(basis, 24pt), with its own height as the
+// basis where nothing was measured. The setting itself never moves with size: the slider shows it, and the next box
+// starts from it, so the same words in any box start with the same blur.
 //
 // RED-54: Shlomi (2026-10-02): the middle of the slider was already a flat grey
 // wash and the top end was fog, but a blur is meant to stay a blur - a solid
@@ -123,12 +124,12 @@ export function blurFactor(strength: unknown): number {
  * the same absolute radius regardless of size; a taller box's radius grows
  * with it, as SITE-41 intended. A box whose height in page points isn't
  * known yet (still being drawn, or the page's point size hasn't reached the
- * caller) falls back to the plain factor. `linePt` is one line's height where it was measured.
+ * caller) falls back to the plain factor. `basisPt` is the box's basis where it was measured.
  */
-export function blurFraction(strength: unknown, boxHeightPt: number, linePt: number = boxHeightPt): number {
+export function blurFraction(strength: unknown, boxHeightPt: number, basisPt: number = boxHeightPt): number {
   const factor = blurFactor(strength);
   if (!Number.isFinite(boxHeightPt) || boxHeightPt <= 0) return factor;
-  return (factor * Math.max(linePt, FLOOR_PT)) / boxHeightPt;
+  return (factor * Math.max(basisPt, FLOOR_PT)) / boxHeightPt;
 }
 
 /**
@@ -137,7 +138,7 @@ export function blurFraction(strength: unknown, boxHeightPt: number, linePt: num
  * the FLOOR_PT floor above is measured in real page points and doesn't drift
  * with zoom or export resolution.
  */
-export function blurRadiusPx(strength: unknown, boxHeightPx: number, pxPerPt: number, linePx: number = boxHeightPx): number {
+export function blurRadiusPx(strength: unknown, boxHeightPx: number, pxPerPt: number, basisPx: number = boxHeightPx): number {
   const boxHeightPt = pxPerPt > 0 ? boxHeightPx / pxPerPt : 0;
-  return Math.max(MIN_BLUR_PX, blurFraction(strength, boxHeightPt, linePx / pxPerPt) * boxHeightPx);
+  return Math.max(MIN_BLUR_PX, blurFraction(strength, boxHeightPt, basisPx / pxPerPt) * boxHeightPx);
 }

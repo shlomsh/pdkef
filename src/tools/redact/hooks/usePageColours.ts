@@ -5,13 +5,13 @@ import type { RedactElement } from '../lib/redactElements.ts';
 import { readColours } from '../lib/unreadColour.ts';
 import type { RedactAction } from '../state/redactState.ts';
 import { pageCanvas } from '../lib/pageCanvas.ts';
-import { lineHeightUnder } from '../lib/lineUnder.ts';
-import type { MeasureLine } from '../lib/blurLine.ts';
+import { blurBasisUnder } from '../lib/blurBasisUnder.ts';
+import type { MeasureBasis } from '../lib/blurBasis.ts';
 
 /**
  * RED-51: the page's colour just outside a box, read from that page's canvas. PDK-165: only a page that has been drawn can
  * be read, so a box placed on one that has not gets its colour here, as soon as the page is drawn.
- * `measureLine` reads how tall the words under a box are from the same canvas, for a blur's strength.
+ * `measureBasis` reads how tall the words under a box are from the same canvas, for a blur's strength.
  */
 export default function usePageColours({ elements, dispatch, pageWrapperRefs }: {
   elements: readonly RedactElement[];
@@ -25,8 +25,8 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
   const samplePage = (pageIndex: number, box: PercentBox) =>
     (paintedRef.current.has(pageIndex) ? sampleRingColor(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : undefined);
 
-  const measureLine: MeasureLine = (pageIndex, box) =>
-    (paintedRef.current.has(pageIndex) ? lineHeightUnder(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : null);
+  const measureBasis: MeasureBasis = (pageIndex, box) =>
+    (paintedRef.current.has(pageIndex) ? blurBasisUnder(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : null);
 
   const readWaiting = () => {
     const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));
@@ -40,5 +40,5 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
   }, []);
   const handlePageReleased = useCallback((index: number) => { paintedRef.current.delete(index); }, []);
 
-  return { samplePage, measureLine, handlePagePainted, handlePageReleased };
+  return { samplePage, measureBasis, handlePagePainted, handlePageReleased };
 }

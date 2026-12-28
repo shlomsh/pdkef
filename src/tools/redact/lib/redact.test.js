@@ -281,14 +281,14 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(blurRadii()).toEqual([150]);
   });
 
-  it('blurs by the line a box covers where that was measured, not by the box', async () => {
+  it('blurs by the basis a box carries where one was measured, not by the box', async () => {
     const box = { type: 'blur', strength: 0.18, pageIndex: 3, left: 0, width: 100 };
     await redactPdf(getFixtureFile('num-5.pdf'), [
-      { ...box, id: 'tall', top: 0, height: 80, lineHeight: 20 },
-      { ...box, id: 'low', top: 80, height: 10, lineHeight: 20 },
+      { ...box, id: 'tall', top: 0, height: 80, blurBasis: 20 },
+      { ...box, id: 'low', top: 80, height: 10, blurBasis: 20 },
     ]);
 
-    // 20% of 500px is a 100px line, in both.
+    // 20% of 500px is a 100px basis, in both.
     expect(blurRadii()).toEqual([expect.closeTo(18, 5), expect.closeTo(18, 5)]);
   });
 

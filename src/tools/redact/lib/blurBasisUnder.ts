@@ -1,15 +1,20 @@
 import { boxPixelRect, type PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 
 /**
- * How tall one line is of what a box covers, so a new blur can start from the size of the words and not of the box. It
+ * The height a blur's strength is a share of, from the size of the words a box covers and not of the box. It
  * looks at the drawn page alone, so a scan is measured the same way as typed text. No words are read.
  */
 interface Pixels { width: number; height: number; data: ArrayLike<number> }
 
-/** Words' ink times this is about the box a person draws around one line of them, which is what a strength is tuned on. */
-const LINE_PER_INK = 1.9;
+/**
+ * The words' ink times this is what their blur's strength is a share of. 11pt text then lands on the 24pt floor of
+ * blurStrength.ts, the look the slider was tuned on, and larger text gets the same look for its size.
+ */
+const BASIS_PER_INK = 3;
 /** Letters leave paper between them. A band with more ink than this is a picture, and has no line to measure. */
-const PICTURE_SHARE = 0.7;
+const PICTURE_SHARE = 0.5;
+/** Words stand on paper: less of one even colour than this is a picture. */
+const PAPER_SHARE = 0.6;
 /** How far from the paper a pixel must be to count as ink, and the share of a strip's busiest row a row of words has. */
 const [INK, ROW_SHARE] = [24, 0.15];
 /** Lines at least as tall as the answer hold this share of the ink: a stray rule holds less, a heading or a photo more. */
@@ -47,16 +52,20 @@ function bandsIn({ data, width }: Pixels, from: number, to: number, height: numb
 
 const luma = (data: ArrayLike<number>, at: number) => 0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2];
 
-function paperOf({ data }: Pixels): number {
+/** The brightness of the paper, or null where no colour is common enough to be one. */
+function paperOf({ data }: Pixels): number | null {
   const counts = new Uint32Array(256);
   for (let at = 0; at < data.length; at += 4) counts[Math.round(luma(data, at))] += 1;
-  return counts.indexOf(Math.max(...counts));
+  const paper = counts.indexOf(Math.max(...counts));
+  const alike = counts.slice(Math.max(0, paper - INK), paper + INK + 1).reduce((sum, n) => sum + n, 0);
+  return alike * 4 >= data.length * PAPER_SHARE ? paper : null;
 }
 
-/** One line's height in pixels, or null where there is no ink. The box is the rows from `top` to `bottom`; past them is only looked at to see how tall a cut line really is. */
-export function lineHeightIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
+/** The basis in pixels, or null where there are no words to measure. The box is the rows from `top` to `bottom`; past them is only looked at to see how tall a cut line really is. */
+export function basisIn(pixels: Pixels, top: number, bottom: number, strips: number): number | null {
   const { width, height } = pixels;
   const paper = paperOf(pixels);
+  if (paper === null) return null;
   const lines: { height: number; ink: number }[] = [];
   for (let i = 0; i < strips; i += 1) {
     const strip = bandsIn(pixels, Math.round((i * width) / strips), Math.round(((i + 1) * width) / strips), height, paper);
@@ -65,7 +74,7 @@ export function lineHeightIn(pixels: Pixels, top: number, bottom: number, strips
       const tall = band.bottom - band.top;
       const inside = Math.min(band.bottom, bottom) - Math.max(band.top, top);
       if (inside <= 0 || (inside * 2 < tall && inside * 2 < bottom - top)) continue;
-      lines.push({ height: band.filled / tall > PICTURE_SHARE ? inside : tall * LINE_PER_INK, ink: band.ink });
+      lines.push({ height: band.filled / tall > PICTURE_SHARE ? inside : tall * BASIS_PER_INK, ink: band.ink });
     }
   }
   lines.sort((a, b) => b.height - a.height);
@@ -78,11 +87,13 @@ export function lineHeightIn(pixels: Pixels, top: number, bottom: number, strips
   return null;
 }
 
+/** A basis is at most twice the box, so a face mistaken for a letter is no fog; a box smaller than the letters may reach this percent of the page, 60pt on Letter. */
+const SMALL_BOX_CAP = 7.6;
 /** The widest picture worth reading, and a strip's width as a share of the page. */
 const [READ_PX, STRIP_SHARE] = [600, 0.12];
 
-/** One line's height under `box` as a percent of the page's height, or null where the page shows nothing to measure. */
-export function lineHeightUnder(canvas: HTMLCanvasElement | null | undefined, box: PercentBox): number | null {
+/** The basis for a blur over `box` as a percent of the page's height, or null where the page shows nothing to measure. */
+export function blurBasisUnder(canvas: HTMLCanvasElement | null | undefined, box: PercentBox): number | null {
   if (!canvas?.width || !canvas.height) return null;
   const rect = boxPixelRect(box, canvas.width, canvas.height);
   if (!rect.width || !rect.height) return null;
@@ -97,7 +108,7 @@ export function lineHeightUnder(canvas: HTMLCanvasElement | null | undefined, bo
   ctx.fillRect(0, 0, small.width, small.height);
   ctx.drawImage(canvas, rect.x, from, rect.width, to - from, 0, 0, small.width, small.height);
   const strips = Math.max(1, Math.round(rect.width / (STRIP_SHARE * canvas.width)));
-  const line = lineHeightIn(ctx.getImageData(0, 0, small.width, small.height), rect.y - from, rect.y - from + rect.height, strips);
+  const line = basisIn(ctx.getImageData(0, 0, small.width, small.height), rect.y - from, rect.y - from + rect.height, strips);
   small.width = 0;
-  return line === null ? null : (line / canvas.height) * 100;
+  return line === null ? null : Math.min((line / canvas.height) * 100, Math.max(2 * box.height, SMALL_BOX_CAP));
 }

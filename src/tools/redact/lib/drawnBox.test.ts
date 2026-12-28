@@ -4,7 +4,7 @@ import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from './drawnBox.t
 const patch = { left: 10, top: 20, width: 30, height: 5 };
 
 function build(type: DrawnBoxType, overrides: Partial<Parameters<typeof drawnBoxElement>[0]> = {}) {
-  return drawnBoxElement({ newId: () => 'box-1', pageIndex: 2, type, patch, blurStrength: 0.55, samplePage: () => null, measureLine: () => null, ...overrides });
+  return drawnBoxElement({ newId: () => 'box-1', pageIndex: 2, type, patch, blurStrength: 0.55, samplePage: () => null, measureBasis: () => null, ...overrides });
 }
 
 describe('drawnBoxElement', () => {
@@ -16,12 +16,12 @@ describe('drawnBoxElement', () => {
     expect(build('blur')).toEqual({ id: 'box-1', pageIndex: 2, ...patch, type: 'blur', strength: 0.55 });
   });
 
-  it('keeps the height of the line a blur covers, and measures for no other kind', () => {
+  it('keeps the basis measured for a blur, and measures for no other kind', () => {
     const asked: unknown[] = [];
-    const measureLine = (pageIndex: number, box: unknown) => { asked.push([pageIndex, box]); return 1.8; };
-    expect(build('blur', { measureLine })).toMatchObject({ strength: 0.55, lineHeight: 1.8 });
-    build('blackout', { measureLine });
-    build('whiteout', { measureLine });
+    const measureBasis = (pageIndex: number, box: unknown) => { asked.push([pageIndex, box]); return 1.8; };
+    expect(build('blur', { measureBasis })).toMatchObject({ strength: 0.55, blurBasis: 1.8 });
+    build('blackout', { measureBasis });
+    build('whiteout', { measureBasis });
     expect(asked).toEqual([[2, patch]]);
   });
 

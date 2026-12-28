@@ -8,7 +8,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { CommittedStroke } from '../components/BrushLayer.tsx';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { pressOnBox } from '../lib/pressOnBox.ts';
-import type { MeasureLine } from '../lib/blurLine.ts';
+import type { MeasureBasis } from '../lib/blurBasis.ts';
 import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from '../lib/drawnBox.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
@@ -23,14 +23,14 @@ type RedactPointerEvent = (MouseEvent | TouchEvent) & { currentTarget: HTMLEleme
  * mutates the preview element during the gesture and commits once on release,
  * through the gesture controller.
  */
-export default function useRedactDrawing({ state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, measureLine, add, onDrawn }: {
+export default function useRedactDrawing({ state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, measureBasis, add, onDrawn }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   disarmTool: () => void;
   brushKind: 'blur' | 'whiteout' | null;
   samplePage: (pageIndex: number, box: PercentBox) => string | null | undefined;
-  measureLine: MeasureLine;
+  measureBasis: MeasureBasis;
   add: RedactCommands<RedactElement>['add'];
   onDrawn: (id: string) => void;
 }) {
@@ -48,7 +48,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     // A press that drew nothing has not spent the tool's one placement, so
     // it stays armed - otherwise a mistimed tap would silently disarm and
     // the next real drag would do nothing at all.
-    const element = drawnBoxElement({ newId: uniqueId, pageIndex, type, patch, blurStrength: activeBlurStrength, samplePage, measureLine });
+    const element = drawnBoxElement({ newId: uniqueId, pageIndex, type, patch, blurStrength: activeBlurStrength, samplePage, measureBasis });
     if (!element) return;
     add([element], { type: `ADD_${type.toUpperCase()}`, description: formatMessage(t.addedBox, { type: boxTypeName(type, t) }) });
     recordAction('place_mark');

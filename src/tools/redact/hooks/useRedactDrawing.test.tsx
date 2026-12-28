@@ -21,7 +21,7 @@ describe('useRedactDrawing - touch drag-draw', () => {
       disarmTool: vi.fn(),
       brushKind: null,
       samplePage: () => '#ffffff',
-      measureLine: () => null,
+      measureBasis: () => null,
       add: vi.fn(),
       onDrawn: vi.fn(),
     }));

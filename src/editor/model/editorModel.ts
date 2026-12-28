@@ -259,8 +259,8 @@ export interface BlackoutElement extends ElementBase, BoxGeometry { type: 'black
 
 /** Blurred destructive-redaction box, flattened by redact.js on export.
  * `strength` picks the blur level (blurStrength.ts); absent means the default (0.4); a draft saved before RED-30 may still hold light|medium|strong, which blurStrength.ts resolves.
- * `lineHeight` is how tall one line of what it covers is, in percent of the page like `height`; absent where nothing could be measured, and on boxes drawn before it was. */
-export interface BlurElement extends ElementBase, BoxGeometry, BrushLook { type: 'blur'; strength?: BlurStrength; lineHeight?: number; }
+ * `blurBasis` is the height the strength is a share of, in percent of the page like `height`: it follows the size of the words covered (Redact's blurBasisUnder.ts). Absent, it is the box's own height. */
+export interface BlurElement extends ElementBase, BoxGeometry, BrushLook { type: 'blur'; strength?: BlurStrength; blurBasis?: number; }
 
 /**
  * RED-32: a brush stroke's own geometry. `points` are page percents (0..100,
