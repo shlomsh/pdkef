@@ -101,23 +101,26 @@ function onWholePixels({ x, y, w, h }: Box): CoverShape {
 /** How far past its edge a cover is emptied, so no pixel its soft edge touches keeps a share of what was there. */
 const EDGE_PX = 1.5;
 
-/** Empties a cover's spot: every pixel it touches becomes transparent. `more` widens it, on a copy smaller than the page. */
-function emptyShape(ctx: CanvasRenderingContext2D, shape: CoverShape, more = 0): void {
+/** Empties a cover's spot: every pixel it touches becomes transparent. */
+function emptyShape(ctx: CanvasRenderingContext2D, shape: CoverShape): void {
   if (!shape.stroke) {
-    const { x, y, w, h } = onWholePixels({ x: shape.x - more, y: shape.y - more, w: shape.w + 2 * more, h: shape.h + 2 * more });
+    const { x, y, w, h } = onWholePixels(shape);
     ctx.clearRect(x, y, w, h);
     return;
   }
   ctx.save();
-  cut(ctx, widened(shape, EDGE_PX + more), 'destination-out');
+  cut(ctx, widened(shape, EDGE_PX), 'destination-out');
   ctx.restore();
 }
 
-/** The shape with room for its soft edge: a stroke's brush wider by `by` on every side, a box out to whole pixels. */
-function widened(shape: CoverShape, by: number): CoverShape {
-  const { stroke } = shape;
-  return stroke ? { ...shape, stroke: { ...stroke, diameter: stroke.diameter + 2 * by } } : onWholePixels(shape);
+/** The shape larger by `by` on every side. */
+function grown(shape: CoverShape, by: number): CoverShape {
+  const { x, y, w, h, stroke } = shape;
+  return { ...shape, x: x - by, y: y - by, w: w + 2 * by, h: h + 2 * by, stroke: stroke && { ...stroke, diameter: stroke.diameter + 2 * by } };
 }
+
+/** The shape with room for its soft edge: a stroke's brush wider by `by` on every side, a box out to whole pixels. */
+const widened = (shape: CoverShape, by: number) => (shape.stroke ? grown(shape, by) : onWholePixels(shape));
 
 /** Takes the shape out of what is drawn ('destination-out'), or everything but the shape ('destination-in'). */
 function cut(ctx: CanvasRenderingContext2D, shape: CoverShape, how: 'destination-out' | 'destination-in'): void {
@@ -218,11 +221,11 @@ export function madeUpBlur(page: HTMLCanvasElement, element: BlurCover, scale: n
   ctx.drawImage(page, x, y, width, height, x, y, width, height);
   // One pixel of a smaller copy holds several of the page's, some from under the cover.
   const spill = size < 1 ? 1 / size : 0;
-  const near = others.map((cover) => ({ cover, at: shapeOn(cover, page, scale) }))
+  const near = others.map((cover) => ({ cover, at: grown(shapeOn(cover, page, scale), spill) }))
     .filter(({ at }) => at.x < x + width && at.x + at.w > x && at.y < y + height && at.y + at.h > y);
   for (const { cover, at } of near) if (!isBlur(cover)) paintSolid(ctx, at, cover.color || '#000000');
-  for (const { cover, at } of near) if (isBlur(cover)) emptyShape(ctx, at, spill);
-  emptyShape(ctx, shape, spill);
+  for (const { cover, at } of near) if (isBlur(cover)) emptyShape(ctx, at);
+  emptyShape(ctx, grown(shape, spill));
   const paper = paperAround(ctx.getImageData(0, 0, w, h));
   trace?.pixelsRead(performance.now() - readStarted);
 
