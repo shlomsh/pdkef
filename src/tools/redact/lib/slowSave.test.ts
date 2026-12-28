@@ -49,6 +49,14 @@ describe('reportSlowSave', () => {
     expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_render: 'le4s', t_pixels: 'le2.5s', t_encode: 'le1s', t_blur: 'le2.5s' } }]);
   });
 
+  it('says how much of the drawing none of its four parts counted, so their bands need not be added up', () => {
+    reportSlowSave(save({ draw: 4000, render: 500, pixels: 300, encode: 500, blur: 300 }), 500);
+    reportSlowSave(save({ draw: 4000, render: 1000, pixels: 1000, encode: 1000, blur: 999 }), 500);
+    // The parts are timed with a finer clock than the drawing, so their sum can pass it by a little.
+    reportSlowSave(save({ draw: 4000, render: 4004 }), 500);
+    expect(sent().map(({ facts }) => facts?.t_other)).toEqual(['le2.5s', 'le250ms', 'le250ms']);
+  });
+
   it('tells a save of half a minute from one of a minute and longer', () => {
     for (const draw of [30_000, 55_000, 60_001]) reportSlowSave(save({ draw }), 0);
     expect(sent().map(({ facts }) => facts?.t_draw)).toEqual(['le30s', 'le60s', 'gt60s']);
