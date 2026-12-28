@@ -4,7 +4,7 @@ import { reportTrail, trailIds, type TrailIds, type TrailStage } from '../lib/do
 import { acceptedSource } from '#lib/handoff/fileArrival.ts';
 import { pageVisit } from '#lib/telemetry/visitRecency.ts';
 import { markBand } from '../lib/leftBands.ts';
-import { placedCount, usedKinds } from '../lib/usedMarks.ts';
+import { placedCount, usedMarks } from '../lib/usedMarks.ts';
 import type { RedactState } from '../state/redactState.ts';
 
 /** Kept low so that switching tabs all day never uses up the page's events; the time still goes out with the finish. */
@@ -56,8 +56,8 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     const { file: open, elements: marks, at } = now.current;
     if (!trail.current || trail.current.file !== open) return;
     say('opened', () => ({ stage: 'opened' }));
-    for (const [kind, { repeated }] of usedKinds(marks)) {
-      say(`used ${kind} ${repeated}`, () => ({ stage: 'used', kind, ...(repeated ? { repeated: true as const } : {}) }));
+    for (const { kind, way, repeated } of usedMarks(marks)) {
+      say(`used ${kind} ${way} ${repeated}`, () => ({ stage: 'used', kind, ...(way ? { way } : {}), ...(repeated ? { repeated: true as const } : {}) }));
     }
     if (at !== 'idle' && at !== 'cancelled') say('pressed', () => ({ stage: 'pressed' }));
     if (at === 'saved') say('finished', () => ({ stage: 'finished', seen: takeSeen() }));

@@ -140,13 +140,53 @@ FROM (SELECT b.person AS person, sum(d.done) AS done, max(d.last) AS last, max(d
 GROUP BY what_happened, elements ORDER BY what_happened, elements
 ```
 
-**How many documents does each person open**, different own documents per browser, over 90 days, as long as an id lasts.
+**How many documents does each person open in a week, and in a month**, different own documents per browser over 30 days, and the last 7 of them.
 
 ```sql
-SELECT tupleElement(row, 2) AS documents, tupleElement(row, 3) AS people FROM (SELECT arrayJoin([
-  tuple(1, '1 document', countIf(n = 1)), tuple(2, '2 documents', countIf(n = 2)), tuple(3, '3 to 5', countIf(n BETWEEN 3 AND 5)),
-  tuple(4, '6 to 9', countIf(n BETWEEN 6 AND 9)), tuple(5, '10 to 15', countIf(n BETWEEN 10 AND 15)), tuple(6, 'Over 15', countIf(n > 15))]) AS row
-FROM (SELECT distinct_id, uniq(toString(properties.document)) AS n FROM events
+SELECT tupleElement(row, 2) AS documents, tupleElement(row, 3) AS last_7_days, tupleElement(row, 4) AS last_30_days FROM (SELECT arrayJoin([
+  tuple(1, '1', countIf(w = 1), countIf(n = 1)), tuple(2, '2', countIf(w = 2), countIf(n = 2)), tuple(3, '3 to 5', countIf(w BETWEEN 3 AND 5), countIf(n BETWEEN 3 AND 5)),
+  tuple(4, '6 to 9', countIf(w BETWEEN 6 AND 9), countIf(n BETWEEN 6 AND 9)), tuple(5, '10 to 15', countIf(w BETWEEN 10 AND 15), countIf(n BETWEEN 10 AND 15)),
+  tuple(6, '16 to 50', countIf(w BETWEEN 16 AND 50), countIf(n BETWEEN 16 AND 50)), tuple(7, '51 to 100', countIf(w BETWEEN 51 AND 100), countIf(n BETWEEN 51 AND 100)),
+  tuple(8, '101 to 300', countIf(w BETWEEN 101 AND 300), countIf(n BETWEEN 101 AND 300)), tuple(9, 'Over 300', countIf(w > 300), countIf(n > 300))]) AS row
+FROM (SELECT distinct_id, uniq(toString(properties.document)) AS n, uniqIf(toString(properties.document), timestamp >= now() - toIntervalDay(7)) AS w FROM events
   WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters} GROUP BY distinct_id))
 ORDER BY tupleElement(row, 1)
+```
+
+**On how many days does a person use Redact in a month**, over 30 days. Coming back to saved work counts here; the practice letter does not.
+
+```sql
+SELECT tupleElement(row, 2) AS days_used, tupleElement(row, 3) AS people FROM (SELECT arrayJoin([
+  tuple(1, '1 day', countIf(d = 1)), tuple(2, '2 days', countIf(d = 2)), tuple(3, '3 to 5 days', countIf(d BETWEEN 3 AND 5)),
+  tuple(4, '6 to 10 days', countIf(d BETWEEN 6 AND 10)), tuple(5, '11 to 20 days', countIf(d BETWEEN 11 AND 20)), tuple(6, 'Over 20 days', countIf(d > 20))]) AS row
+FROM (SELECT distinct_id, uniq(toDate(timestamp)) AS d FROM events
+  WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') != 'practice' AND {filters} GROUP BY distinct_id))
+ORDER BY tupleElement(row, 1)
+```
+
+**The 10 busiest people this month**, over 30 days. The code is the start of the browser's hash, only there to tell rows apart. Cleared site data or a second
+computer splits one person in two, so a heavy user can look smaller than they are.
+
+```sql
+SELECT substring(person, 1, 6) AS person_code, device, documents, round(100 * documents / sum(documents) OVER ()) AS share_of_all, days_used
+FROM (SELECT distinct_id AS person, any(toString(properties.device)) AS device, uniqIf(toString(properties.document), ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS documents,
+    uniq(toDate(timestamp)) AS days_used
+  FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') != 'practice' AND {filters} GROUP BY distinct_id)
+WHERE documents > 0 ORDER BY documents DESC, days_used DESC, person LIMIT 10
+```
+
+**Which features do people use**, people over 28 days, one person in several bars. `way` is on marks from 2026-12-28 on, so box and brush start there.
+
+```sql
+SELECT feature, device, people FROM (SELECT feature, device, uniq(person) AS people, sum(uniq(person)) OVER (PARTITION BY feature) AS everyone
+  FROM (SELECT b.person AS person, b.device AS device, arrayJoin(u.features) AS feature
+    FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, any(toString(properties.device)) AS device FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
+      HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0) AS b
+    JOIN (SELECT distinct_id AS doc, arrayMap(x -> transform(x, ['blur', 'whiteout', 'blackout', 'delete', 'box', 'brush', 'repeated'],
+          ['Blur', 'Whiteout', 'Blackout', 'Delete', 'Drawn as a box', 'Painted with the brush', 'Repeated on other pages'], x),
+        arrayConcat(groupUniqArrayIf(toString(properties.kind), properties.stage = 'used'), groupUniqArrayIf(toString(properties.way), properties.stage = 'used' AND properties.way IS NOT NULL),
+          if(countIf(properties.stage = 'used' AND toString(properties.repeated) = 'true') > 0, ['repeated'], []))) AS features
+      FROM events WHERE event = 'tool_document' AND {filters} GROUP BY distinct_id) AS u ON b.doc = u.doc)
+  GROUP BY feature, device)
+ORDER BY everyone DESC, feature, device
 ```

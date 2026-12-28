@@ -12,6 +12,7 @@
  */
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { FILE_SOURCES, MARK_BANDS, MARK_KINDS, SINCES, type FileSource, type MarkBand, type MarkKind, type Since } from '#lib/telemetry/usageEventSchema.ts';
+import { MARK_WAYS, type MarkWay } from './usedMarks.ts';
 
 const KEY = 'pdkef:trail';
 const DAY_MS = 864e5;
@@ -30,7 +31,7 @@ export interface TrailIds {
 /** What a stage says beside its name. `left` and `finished` say the seconds in view since the last report. */
 export type TrailStage =
   | { stage: 'opened' }
-  | { stage: 'used'; kind: Exclude<MarkKind, 'mixed'>; repeated?: true }
+  | { stage: 'used'; kind: Exclude<MarkKind, 'mixed'>; way?: MarkWay; repeated?: true }
   | { stage: 'pressed' }
   | { stage: 'left'; seen: number; marks: MarkBand }
   | { stage: 'finished'; seen: number };
@@ -97,6 +98,10 @@ function checked(step: TrailStage, { source, since }: TrailContext): Record<stri
   if (step.stage === 'used') {
     if (!MARK_KINDS.includes(step.kind)) return null;
     props.kind = step.kind;
+    if (step.way) {
+      if (!MARK_WAYS.includes(step.way)) return null;
+      props.way = step.way;
+    }
     props.repeated = step.repeated === true;
   }
   if (step.stage === 'left') {
