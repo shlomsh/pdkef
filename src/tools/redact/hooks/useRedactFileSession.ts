@@ -42,8 +42,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
 }) {
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;
-  useLeftReport(state);
-  const onKept = useDocumentTrail(state);
+  const { onKept, onVisibility } = useDocumentTrail(state);
+  useLeftReport(state, onVisibility);
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
   // The skips the file opened with: any other array is a skip made since, which the draft has to keep (PDK-186).

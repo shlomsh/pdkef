@@ -19,7 +19,7 @@ describe('useLeftReport', () => {
   let state: RedactState;
 
   function Probe() {
-    useLeftReport(state);
+    useLeftReport(state, () => {});
     return null;
   }
   const show = (patch: Partial<RedactState> = {}) => {

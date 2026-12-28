@@ -5,7 +5,7 @@ import { setScreen } from '../../test/support/screen.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { setReportingEnabledForTests } from './errorReport.ts';
 import { clientBuckets } from './clientBuckets.ts';
-import { readSinkConfig, resetSinkForTests, sendToSink, toCapture } from './analyticsSink.ts';
+import { readSinkConfig, resetSinkForTests, sendTogether, sendToSink, toCapture } from './analyticsSink.ts';
 
 const CLIENT = { device: 'phone', browser: 'safari', os: 'ios', ref: 'search' } as const;
 const EVENT = { name: 'tool_page_viewed', properties: { tool: 'merge', visit: 'new', since: 'first' } };
@@ -144,6 +144,35 @@ describe('sendToSink', () => {
     expect(localStorage).toHaveLength(0);
   });
 
+  it('sends what one moment reports in one request, each event under its own id', async () => {
+    configure();
+    sendTogether(() => {
+      expect(sendToSink(EVENT)).toBe(true);
+      expect(sendToSink({ name: 'tool_document', properties: { stage: 'left' } }, undefined, 'a document')).toBe(true);
+    });
+    expect(recorder.calls).toHaveLength(1);
+    expect(recorder.calls[0].url).toMatch(/^https:\/\/e\.example\.test\/i\/v0\/e\/\?_=\d+$/);
+    expect(recorder.calls[0].blob.type).toBe('text/plain');
+    expect(await body(0)).toMatchObject([{ event: 'tool_page_viewed', api_key: 'k' }, { event: 'tool_document', api_key: 'k', distinct_id: 'a document' }]);
+    sendToSink(EVENT);
+    expect(await body(1)).toMatchObject({ event: 'tool_page_viewed' });
+  });
+
+  it('sends nothing for a moment without events, and the next event at once', () => {
+    configure();
+    sendTogether(() => {});
+    expect(recorder.calls).toHaveLength(0);
+    sendToSink(EVENT);
+    expect(recorder.calls).toHaveLength(1);
+  });
+
+  it('sends the next event at once after a report failed', () => {
+    configure();
+    expect(() => sendTogether(() => { throw new Error('no'); })).not.toThrow();
+    sendToSink(EVENT);
+    expect(recorder.calls).toHaveLength(1);
+  });
+
   it('does nothing while reporting is disabled', () => {
     configure();
     setReportingEnabledForTests(false);
@@ -210,6 +239,15 @@ describe('sendToSink', () => {
       sendToSink(EVENT);
       expect((await names()).map(([name]) => name)).toEqual(['tool_page_viewed', 'tool_result_ready']);
       expect((await body(0)).distinct_id).not.toBe((await body(1)).distinct_id);
+    });
+
+    it('sends what was kept after a moment sent together, too', async () => {
+      configure();
+      const comeOnline = goOffline();
+      sendToSink(EVENT, THEN);
+      comeOnline();
+      sendTogether(() => { sendToSink(EVENT); });
+      expect(await recorder.bodies()).toMatchObject([[{ event: 'tool_page_viewed' }], { event: 'tool_page_viewed', timestamp: THEN.toISOString() }]);
     });
 
     it('gives each kept event its own id, so two tabs sending it at once count it once', async () => {

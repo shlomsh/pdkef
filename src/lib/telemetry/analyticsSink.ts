@@ -70,6 +70,8 @@ export function toCapture(event: SinkEvent, ctx: SinkContext) {
 // One id per page load. It reaches storage only inside an event kept while offline, and no later page load reads it as its own.
 let pageLoadId: string | null | undefined;
 let buckets: ClientBuckets | undefined;
+/** What waits for the end of `sendTogether`; null outside it. */
+let together: object[] | null = null;
 
 function makeId(): string | null {
   if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
@@ -104,7 +106,8 @@ function sendKept(): void {
 /**
  * Hands one event to the analytics host by beacon, stamped `at` when given, else now; offline it is kept
  * for later instead. `as`: an id to send it under in place of the page load's, and then of the four buckets only
- * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept; never throws.
+ * the device class goes along (Redact's documentTrail.ts). False when unconfigured, `at` is not sendable, or neither sent nor kept;
+ * true inside `sendTogether` once it is waiting there. Never throws.
  */
 export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
   try {
@@ -133,11 +136,29 @@ export function sendToSink(event: SinkEvent, at?: Date, as?: string): boolean {
       // Its own id lets the host count it once if two tabs send the list at the same moment.
       return keepUnsent({ ...capture, uuid: makeId() });
     }
+    if (together) return !!together.push(capture);
     const taken = beacon(config.host, capture);
     sendKept(); // after it, so a long list never crowds out the event of now
     return taken;
   } catch {
     // expected: telemetry never throws and never blocks a tool
     return false;
+  }
+}
+
+/**
+ * Sends the events that `report` hands over in one request, as a list, so a page being left loses none of them: of two beacons
+ * sent at that moment, Chrome on Android often delivers only the first (PDK-280). Never throws.
+ */
+export function sendTogether(report: () => void): void {
+  try {
+    together = [];
+    report();
+    if (together[0]) beacon(readSinkConfig()!.host, together);
+    sendKept();
+  } catch {
+    // expected: telemetry never throws and never blocks a tool
+  } finally {
+    together = null;
   }
 }

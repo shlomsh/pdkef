@@ -4,7 +4,7 @@ import { reportTrail, trailIds, type TrailIds, type TrailStage } from '../lib/do
 import { acceptedSource } from '#lib/handoff/fileArrival.ts';
 import { pageVisit } from '#lib/telemetry/visitRecency.ts';
 import { markBand } from '../lib/leftBands.ts';
-import { placedCount, usedKinds } from '../lib/usedMarks.ts';
+import { placedCount, usedMarks } from '../lib/usedMarks.ts';
 import type { RedactState } from '../state/redactState.ts';
 
 /** Kept low so that switching tabs all day never uses up the page's events; the time still goes out with the finish. */
@@ -20,10 +20,10 @@ interface Trail {
 
 /**
  * PDK-281: reports each step of the open document once per page load, under an id the same file has on every visit.
- * Returns what to call once the file is stored on the device, when its fingerprint is already made: nothing is read or
- * hashed twice for this, and nothing waits for it.
+ * `onKept` is to be called once the file is stored on the device, when its fingerprint is already made: nothing is read or
+ * hashed twice for this, and nothing waits for it. `onVisibility` is to be called when the page is hidden or shown.
  */
-export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState): (bytes: ArrayBuffer) => void {
+export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState): { onKept: (bytes: ArrayBuffer) => void; onVisibility: () => void } {
   const now = useRef({ file, elements, at: save.at });
   now.current = { file, elements, at: save.at };
   const trail = useRef<Trail | null>(null);
@@ -32,6 +32,8 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
   /** The marks of the open file as last drawn: a new file has replaced them by the time the old one is left. */
   const marked = useRef(elements);
   const seen = useRef({ ms: 0, since: null as number | null, left: 0 });
+  /** What the open file does when the page is hidden or shown. */
+  const visibility = useRef<(() => void) | null>(null);
 
   /** Seconds in view since the last report, and starts counting again. */
   const takeSeen = () => {
@@ -54,8 +56,8 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     const { file: open, elements: marks, at } = now.current;
     if (!trail.current || trail.current.file !== open) return;
     say('opened', () => ({ stage: 'opened' }));
-    for (const [kind, { repeated }] of usedKinds(marks)) {
-      say(`used ${kind} ${repeated}`, () => ({ stage: 'used', kind, ...(repeated ? { repeated: true as const } : {}) }));
+    for (const { kind, way, repeated } of usedMarks(marks)) {
+      say(`used ${kind} ${way} ${repeated}`, () => ({ stage: 'used', kind, ...(way ? { way } : {}), ...(repeated ? { repeated: true as const } : {}) }));
     }
     if (at !== 'idle' && at !== 'cancelled') say('pressed', () => ({ stage: 'pressed' }));
     if (at === 'saved') say('finished', () => ({ stage: 'finished', seen: takeSeen() }));
@@ -78,7 +80,7 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     if (!file) return undefined;
     const visible = () => document.visibilityState !== 'hidden';
     seen.current = { ms: 0, since: visible() ? performance.now() : null, left: 0 };
-    const onVisibility = () => {
+    visibility.current = () => {
       const clock = seen.current;
       if (visible()) {
         clock.since ??= performance.now();
@@ -88,9 +90,8 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
       clock.since = null;
       sayLeft(file);
     };
-    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
+      visibility.current = null;
       if (seen.current.since !== null) sayLeft(file); // hidden, it was said already
     };
   }, [file]);
@@ -110,5 +111,8 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     trail.current = { file: opening, ids, context: { source: acceptedSource(), since: pageVisit()?.since }, said: said.current.get(ids.document)! };
     catchUp();
   };
-  return (bytes) => { void follow(bytes); }; // reason: follow handles its own failures
+  return {
+    onKept: (bytes) => { void follow(bytes); }, // reason: follow handles its own failures
+    onVisibility: () => visibility.current?.(),
+  };
 }
