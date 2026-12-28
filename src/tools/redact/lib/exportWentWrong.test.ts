@@ -48,6 +48,12 @@ describe('exportFault (PDK-181)', () => {
     expect(exportFault(checked({ notOnlyPicture: [4] }, { traces: { title: 'x', thumbnails: [9] } }), { ...sizes, detailsSurvived: 1 })?.facts).toMatchObject({ more_than_picture: true });
   });
 
+  it('says what an undrawn part is, by kind only', () => {
+    const error = exportFault(checked({ undrawnParts: [136], undrawnKinds: ['font', 'unread'] }), sizes);
+    expect(error?.facts).toMatchObject({ undrawn_part: true, undrawn_font: true, undrawn_unread: true });
+    expect(error?.facts).not.toHaveProperty('undrawn_image');
+  });
+
   it('carries no word, name from the file, page number or exact figure', () => {
     const error = exportFault(checked({ hiddenPages: 41, notOnlyPicture: [136], unshownFormParts: ['DR/Font/Zebrafish'] }, { unsolidPages: [136] }), sizes)!;
     const text = JSON.stringify([error.message, error.facts]);

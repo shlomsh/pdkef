@@ -87,6 +87,8 @@ export interface UnreadParts {
 }
 
 /** PDK-176: what the saved file is made of (`savedStructure.ts`). Both empty on a file Redact wrote right. */
+export type UndrawnKind = 'image' | 'form' | 'font' | 'other' | 'unread';
+
 export interface SavedStructure {
   /** Page objects in the file that are not in its page list, so no viewer shows them. */
   hiddenPages: number;
@@ -94,6 +96,12 @@ export interface SavedStructure {
   notOnlyPicture: number[];
   /** PDK-178: kept pages, zero-based and sorted, whose resources (or a form's they reach) list a part their content never draws. Read only when some page was saved as a picture. */
   undrawnParts: number[];
+  /**
+   * What those lists hold that nothing draws, sorted, for the report only (no page, no name): `image`, `form`,
+   * `font`, `other`, or `unread` when a page's content could not be read, so nothing is known to be drawn.
+   * Absent when there is no such page; it says what the first list found on each page holds, not all of them.
+   */
+  undrawnKinds?: UndrawnKind[];
   /**
    * PDK-180: what the saved file's form holds that no kept page shows, sorted: `field` (a field
    * with no widget a kept page lists), `DR/<Category>/<Name>` (a default resource no field's /DA

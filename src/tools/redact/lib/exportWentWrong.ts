@@ -30,5 +30,7 @@ export function exportFault({ unsolidPages, structure, traces, context }: CheckO
     form_part: structure.unshownFormParts.length > 0,
   };
   if (!Object.values(kinds).includes(true)) return null;
-  return new RedactExportWentWrong({ ...kinds, bytes: savedBytes, pages: context.saved.pages.length, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes });
+  // What an undrawn part is: a picture left behind is a leak, a font is not, and unread content says nothing either way.
+  const undrawn = Object.fromEntries((structure.undrawnKinds ?? []).map((kind) => [`undrawn_${kind}`, true]));
+  return new RedactExportWentWrong({ ...kinds, ...undrawn, bytes: savedBytes, pages: context.saved.pages.length, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes });
 }
