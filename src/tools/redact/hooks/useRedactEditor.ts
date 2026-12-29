@@ -1,10 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
 import usePlaces, { useOfferPlaces, useReadForPlaces } from './usePlaces.ts';
 import usePlacesLeft, { usePlaceLookup } from './usePlacesLeft.ts';
+import { pictureTypeOf } from '../lib/pictureType.ts';
+import { wordsBand, type WordsBand } from '../lib/wordsBand.ts';
 import type { RedactPages } from './useRedactPages.ts';
 
 /**
@@ -13,12 +15,14 @@ import type { RedactPages } from './useRedactPages.ts';
  * replaced. The page column (`pages`) and the file's bytes come in because the
  * file session needs the pages before the bytes exist.
  */
-export default function useRedactEditor({ state, dispatch, setAnnouncement, fileBytes, pages }: {
+export default function useRedactEditor({ state, dispatch, setAnnouncement, fileBytes, pages, onRead }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   pages: RedactPages;
+  /** PDK-281: told how much text the document has, once the reading the note under a mark or Find asks for is done. */
+  onRead?: (words: WordsBand) => void;
 }) {
   // activeStyle is null | 'delete' | 'blackout' | 'blur' | 'whiteout'. Null -
   // nothing armed - is the resting state, exactly as it is in the Sign tool: a
@@ -34,6 +38,10 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
+  const { pages: read } = findKit.find;
+  useEffect(() => {
+    if (read) onRead?.(wordsBand(read, pictureTypeOf(state.document.file) !== null));
+  }, [read]);
   const lookup = usePlaceLookup(findKit);
   useOfferPlaces({ drawnId, state, dispatch, lookup });
   const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });

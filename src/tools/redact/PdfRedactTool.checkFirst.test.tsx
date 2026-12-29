@@ -326,8 +326,13 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
       await openAndBox({ from: [10, 120], to: [300, 300] });
       await noteThere();
       const read = async () => ((await beacons.bodies()) as { event: string; properties: Record<string, unknown> }[]).filter(({ properties }) => properties?.stage === 'read');
+      let next = beacons.next();
       let found = await read();
-      await settleUntil('the report', () => { void read().then((now) => { found = now; }); return found.length > 0; });
+      while (found.length === 0) {
+        await next;
+        next = beacons.next();
+        found = await read();
+      }
       expect(found).toMatchObject([{ event: 'tool_document', properties: { words: 'few_words' } }]);
     } finally {
       beacons.restore();
