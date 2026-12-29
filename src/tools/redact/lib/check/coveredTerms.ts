@@ -19,7 +19,7 @@ import type { CheckTerm } from './types.ts';
  * phrase owns its term.
  */
 export function coveredTerms(
-  pages: { glyphs: PageGlyph[]; geometry: PageGeometry; boxes: PercentBox[] }[],
+  pages: { glyphs: readonly PageGlyph[]; geometry: PageGeometry; boxes: PercentBox[] }[],
 ): CheckTerm[] {
   const terms: CheckTerm[] = [];
   const seen = new Set<string>();

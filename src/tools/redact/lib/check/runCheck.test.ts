@@ -3,6 +3,8 @@ import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it, vi } from 'vitest';
 import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
 import { termFinder } from '../find/finders.ts';
+import { readSearchablePage } from '../find/readSearchablePage.ts';
+import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
@@ -84,6 +86,23 @@ describe('runSavedFileCheck', () => {
     expect(out.context.original[2].glyphs?.length).toBeGreaterThan(0);
     expect(out.results.map((r) => r.term.label)).toEqual(['Secret Alpha']);
   }, 60_000);
+
+  it('does not read again the original pages that were read while the person was marking', async () => {
+    const originalBytes = await buildPdf([SECRET, { lines: ['Unboxed Words'] }]);
+    const savedBytes = await buildPdf([{}, { lines: ['Unboxed Words'] }]);
+    const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);
+    try {
+      const pdfjs = await getPdfjs();
+      const read = [await readSearchablePage(pdfjs, doc, 0), await readSearchablePage(pdfjs, doc, 1)];
+      const getPage = vi.spyOn(doc, 'getPage');
+      const out = await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: [blackout(0, 0)], extraTerms: [], picturePages: [] });
+      expect(getPage).not.toHaveBeenCalled();
+      expect(out.context.original).toEqual(read);
+      expect(out.results.map((r) => r.term.label)).toEqual(['Secret Alpha']);
+    } finally {
+      await close();
+    }
+  });
 
   it('gives no covered term for a boxed page whose text cannot be read', async () => {
     const originalBytes = await buildPdf([SECRET]);

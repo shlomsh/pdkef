@@ -12,7 +12,6 @@ import { readDocumentTraces } from '../documentTraces.js';
 import type { DocumentTraces } from '../documentTraces.js';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { readGlyphs } from '../readGlyphs.js';
-import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { watchStep, withDeadline } from '#lib/telemetry/watchdog.ts';
 import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
@@ -21,12 +20,9 @@ import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { PdfOpenTimedOut, PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import type { SearchablePage } from '../find/findMatches.ts';
-import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
+import { readSearchablePage } from '../find/readSearchablePage.ts';
 import type { MeasureText } from '../find/matchBoxes.ts';
-import { buildPageText } from '../find/pageText.ts';
-import type { TextItemLike } from '../find/types.ts';
 import type { CheckPart } from '../exportTrace.ts';
 import { checkSavedFile } from './checkSavedFile.ts';
 import { coveredTerms } from './coveredTerms.ts';
@@ -77,8 +73,6 @@ export interface CheckOutcome {
   /** PDK-251: what could not be read, for the person to be told; null when everything was. */
   unread: UnreadParts | null;
 }
-
-const isTextItem = (item: object): item is TextItemLike => typeof (item as TextItemLike).str === 'string';
 
 const createCanvas = (width: number, height: number) => {
   const canvas = document.createElement('canvas');
@@ -207,26 +201,22 @@ async function checkCopy({
   const original: SearchablePage[] = [];
   const coveredPages = [];
   const unreadCovered: number[] = [];
-  let glyphsKept = 0;
   at.stage = 'read_original';
   for (let pageIndex = 0; pageIndex < originalDoc.numPages; pageIndex += 1) {
     at.page = pageIndex + 1;
-    const { geometry, items, glyphs } = await withPage(originalDoc, pageIndex + 1, async (page) => {
-      const pageGeometry = pageGeometryFromPdfJsPage(page);
-      const pageItems = (await readTextItems(page)).filter(isTextItem);
-      // RED-15: every page's glyphs (within the budget), so a repeat the check
-      // offers to cover is boxed on its real letters, as Find boxes it.
-      const pageGlyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page, undefined, undefined, { job: 'RedactCheckSkippedPageText', bytes: originalBytes.byteLength, pages: originalDoc.numPages }) : null;
-      return { geometry: pageGeometry, items: pageItems, glyphs: pageGlyphs };
+    const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
+    // RED-15: every page's glyphs (within the budget), so a repeat the check
+    // offers to cover is boxed on its real letters, as Find boxes it.
+    const page = await readSearchablePage(pdfjs, originalDoc, pageIndex, {
+      needsGlyphs: pageBoxes.length > 0,
+      report: { job: 'RedactCheckSkippedPageText', bytes: originalBytes.byteLength, pages: originalDoc.numPages },
     });
     step();
-    glyphsKept += glyphs?.length ?? 0;
-    original.push({ text: buildPageText(pageIndex, items), geometry, glyphs });
-    const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
+    original.push(page);
     if (pageBoxes.length === 0) continue;
     // A page whose text can't be read gives no covered term; its boxes still
     // count for Find's and typed terms, the page was saved as a picture, and the person is told (PDK-251).
-    if (glyphs) coveredPages.push({ glyphs, geometry, boxes: pageBoxes });
+    if (page.glyphs) coveredPages.push({ glyphs: page.glyphs, geometry: page.geometry, boxes: pageBoxes });
     else unreadCovered.push(pageIndex);
   }
 

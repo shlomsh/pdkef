@@ -114,7 +114,7 @@ function isStrongRTL(ch: string): boolean {
  * they are stored in, each line sorted along its baseline. A right-to-left
  * line may be stored in visual order or one glyph at a time in reading
  * order; position is the only order both agree on. */
-function positionalLines(glyphs: PageGlyph[]): { along: number; glyph: PageGlyph }[][] {
+function positionalLines(glyphs: readonly PageGlyph[]): { along: number; glyph: PageGlyph }[][] {
   // `tolerance` is how far another glyph's matrix may differ from the line's first and keep its shape.
   const lines: { inverse: AffineTransform; matrix: AffineTransform; tolerance: number; glyphs: { along: number; glyph: PageGlyph }[] }[] = [];
   // The first line made that takes the glyph. Run for every glyph against every line, so it allocates nothing.
@@ -179,7 +179,7 @@ function positionalWords(line: { along: number; glyph: PageGlyph }[]): PageGlyph
 /** More than half of the letters are right-to-left: the same majority rule
  * Find's own line direction uses (find/pageText.ts), so a Latin line with one
  * Hebrew word still reads left to right, and the reverse. */
-function isMostlyRTL(glyphs: PageGlyph[]): boolean {
+function isMostlyRTL(glyphs: readonly PageGlyph[]): boolean {
   let letters = 0;
   let rtl = 0;
   for (const glyph of glyphs) {
@@ -207,7 +207,7 @@ interface ReadingLine {
  * same character with its origin within `OVERPRINT_EM` of its own em, so a
  * triple draw in small steps is one reading too. Reading only; the callers'
  * glyph list is untouched, so deleting still removes both copies. */
-function withoutOverprints(glyphs: PageGlyph[]): PageGlyph[] {
+function withoutOverprints(glyphs: readonly PageGlyph[]): PageGlyph[] {
   // Every glyph, kept or dropped, is bucketed by character and a grid cell of
   // its origin, the cell as wide as the widest reach, so a repeat is always in
   // the 3x3 cells around a glyph: near linear instead of all pairs.
@@ -247,9 +247,9 @@ function withoutOverprints(glyphs: PageGlyph[]): PageGlyph[] {
 }
 
 /** A page's glyphs are read once and never changed, so its lines are built once too. */
-const builtLines = new WeakMap<PageGlyph[], { geometry: PageGeometry; lines: ReadingLine[] }>();
+const builtLines = new WeakMap<readonly PageGlyph[], { geometry: PageGeometry; lines: ReadingLine[] }>();
 
-function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): readonly ReadingLine[] {
+function readingLines(glyphs: readonly PageGlyph[], geometry: PageGeometry): readonly ReadingLine[] {
   const built = builtLines.get(glyphs);
   if (built?.geometry === geometry) return built.lines;
   const lines: ReadingLine[] = [];
@@ -294,7 +294,7 @@ function lineTexts(words: PageGlyph[][]): string[] {
  * so Delete's preview and the check never disagree about a Hebrew line.
  * `geometry` is the page's, to tell which line is higher. Pure.
  */
-export function textInReadingOrder(glyphs: PageGlyph[], geometry: PageGeometry): string {
+export function textInReadingOrder(glyphs: readonly PageGlyph[], geometry: PageGeometry): string {
   return [...readingLines(glyphs, geometry)]
     .sort((a, b) => a.top - b.top)
     .flatMap((line) => lineTexts(line.words))
@@ -310,7 +310,7 @@ export function textInReadingOrder(glyphs: PageGlyph[], geometry: PageGeometry):
  * direction most of their own letters have, each word likewise; lines go top
  * to bottom. Pure.
  */
-export function wordsUnderBoxes(glyphs: PageGlyph[], geometry: PageGeometry, boxes: PercentBox[], reach: Reach = 'touch'): string[][] {
+export function wordsUnderBoxes(glyphs: readonly PageGlyph[], geometry: PageGeometry, boxes: PercentBox[], reach: Reach = 'touch'): string[][] {
   const covers = boxes.map((box) => percentToViewport(geometry, box));
   const perBox: { top: number; texts: string[] }[][] = boxes.map(() => []);
 

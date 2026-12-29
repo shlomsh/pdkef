@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
-import { readGlyphs } from '../lib/readGlyphs.js';
-import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
-import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
-import { GLYPH_BUDGET } from '../lib/find/itemGlyphs.ts';
-import { buildPageText } from '../lib/find/pageText.ts';
+import { readSearchablePage } from '../lib/find/readSearchablePage.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
-import type { TextItemLike } from '../lib/find/types.ts';
-import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
 
@@ -18,8 +12,6 @@ type PageTextsState =
   | { status: 'failed'; pages: SearchablePage[] };
 
 const IDLE: PageTextsState = { status: 'idle', pages: [] };
-
-const isTextItem = (item: object): item is TextItemLike => typeof (item as TextItemLike).str === 'string';
 
 /**
  * Every page's searchable text, read once per document and only after
@@ -43,19 +35,13 @@ export default function usePageTexts(
     setState({ status: 'reading', pages: [] });
     (async () => {
       const pages: SearchablePage[] = [];
-      let glyphsKept = 0;
       try {
         const pdfjs = await getPdfjs();
         for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
-          const read = await withPage(pdfDocument, pageIndex + 1, async (page) => {
-            const items = (await readTextItems(page)).filter(isTextItem);
-            // Null where the page's glyphs can't be read: its boxes are estimated.
-            const glyphs = glyphsKept < GLYPH_BUDGET ? await readGlyphs(pdfjs, page, undefined, undefined, { pages: numPages }) : null;
-            return { items, glyphs, geometry: pageGeometryFromPdfJsPage(page) };
-          });
+          // Its glyphs are null where they can't be read: its boxes are estimated.
+          const page = await readSearchablePage(pdfjs, pdfDocument, pageIndex, { report: { pages: numPages } });
           if (!current) return;
-          glyphsKept += read.glyphs?.length ?? 0;
-          pages.push({ text: buildPageText(pageIndex, read.items), geometry: read.geometry, glyphs: read.glyphs });
+          pages.push(page);
           setState({ status: 'reading', pages: [...pages] });
         }
         finished = true;
