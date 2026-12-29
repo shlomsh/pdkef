@@ -36,11 +36,14 @@
   color: var(--color-text-secondary);
 }
 
+/* White with an edge: it sits on the white strip and on the mint under the pages. */
 .track {
   position: relative;
-  block-size: 0.5rem;
+  box-sizing: border-box;
+  block-size: 0.625rem;
   overflow: hidden;
-  background: var(--color-primary-tint);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
 }
 
