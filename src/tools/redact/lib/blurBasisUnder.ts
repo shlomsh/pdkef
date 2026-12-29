@@ -9,7 +9,7 @@ interface Pixels { width: number; height: number; data: ArrayLike<number> }
 /**
  * The words' ink times this is what their blur's strength is a share of. A suggested start, not an answer: the slider is
  * there to change it. Set by test readers (2026-12-29) on 46 kinds of text, 7pt to 64pt: at 3.2 a vision model still read
- * four of them, at 3.7 none, and more turns large words into a flat wash.
+ * four of them, at 3.7 one sentence in three rounds, and more turns large words into a flat wash.
  */
 const BASIS_PER_INK = 3.7;
 /** Letters leave paper between them. A band with more ink than this is a picture, and has no line to measure. */
