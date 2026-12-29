@@ -29,7 +29,7 @@ class RedactCheckCanvasRefused extends DocumentError {
 export async function paintPage(page: PdfPage, createCanvas: CreateCanvas): Promise<ImageData> {
   const viewport = page.getViewport({ scale: RENDER_SCALE });
   const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-  const ctx = getPdfRenderContext(canvas as HTMLCanvasElement);
+  const ctx = getPdfRenderContext(canvas as HTMLCanvasElement, { willReadFrequently: true });
   if (!ctx) throw new RedactCheckCanvasRefused({ page: page.pageNumber, canvas_w: canvas.width, canvas_h: canvas.height, scale: RENDER_SCALE });
 
   // Nobody sees this picture, so pdf.js has no animation frame to wait for between slices.

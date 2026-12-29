@@ -184,7 +184,8 @@ function cutStroke({ canvas: blurred, sx, sy }, stroke) {
   const piece = document.createElement('canvas');
   piece.width = Math.max(1, Math.ceil(w));
   piece.height = Math.max(1, Math.ceil(h));
-  const pctx = /** @type {CanvasRenderingContext2D} */ (piece.getContext('2d'));
+  // In memory like the page and the blur it goes between, so neither waits for a graphics card.
+  const pctx = /** @type {CanvasRenderingContext2D} */ (piece.getContext('2d', { willReadFrequently: true }));
   pctx.drawImage(blurred, x - sx, y - sy, w, h, 0, 0, w, h);
   // Keep the blurred pixels only where the brush passed.
   pctx.globalCompositeOperation = 'destination-in';

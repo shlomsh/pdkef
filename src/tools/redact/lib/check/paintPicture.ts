@@ -85,7 +85,7 @@ export async function paintPicture(
     decoded = (await decode(picture.jpeg)) ?? undefined;
     if (!decoded || decoded.width !== picture.width || decoded.height !== picture.height) return null;
     canvas = createCanvas(Math.ceil(pageWidth), Math.ceil(pageHeight));
-    const ctx = getPdfRenderContext(canvas as HTMLCanvasElement);
+    const ctx = getPdfRenderContext(canvas as HTMLCanvasElement, { willReadFrequently: true });
     if (!ctx) return null;
     const { width, height } = canvas;
     const rects = areas.map((area) => pixelsOf(area, width, height)).filter((rect) => rect.width > 0 && rect.height > 0);

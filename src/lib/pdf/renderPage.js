@@ -97,7 +97,8 @@ export function stepOnMacrotasks(renderTask) {
  *   A `signal` that fires mid-render cancels the pdf.js RenderTask (so it stops painting and
  *   releases the canvas) and the call throws the abort; one that fires just after the render
  *   settles throws too, so a caller that gave up gets no result.
- *   `offscreen` (a picture nobody sees being drawn) steps on tasks rather than animation frames.
+ *   `offscreen` (a picture nobody sees being drawn, read back once it is) steps on tasks rather than animation
+ *   frames, and keeps the canvas in memory: a slow graphics card took up to a second a page to hand one over (PDK-249).
  * @returns {Promise<HTMLCanvasElement>}
  */
 export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal, offscreen = false }) {
@@ -106,7 +107,7 @@ export async function renderPageToCanvas(page, { scale, rotation, background = '
   const canvas = document.createElement('canvas');
   canvas.width = viewport.width;
   canvas.height = viewport.height;
-  const context = getPdfRenderContext(canvas);
+  const context = getPdfRenderContext(canvas, { willReadFrequently: offscreen });
   if (background) {
     context.fillStyle = background;
     context.fillRect(0, 0, canvas.width, canvas.height);

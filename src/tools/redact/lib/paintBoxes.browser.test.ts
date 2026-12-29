@@ -1,8 +1,9 @@
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { blurPixels } from './blurPixels.ts';
-import { paintBoxes } from './redact.js';
+import { paintBoxes, redactPdf } from './redact.js';
 
 // What a blur saves: compared with each mark cut out of the page and blurred here, step by step. Blackout first, every blur from the same copy of the page, no canvas `filter`.
 
@@ -112,7 +113,7 @@ async function painted(seed: number, marks: Mark[], scale: number) {
 }
 
 describe('paintBoxes', () => {
-  it('saves what blurring each mark alone would save, and reads a page back once, however many blurs it has', async () => {
+  it('saves what blurring each mark alone would save, and never waits for a graphics card to hand a page over', async () => {
     let worst = 0;
     for (let seed = 1; seed <= 40; seed += 1) {
       const marks = seededMarks(seed);
@@ -122,23 +123,28 @@ describe('paintBoxes', () => {
     }
     expect(worst).toBe(0);
 
-    // On a graphics card every read of a canvas kept there waits for the card.
-    const marks = Array.from({ length: 20 }, (_, i): Mark => ({ id: `m${i}`, pageIndex: 0, type: 'blur', left: 10, top: i * 4, width: 30, height: 3 }));
-    const page = seededPage(1);
-    const inMemory = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getContextAttributes().willReadFrequently === true;
+    // On a graphics card every read of a canvas kept there waits for the card (PDK-249): a whole save has none.
+    const original = await PDFDocument.create();
+    original.addPage([W, H]).drawText('Dana Levi 0521234567', { x: 60, y: 700, size: 20 });
+    const marks: Mark[] = [
+      { id: 'solid', pageIndex: 0, type: 'blackout', left: 5, top: 5, width: 20, height: 4, color: '#000000' },
+      { id: 'blur', pageIndex: 0, type: 'blur', left: 10, top: 10, width: 30, height: 4 },
+      { id: 'stroke', pageIndex: 0, type: 'blurStroke', left: 10, top: 20, width: 30, height: 4, sizePt: 14, points: [[12, 21], [38, 23]] },
+    ];
     const draws = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage');
     const reads = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
+    const encodes = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
     try {
-      await paintBoxes(page.ctx, { width: W, height: H, scale: 1 }, page.canvas, marks);
-      // A draw from a canvas not in memory into one that is, or a read of a canvas not in memory.
-      const readBacks = draws.mock.contexts.filter((context, i) => {
-        const from = draws.mock.calls[i][0];
-        return from instanceof HTMLCanvasElement && !inMemory(from) && inMemory((context as CanvasRenderingContext2D).canvas);
-      }).length + reads.mock.contexts.filter((context) => !inMemory((context as CanvasRenderingContext2D).canvas)).length;
-      expect(readBacks).toBe(1);
+      await redactPdf(new Blob([(await original.save()) as Uint8Array<ArrayBuffer>]), marks as never);
+      const handedOver = [
+        ...draws.mock.calls.map(([from]) => from).filter((from) => from instanceof HTMLCanvasElement),
+        ...reads.mock.contexts.map((context) => (context as CanvasRenderingContext2D).canvas),
+        ...encodes.mock.contexts as HTMLCanvasElement[],
+      ];
+      expect(handedOver.length).toBeGreaterThan(4);
+      expect(handedOver.filter((canvas) => !canvas.getContext('2d')!.getContextAttributes().willReadFrequently)).toEqual([]);
     } finally {
-      draws.mockRestore();
-      reads.mockRestore();
+      vi.restoreAllMocks();
     }
   });
 });
