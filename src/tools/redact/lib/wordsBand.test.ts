@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { wordsBand } from './wordsBand.ts';
 
 type Page = Parameters<typeof wordsBand>[0][number];
-const page = (text: string, showing: number | null) => ({ text: { text }, glyphs: showing === null ? null : [{ isSpace: true }, ...Array(showing).fill({ isSpace: false })] }) as unknown as Page;
+const page = (text: string, showing: number | null) => ({ text: { text }, glyphs: showing === null ? null : [...Array(30).fill({ unicode: ' ', isSpace: false }), ...Array(showing).fill({ unicode: 'a', isSpace: false })] }) as unknown as Page;
 const LINE = 'Dana Levi lives at 12 Garden Street, Haifa, and signed here';
 const FOOTER = 'Scanned with CamScanner';
 const shown = page(LINE, 48);

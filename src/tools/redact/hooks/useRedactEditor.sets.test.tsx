@@ -48,7 +48,7 @@ describe('useRedactEditor: repeated and found sets', () => {
     expect(m.editor().findKit.find.summary.reading).toBeNull();
     run(m, (e) => e.editing.commitDrawn(0, 'blackout', { left: 10, top: 20, width: 30, height: 10 }));
     expect(m.editor().findKit.find.summary.reading).not.toBeNull();
-    await act(() => waitUntil(() => said.length > 0));
+    await waitUntil(() => said.length > 0);
     expect(said).toEqual(['few_words']);
   });
 

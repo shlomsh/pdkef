@@ -166,6 +166,17 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     await waitUntil(() => reads().length === 1);
     act(() => session.onRead('some_pages'));
     expect(reads()).toMatchObject([{ name: 'tool_document', properties: { tool: 'redact', words: 'some_pages' } }]);
+
+    // The next file has not been read yet: it is not given the last one's words.
+    const next = await buildPdf([{ lines: ['three'] }]);
+    const opened = () => vi.mocked(sendToSink).mock.calls.filter(([e]) => e.name === 'tool_document' && (e.properties as { stage?: string }).stage === 'opened').length;
+    const second = new File([next as BlobPart], 'second.pdf', { type: 'application/pdf' });
+    (second as any).arrayBuffer = () => Promise.resolve(next.slice().buffer);
+    state = { ...state, document: { ...state.document, file: second } };
+    draw();
+    await act(async () => { await session.handleFilesAdded([second]); });
+    await waitUntil(() => opened() === 2);
+    expect(reads()).toHaveLength(1);
     setReportingEnabledForTests(false);
     recorder.restore();
   });

@@ -15,7 +15,7 @@ const ENOUGH = 40;
 export function wordsBand(pages: readonly Pick<SearchablePage, 'text' | 'glyphs'>[], isPicture: boolean): WordsBand {
   if (isPicture) return 'picture';
   const letters = pages.map(({ text }) => text.text.replace(/\s/g, '').length);
-  const shown = pages.filter(({ glyphs }, i) => (glyphs ? glyphs.filter(({ isSpace }) => !isSpace).length : letters[i]) >= ENOUGH).length;
+  const shown = pages.filter(({ glyphs }, i) => (glyphs ? glyphs.filter(({ unicode }) => unicode.trim() !== '').length : letters[i]) >= ENOUGH).length;
   if (shown > 0) return shown === pages.length ? 'every_page' : 'some_pages';
   if (letters.some((count) => count >= ENOUGH)) return 'hidden_layer';
   return letters.some((count) => count > 0) ? 'few_words' : 'none';
