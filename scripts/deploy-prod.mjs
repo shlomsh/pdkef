@@ -1,6 +1,7 @@
-// `npm run deploy:prod [-- --dry-run] [vercel args]` (DEBT-37): the forced production deploy used when a
-// `patches/` file changes (the push-triggered deploy fails on Vercel's cached node_modules), with the commit
-// passed as a build env and a runtime env. A push-triggered deploy gets VERCEL_GIT_COMMIT_SHA from Vercel; a CLI
+// `npm run deploy:prod [-- --dry-run] [vercel args]` (DEBT-37): a forced production deploy by hand. A changed
+// `patches/` file no longer needs it: vercel.json installs with `npm ci`, never over cached, already patched
+// packages, where the new patch cannot apply. It passes the commit
+// as a build env and a runtime env. A push-triggered deploy gets VERCEL_GIT_COMMIT_SHA from Vercel; a CLI
 // deploy gets none, and middleware.ts reads it at request time to send the Server-Timing build header (MEM-19),
 // so without it crash reports would read as unverifiable (DEBT-36).
 //

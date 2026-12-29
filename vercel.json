@@ -5,6 +5,7 @@
       "**": false
     }
   },
+  "installCommand": "npm ci",
   "ignoreCommand": "node scripts/change-scope.mjs --base \"$(node scripts/live-commit.mjs)\" --head HEAD | grep -q '^docs_only=true$'",
   "headers": [
     {
