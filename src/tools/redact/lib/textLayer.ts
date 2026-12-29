@@ -85,19 +85,13 @@ function touches(a: Box, b: Box): boolean {
  * line that only touches the feet of the line above does not. */
 type Reach = 'touch' | 'most';
 
-function reachesWord(geometry: PageGeometry, word: PageGlyph[], cover: Box, reach: Reach): boolean {
-  if (reach === 'touch') return word.some((glyph) => touches(glyphCore(geometry, glyph), cover));
-  const middleUnder = word.filter((glyph) => {
-    const { x0, y0, x1, y1 } = glyphCore(geometry, glyph);
+function reachesWord(cores: Box[], cover: Box, reach: Reach): boolean {
+  if (reach === 'touch') return cores.some((core) => touches(core, cover));
+  const middleUnder = cores.filter(({ x0, y0, x1, y1 }) => {
     const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
     return touches({ x0: x, y0: y, x1: x, y1: y }, cover);
   });
-  return middleUnder.length * 2 > word.length;
-}
-
-function sameShape(a: AffineTransform, b: AffineTransform): boolean {
-  const scale = Math.hypot(a[0], a[1]) + Math.hypot(a[2], a[3]);
-  return [0, 1, 2, 3].every((k) => Math.abs(a[k] - b[k]) <= SAME_SHAPE * scale);
+  return middleUnder.length * 2 > cores.length;
 }
 
 /** A space between words. A glyph with no Unicode value is not one: it stays
@@ -121,33 +115,45 @@ function isStrongRTL(ch: string): boolean {
  * line may be stored in visual order or one glyph at a time in reading
  * order; position is the only order both agree on. */
 function positionalLines(glyphs: PageGlyph[]): { along: number; glyph: PageGlyph }[][] {
-  const lines: { inverse: AffineTransform; first: PageGlyph; glyphs: { along: number; glyph: PageGlyph }[] }[] = [];
-  const lineOf = (glyph: PageGlyph, origin: { x: number; y: number }) => lines.find((candidate) =>
-    sameShape(candidate.first.matrix, glyph.matrix)
-    && Math.abs(applyAffineTransform(origin, candidate.inverse).y) <= SAME_LINE_EM);
+  // `tolerance` is how far another glyph's matrix may differ from the line's first and keep its shape.
+  const lines: { inverse: AffineTransform; matrix: AffineTransform; tolerance: number; glyphs: { along: number; glyph: PageGlyph }[] }[] = [];
+  // The first line made that takes the glyph. Run for every glyph against every line, so it allocates nothing.
+  const lineOf = ({ matrix }: PageGlyph) => {
+    for (const line of lines) {
+      const { inverse, matrix: first, tolerance } = line;
+      if (Math.abs(inverse[1] * matrix[4] + inverse[3] * matrix[5] + inverse[5]) <= SAME_LINE_EM
+        && Math.abs(first[0] - matrix[0]) <= tolerance && Math.abs(first[1] - matrix[1]) <= tolerance
+        && Math.abs(first[2] - matrix[2]) <= tolerance && Math.abs(first[3] - matrix[3]) <= tolerance) return line;
+    }
+    return undefined;
+  };
   // Blanks join a line the letters made but never start one, so they are
   // placed after every letter: a blank that came first in the stream (the
   // space that opens a run) would otherwise be dropped, and two words a space
   // apart in a font whose space is under JOIN_GAP_EM would read as one (RED-15).
   for (const glyph of glyphs) {
     if (isBlank(glyph)) continue;
-    const origin = { x: glyph.matrix[4], y: glyph.matrix[5] };
-    const line = lineOf(glyph, origin);
+    const line = lineOf(glyph);
     if (line) {
-      line.glyphs.push({ along: applyAffineTransform(origin, line.inverse).x, glyph });
+      line.glyphs.push({ along: applyAffineTransform({ x: glyph.matrix[4], y: glyph.matrix[5] }, line.inverse).x, glyph });
       continue;
     }
+    const { matrix } = glyph;
     try {
-      lines.push({ inverse: invertAffineTransform(glyph.matrix), first: glyph, glyphs: [{ along: 0, glyph }] });
+      lines.push({
+        inverse: invertAffineTransform(matrix),
+        matrix,
+        tolerance: SAME_SHAPE * (Math.hypot(matrix[0], matrix[1]) + Math.hypot(matrix[2], matrix[3])),
+        glyphs: [{ along: 0, glyph }],
+      });
     } catch {
       // expected: A degenerate text matrix shows nothing.
     }
   }
   for (const glyph of glyphs) {
     if (!isBlank(glyph)) continue;
-    const origin = { x: glyph.matrix[4], y: glyph.matrix[5] };
-    const line = lineOf(glyph, origin);
-    if (line) line.glyphs.push({ along: applyAffineTransform(origin, line.inverse).x, glyph });
+    const line = lineOf(glyph);
+    if (line) line.glyphs.push({ along: applyAffineTransform({ x: glyph.matrix[4], y: glyph.matrix[5] }, line.inverse).x, glyph });
   }
   return lines.map((line) => line.glyphs.sort((a, b) => a.along - b.along));
 }
@@ -186,11 +192,14 @@ function isMostlyRTL(glyphs: PageGlyph[]): boolean {
   return letters > 0 && rtl / letters > 0.5;
 }
 
-/** One line of a page's glyphs: its words (each left to right) and where its
- * top edge sits in the viewport, which is how lines are put top to bottom. */
+/** One line of a page's glyphs: its words (each left to right), each glyph's
+ * core (`cores[word][glyph]`), the box around them all, and where its top edge
+ * sits in the viewport, which is how lines are put top to bottom. */
 interface ReadingLine {
   top: number;
+  bounds: Box;
   words: PageGlyph[][];
+  cores: Box[][];
 }
 
 /** Text drawn twice a hair apart to fake bold is one reading, not two:
@@ -205,17 +214,22 @@ function withoutOverprints(glyphs: PageGlyph[]): PageGlyph[] {
   let cell = 0;
   for (const glyph of glyphs) cell = Math.max(cell, OVERPRINT_EM * Math.hypot(glyph.matrix[0], glyph.matrix[1]));
   if (!(cell > 0)) cell = 1;
-  const buckets = new Map<string, PageGlyph[]>();
+  // By character, then cell column, then cell row.
+  const buckets = new Map<string, Map<number, Map<number, PageGlyph[]>>>();
   const kept: PageGlyph[] = [];
   for (const glyph of glyphs) {
     const [a, b, , , e, f] = glyph.matrix;
     const reach = OVERPRINT_EM * Math.hypot(a, b);
     const cx = Math.floor(e / cell);
     const cy = Math.floor(f / cell);
+    let columns = buckets.get(glyph.unicode);
+    if (!columns) buckets.set(glyph.unicode, columns = new Map());
     let repeat = false;
     for (let dx = -1; dx <= 1 && !repeat; dx += 1) {
+      const column = columns.get(cx + dx);
+      if (!column) continue;
       for (let dy = -1; dy <= 1 && !repeat; dy += 1) {
-        const near = buckets.get(`${glyph.unicode}\u0000${cx + dx}\u0000${cy + dy}`);
+        const near = column.get(cy + dy);
         repeat = near?.some((other) => Math.hypot(other.matrix[4] - e, other.matrix[5] - f) <= reach) ?? false;
       }
     }
@@ -223,10 +237,11 @@ function withoutOverprints(glyphs: PageGlyph[]): PageGlyph[] {
     // the second (0.2 em from the first) is dropped as well. Its reach is still
     // at most `cell`, so the 3x3 lookup stays enough.
     if (!repeat) kept.push(glyph);
-    const key = `${glyph.unicode}\u0000${cx}\u0000${cy}`;
-    const bucket = buckets.get(key);
+    let column = columns.get(cx);
+    if (!column) columns.set(cx, column = new Map());
+    const bucket = column.get(cy);
     if (bucket) bucket.push(glyph);
-    else buckets.set(key, [glyph]);
+    else column.set(cy, [glyph]);
   }
   return kept;
 }
@@ -241,9 +256,20 @@ function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): readonly Rea
   for (const line of positionalLines(withoutOverprints(glyphs))) {
     const words = positionalWords(line);
     if (words.length === 0) continue;
+    const cores = words.map((word) => word.map((glyph) => glyphCore(geometry, glyph)));
     let top = Infinity;
-    for (const word of words) for (const glyph of word) top = Math.min(top, glyphCore(geometry, glyph).y0);
-    lines.push({ top, words });
+    // Grown by comparison, so one core that is not a number (it touches nothing) leaves the rest reachable.
+    const bounds: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const word of cores) {
+      for (const core of word) {
+        top = Math.min(top, core.y0);
+        if (core.x0 < bounds.x0) bounds.x0 = core.x0;
+        if (core.y0 < bounds.y0) bounds.y0 = core.y0;
+        if (core.x1 > bounds.x1) bounds.x1 = core.x1;
+        if (core.y1 > bounds.y1) bounds.y1 = core.y1;
+      }
+    }
+    lines.push({ top, bounds, words, cores });
   }
   builtLines.set(glyphs, { geometry, lines });
   return lines;
@@ -288,9 +314,11 @@ export function wordsUnderBoxes(glyphs: PageGlyph[], geometry: PageGeometry, box
   const covers = boxes.map((box) => percentToViewport(geometry, box));
   const perBox: { top: number; texts: string[] }[][] = boxes.map(() => []);
 
-  for (const { top, words } of readingLines(glyphs, geometry)) {
+  for (const { top, bounds, words, cores } of readingLines(glyphs, geometry)) {
     covers.forEach((cover, i) => {
-      const reached = words.filter((word) => reachesWord(geometry, word, cover, reach));
+      // A box clear of the line's bounds is clear of every core in it, and each line is judged alone.
+      if (!touches(bounds, cover)) return;
+      const reached = words.filter((_, w) => reachesWord(cores[w]!, cover, reach));
       if (reached.length === 0) return;
       perBox[i].push({ top, texts: lineTexts(reached) });
     });

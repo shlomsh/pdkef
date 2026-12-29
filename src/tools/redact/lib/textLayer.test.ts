@@ -203,3 +203,79 @@ describe("wordsUnderBoxes with reach 'most'", () => {
     expect(wordsUnderBoxes(glyphs, geometry, [box(0, 34, 390, 405)], 'most')[0]).toEqual(['aaa', 'bbbb']);
   });
 });
+
+// Recorded from the reading before its speed-up (2026-12-29): the same words, in the same order.
+describe('a rich page reads the same', () => {
+  const at = (x0: number, x1: number, y0: number, y1: number) => box(x0, x1, y0, y1);
+  const page: PageGlyph[] = [
+    // Stored bottom line first: lines are ordered by position.
+    ...makeLine('Paid in full', { y: 300 }),
+    ...[0, 0.4, 0.8].flatMap((step) => makeLine('Total due: 4200', { x: step, y: 400 + step })),
+    ...makeLine('Dana Levi, להנמ', { y: 370 }),
+    ...makeLine('םולש םלוע', { y: 420 }),
+    // A blank first in the stream of its line.
+    { unicode: ' ', isSpace: false, matrix: [10, 0, 0, 10, 15, 340], width: 0.244 },
+    ...makeLine('bbb', { y: 340 }),
+    ...makeLine('ccc', { x: 17.44, y: 340 }),
+    // Two baselines 3 units apart and a glyph between them that both accept.
+    ...makeLine('upper', { x: 200, y: 251.5 }),
+    ...makeLine('lower', { x: 200, y: 248.5 }),
+    ...makeLine('q', { x: 226, y: 250 }),
+    ...makeLine('Big Title', { y: 500, size: 24 }),
+    // A glyph with no usable width shares its line with good ones.
+    { unicode: 'n', isSpace: false, matrix: [10, 0, 0, 10, 300, 200], width: Number.NaN },
+    ...makeLine('ok', { x: 305, y: 200 }),
+  ];
+  const boxes = [
+    at(0, 62, 390, 405), // words partly covered
+    at(32, 48, 362, 404), // across two lines
+    at(0, 100, 376, 389),
+    at(0, 40, 452, 470),
+    at(33.5, 33.5, 425, 431), // no width, on a core's edge
+    at(0, 300, 540, 560),
+    at(0, 400, 290, 510),
+    at(190, 260, 540, 556),
+    at(280, 340, 590, 605),
+    at(500, 510, 100, 110), // nothing there
+    at(0, 26, 390, 400),
+    at(0, 600, 0, 800),
+    at(0, 23, 393, 393), // no height, on a core's top edge
+  ];
+  const all = ['Big', 'Title', 'עולם', 'שלום', 'Total', 'due:', '4200', 'Dana', 'Levi,', 'מנהל', 'bbb', 'ccc', 'Paid', 'in', 'full'];
+  const everything = [...all, 'upperq', 'lower', 'nok'];
+
+  it('in reading order', () => {
+    expect(textInReadingOrder(page, geometry))
+      .toBe('Big Title עולם שלום Total due: 4200 Dana Levi, מנהל bbb ccc Paid in full upperq lower nok');
+  });
+
+  it('under boxes that touch', () => {
+    expect(wordsUnderBoxes(page, geometry, boxes)).toEqual([
+      ['Total', 'due:', '4200'], ['עולם', 'due:'], ['עולם', 'שלום'], ['bbb', 'ccc'], ['Levi,'], ['upperq', 'lower'],
+      all, ['upperq', 'lower'], ['nok'], [], ['Total'], everything, ['Total'],
+    ]);
+  });
+
+  it('under boxes that take most of a word', () => {
+    expect(wordsUnderBoxes(page, geometry, boxes, 'most')).toEqual([
+      ['Total', 'due:'], ['עולם', 'due:'], ['עולם', 'שלום'], ['bbb', 'ccc'], [], ['upperq', 'lower'],
+      all, ['upperq', 'lower'], ['nok'], [], ['Total'], everything, [],
+    ]);
+  });
+});
+
+describe('the cost of asking about several boxes', () => {
+  // Each glyph's core is read off its place once; per box per glyph it was seconds on a long marked file.
+  it('works out each glyph place once, however many boxes and questions', () => {
+    let reads = 0;
+    const counted = new Proxy(geometry, {
+      get: (target, key, receiver) => { if (key === 'pdfToViewport') reads += 1; return Reflect.get(target, key, receiver); },
+    });
+    const glyphs = [400, 380, 360, 340].flatMap((y) => makeLine('aaaa bbbb cccc dddd', { y }));
+    const placed = glyphs.filter((glyph) => !glyph.isSpace).length;
+    const boxes = [0, 100, 200, 300, 500].map((y) => box(200, 210, y, y + 10));
+    wordsUnderBoxes(glyphs, counted, boxes);
+    wordsUnderBoxes(glyphs, counted, [box(0, 100, 390, 405)], 'most');
+    expect(reads).toBe(placed);
+  });
+});
