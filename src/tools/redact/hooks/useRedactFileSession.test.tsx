@@ -151,4 +151,22 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     setReportingEnabledForTests(false);
     recorder.restore();
   });
+
+  it('says once whether the open document has words, also when they were read before its ids were made (PDK-281)', async () => {
+    const reads = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { properties: Record<string, unknown> }).filter(({ properties }) => properties.stage === 'read');
+    const recorder = installBeaconRecorder();
+    setReportingEnabledForTests(true);
+    const file = new File([bytes as BlobPart], 'secret-name.pdf', { type: 'application/pdf' });
+    (file as any).arrayBuffer = () => Promise.resolve(bytes.slice().buffer);
+    state = { ...state, document: { ...state.document, file, status: 'editing' } };
+    draw();
+    act(() => session.onRead('some_pages'));
+    expect(reads()).toEqual([]);
+    await act(async () => { await session.handleFilesAdded([file]); });
+    await waitUntil(() => reads().length === 1);
+    act(() => session.onRead('some_pages'));
+    expect(reads()).toMatchObject([{ name: 'tool_document', properties: { tool: 'redact', words: 'some_pages' } }]);
+    setReportingEnabledForTests(false);
+    recorder.restore();
+  });
 });

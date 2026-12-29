@@ -317,6 +317,25 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(downloads).toHaveLength(1);
   });
 
+  it('says that the document has words, once the words under the first box are read (PDK-281)', async () => {
+    setReportingEnabledForTests(true);
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    const beacons = installBeaconRecorder();
+    try {
+      await openAndBox({ from: [10, 120], to: [300, 300] });
+      await noteThere();
+      const read = async () => ((await beacons.bodies()) as { event: string; properties: Record<string, unknown> }[]).filter(({ properties }) => properties?.stage === 'read');
+      let found = await read();
+      await settleUntil('the report', () => { void read().then((now) => { found = now; }); return found.length > 0; });
+      expect(found).toMatchObject([{ event: 'tool_document', properties: { words: 'every_page' } }]);
+    } finally {
+      beacons.restore();
+      vi.unstubAllEnvs();
+      setReportingEnabledForTests(false);
+    }
+  });
+
   describe('and asks how it went (PDK-186)', () => {
     let beacons: ReturnType<typeof installBeaconRecorder>;
     beforeEach(() => {

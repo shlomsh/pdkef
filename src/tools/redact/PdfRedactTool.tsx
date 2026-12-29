@@ -1,4 +1,4 @@
-import { useReducer } from 'preact/hooks';
+import { useEffect, useReducer } from 'preact/hooks';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import RedactVerb from './verb/RedactVerb.tsx';
@@ -36,6 +36,7 @@ import useSaveAsk from './hooks/useSaveAsk.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { describeFile } from '#lib/text/format.js';
 import { pictureTypeOf } from './lib/pictureType.ts';
+import { wordsBand } from './lib/wordsBand.ts';
 import { isSaving } from './lib/saveStep.ts';
 import { englishRedactMessages, type RedactMessages } from './messages.ts';
 import { RedactMessagesProvider, useRedactMessages } from './state/redactMessagesContext.tsx';
@@ -82,7 +83,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
   });
@@ -92,6 +93,11 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
   const { arming, editing, findKit, places, placesLeft: { left, uncounted } } = editor;
+  // PDK-281: whether the document has words to pick out, from the reading the note under a mark already made.
+  const { pages: readPages } = findKit.find;
+  useEffect(() => {
+    if (readPages) onRead(wordsBand(readPages, isPicture));
+  }, [readPages]);
   const details = useRedactDetails({
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, uncounted, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
