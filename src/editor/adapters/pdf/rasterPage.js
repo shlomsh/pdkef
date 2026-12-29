@@ -56,7 +56,7 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   const scale = rasterScaleFor(unit.width, unit.height);
   // Paper white behind the page: JPEG has no alpha, a transparent page would come out black.
   const renderStarted = performance.now();
-  const canvas = await renderPageToCanvas(pdfjsPage, { scale });
+  const canvas = await renderPageToCanvas(pdfjsPage, { scale, offscreen: true });
   const renderMs = performance.now() - renderStarted;
   let jpeg;
   let encodeMs;

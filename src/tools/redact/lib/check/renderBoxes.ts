@@ -6,6 +6,7 @@
  * context.
  */
 import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
+import { stepOnMacrotasks } from '#lib/pdf/renderPage.js';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { boxSolidity } from './boxSolidity.ts';
 import type { PdfPage, PdfRenderParameters } from '#lib/pdf/pdfTypes.ts';
@@ -29,7 +30,14 @@ export async function paintPage(page: PdfPage, createCanvas: CreateCanvas): Prom
   const ctx = getPdfRenderContext(canvas as HTMLCanvasElement);
   if (!ctx) throw new RedactCheckCanvasRefused({ page: page.pageNumber, canvas_w: canvas.width, canvas_h: canvas.height, scale: RENDER_SCALE });
 
-  await page.render({ canvasContext: ctx, viewport } as PdfRenderParameters).promise;
+  // Nobody sees this picture, so pdf.js has no animation frame to wait for between slices.
+  const renderTask = page.render({ canvasContext: ctx, viewport } as PdfRenderParameters);
+  const stopStepping = stepOnMacrotasks(renderTask);
+  try {
+    await renderTask.promise;
+  } finally {
+    stopStepping?.();
+  }
 
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   // Free the page's decoded resources and the canvas's backing store: a

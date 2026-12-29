@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { PDFDocument } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../test/support/realPdfjs.ts';
+import { watchSlices } from '../../test/support/renderSlices.ts';
 import { renderPageToCanvas } from './renderPage.js';
 
 beforeAll(() => {
@@ -121,5 +122,42 @@ describe('renderPageToCanvas when the tab is hidden', () => {
     expect(task._internalRenderTask).toBeTruthy();
     expect(task._internalRenderTask._useRequestAnimationFrame).toBe(true);
     await task.promise;
+  });
+});
+
+describe('renderPageToCanvas offscreen', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the default on animation frames', async () => {
+    const page = await openPage();
+    setVisibility('visible');
+    const { frames, closedPorts } = watchSlices(page);
+    await renderPageToCanvas(page, { scale: 1 });
+    expect(frames).toHaveBeenCalled();
+    expect(closedPorts).not.toHaveBeenCalled();
+  });
+
+  it('cancels on abort and closes its ports', async () => {
+    const page = await openPage();
+    setVisibility('visible');
+    const { closedPorts } = watchSlices(page);
+    const ac = new AbortController();
+    const render = renderPageToCanvas(page, { scale: 1, offscreen: true, signal: ac.signal });
+    ac.abort();
+    await expect(render).rejects.toMatchObject({ name: 'AbortError' });
+    expect(closedPorts).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the frame stepping where there is no MessageChannel', async () => {
+    const page = await openPage();
+    setVisibility('visible');
+    firesOnTimeout();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser without MessageChannel
+    vi.stubGlobal('MessageChannel', undefined);
+    expect(await settlesWithin(renderPageToCanvas(page, { scale: 1, offscreen: true }), 2500)).toBe(true);
+    expect(frames.requested).toBeGreaterThan(0);
   });
 });

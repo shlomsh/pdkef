@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
+import { watchSlices } from '../../../test/support/renderSlices.ts';
 import {
   RASTER_SCALE,
   RASTER_JPEG_QUALITY,
@@ -62,6 +63,17 @@ describe('rasterizePageToJpeg', () => {
     expect(bytes.slice(0, 3)).toEqual([0xff, 0xd8, 0xff]);
     expect(bytes.slice(-2)).toEqual([0xff, 0xd9]);
     expect([out.width, out.height]).toEqual([100, 200]);
+  });
+
+  // Nobody sees an export page being drawn, and pdf.js's wait for a frame between slices only slows it.
+  it('steps the render on tasks, never on animation frames', async () => {
+    const page = await pageOf(100, 200);
+    const { frames, seen, closedPorts } = watchSlices(page);
+    await rasterizePageToJpeg(page);
+    expect(frames).not.toHaveBeenCalled();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((slice) => slice.afterTask)).toBe(true);
+    expect(closedPorts).toHaveBeenCalledTimes(2);
   });
 
   // Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s for some: on a busy

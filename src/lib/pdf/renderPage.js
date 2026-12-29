@@ -57,19 +57,50 @@ function stepOffAnimationFramesWhileHidden(renderTask) {
 }
 
 /**
+ * For a render nobody watches (an export page, the check of a saved copy): pdf.js waits for an animation
+ * frame between slices, which only slows it down. Here each next step is a MessageChannel task instead:
+ * the event loop still turns between slices (so a progress bar paints), and a hidden tab needs nothing
+ * special, since tasks, unlike frames, keep running there. Same hook and private field as above; where
+ * the field or MessageChannel is missing, pdf.js is left alone.
+ *
+ * @param {any} renderTask a pdf.js RenderTask; call right after `page.render`, before any await
+ * @returns {(() => void) | null} closes the channel (call when the render settles); null if not installed
+ */
+export function stepOnMacrotasks(renderTask) {
+  const internal = renderTask?._internalRenderTask;
+  if (typeof MessageChannel === 'undefined' || !internal || !('_useRequestAnimationFrame' in internal)) return null;
+  internal._useRequestAnimationFrame = false;
+  const { port1, port2 } = new MessageChannel();
+  /** @type {(() => void)[]} */
+  const waiting = [];
+  port1.onmessage = () => waiting.shift()?.();
+  renderTask.onContinue = (cont) => {
+    waiting.push(cont);
+    port2.postMessage(null);
+  };
+  return () => {
+    waiting.length = 0;
+    port1.onmessage = null;
+    port1.close();
+    port2.close();
+  };
+}
+
+/**
  * The one way to paint a pdf.js page into a new canvas: the wanted scale, lowered so the
  * canvas stays inside the browser's limits (DEBT-63), then the page painted over `background`.
  *
  * @param {import('pdfjs-dist').PDFPageProxy} page
- * @param {{ scale: number, rotation?: number, background?: string | null, signal?: AbortSignal }} options
+ * @param {{ scale: number, rotation?: number, background?: string | null, signal?: AbortSignal, offscreen?: boolean }} options
  *   `rotation` is the absolute turn (default: the page's own /Rotate). `background` is the fill
  *   behind the page, white by default (paper, and JPEG has no alpha); `null` leaves it transparent.
  *   A `signal` that fires mid-render cancels the pdf.js RenderTask (so it stops painting and
  *   releases the canvas) and the call throws the abort; one that fires just after the render
  *   settles throws too, so a caller that gave up gets no result.
+ *   `offscreen` (a picture nobody sees being drawn) steps on tasks rather than animation frames.
  * @returns {Promise<HTMLCanvasElement>}
  */
-export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal }) {
+export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal, offscreen = false }) {
   const unit = page.getViewport({ scale: 1, rotation });
   const viewport = page.getViewport({ scale: clampScaleToCanvas(unit.width, unit.height, scale), rotation });
   const canvas = document.createElement('canvas');
@@ -83,7 +114,7 @@ export async function renderPageToCanvas(page, { scale, rotation, background = '
   const renderTask = page.render({ canvasContext: context, viewport });
   const onAbort = () => renderTask.cancel();
   signal?.addEventListener('abort', onAbort);
-  const stopFollowingVisibility = stepOffAnimationFramesWhileHidden(renderTask);
+  const stopStepping = (offscreen && stepOnMacrotasks(renderTask)) || stepOffAnimationFramesWhileHidden(renderTask);
   try {
     await renderTask.promise;
   } catch (err) {
@@ -91,7 +122,7 @@ export async function renderPageToCanvas(page, { scale, rotation, background = '
     throw err;
   } finally {
     signal?.removeEventListener('abort', onAbort);
-    stopFollowingVisibility();
+    stopStepping();
   }
   throwIfAborted(signal);
   return canvas;
