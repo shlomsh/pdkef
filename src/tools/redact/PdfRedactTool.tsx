@@ -82,7 +82,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
   });
@@ -90,7 +90,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
-  const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
+  const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages, onRead });
   const { arming, editing, findKit, places, placesLeft: { left, uncounted } } = editor;
   const details = useRedactDetails({
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, uncounted, handleSavePdf: exp.handleSavePdf,

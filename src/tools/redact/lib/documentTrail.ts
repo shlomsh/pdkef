@@ -13,6 +13,7 @@
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { FILE_SOURCES, MARK_BANDS, MARK_KINDS, SINCES, type FileSource, type MarkBand, type MarkKind, type Since } from '#lib/telemetry/usageEventSchema.ts';
 import { MARK_WAYS, type MarkWay } from './usedMarks.ts';
+import { WORDS_BANDS, type WordsBand } from './wordsBand.ts';
 
 const KEY = 'pdkef:trail';
 const DAY_MS = 864e5;
@@ -32,6 +33,7 @@ export interface TrailIds {
 export type TrailStage =
   | { stage: 'opened' }
   | { stage: 'used'; kind: Exclude<MarkKind, 'mixed'>; way?: MarkWay; repeated?: true }
+  | { stage: 'read'; words: WordsBand }
   | { stage: 'pressed' }
   | { stage: 'left'; seen: number; marks: MarkBand }
   | { stage: 'finished'; seen: number };
@@ -103,6 +105,10 @@ function checked(step: TrailStage, { source, since }: TrailContext): Record<stri
       props.way = step.way;
     }
     props.repeated = step.repeated === true;
+  }
+  if (step.stage === 'read') {
+    if (!WORDS_BANDS.includes(step.words)) return null;
+    props.words = step.words;
   }
   if (step.stage === 'left') {
     if (!MARK_BANDS.includes(step.marks)) return null;

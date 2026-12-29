@@ -42,7 +42,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
 }) {
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;
-  const { onKept, onVisibility } = useDocumentTrail(state);
+  const { onKept, onRead, onVisibility } = useDocumentTrail(state);
   useLeftReport(state, onVisibility);
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
@@ -52,7 +52,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
 
-  return useEditorFileSession<RedactElement>({
+  const session = useEditorFileSession<RedactElement>({
     tool: 'redact',
     file,
     pdfDocument,
@@ -97,4 +97,5 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       isElement: isRedactElement,
     },
   });
+  return { ...session, onRead };
 }

@@ -103,7 +103,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       const state = patch(raw);
       const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
       const pages = useRedactPages({ state, dispatch });
-      const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: null, pages });
+      const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: null, pages, onRead: () => {} });
       current = { state, editor, pages, dispatch };
       return (
         <div ref={pages.workspaceRef}>

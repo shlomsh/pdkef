@@ -95,10 +95,12 @@ describe('what is sent', () => {
 
   it('the steps between go only as the document', async () => {
     reportTrail(IDS, { stage: 'used', kind: 'whiteout', way: 'brush', repeated: true }, {});
+    reportTrail(IDS, { stage: 'read', words: 'some_pages' }, {});
     reportTrail(IDS, { stage: 'left', seen: 12.4, marks: '1' }, {});
     reportTrail(IDS, { stage: 'left', seen: 90_000, marks: '0' }, {});
-    expect((await sent()).map(({ event, properties: { stage, kind, way, repeated, seen, marks } }) => ({ event, stage, kind, way, repeated, seen, marks }))).toEqual([
+    expect((await sent()).map(({ event, properties: { stage, kind, way, repeated, words, seen, marks } }) => ({ event, stage, kind, way, repeated, words, seen, marks }))).toEqual([
       { event: 'tool_document', stage: 'used', kind: 'whiteout', way: 'brush', repeated: true },
+      { event: 'tool_document', stage: 'read', words: 'some_pages' },
       { event: 'tool_document', stage: 'left', seen: 12, marks: '1' },
       { event: 'tool_document', stage: 'left', seen: 3600, marks: '0' },
     ]);
@@ -108,6 +110,7 @@ describe('what is sent', () => {
     ['a kind off the list', { stage: 'used', kind: 'secret words' }],
     ['a way off the list', { stage: 'used', kind: 'blur', way: 'secret words' }],
     ['a time that is no number', { stage: 'finished', seen: NaN }],
+    ['words off the list', { stage: 'read', words: 'secret words' }],
     ['marks off the list', { stage: 'left', seen: 1, marks: '37' }],
   ])('refuses %s', async (_what, step) => {
     expect(reportTrail(IDS, step as TrailStage, {})).toBe(false);
