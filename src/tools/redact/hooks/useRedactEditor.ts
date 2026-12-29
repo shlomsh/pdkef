@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import useReadAhead from './useReadAhead.ts';
+import useSaveWorker from './useSaveWorker.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
@@ -40,6 +41,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
   useReadAhead(state);
+  useSaveWorker(state);
   const { pages: read } = findKit.find;
   useEffect(() => {
     if (read) onRead(wordsBand(read, pictureTypeOf(state.document.file) !== null));
