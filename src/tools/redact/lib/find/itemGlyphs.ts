@@ -63,6 +63,28 @@ export type ItemGlyphs = (PageGlyph | null)[];
 const glyphText = (glyph: PageGlyph) => (PDFJS_FOLDED.test(glyph.unicode) ? glyph.unicode.normalize('NFKC') : glyph.unicode);
 const comparable = (ch: string) => BRACKET_CLASS[ch] ?? ch;
 
+/**
+ * A glyph drawn again over itself (faked bold) is one glyph. A glyph is a copy
+ * when it repeats any one before it, a copy included, so a triple draw in small
+ * steps stays one glyph. `sorted` runs along the baseline, and two glyphs within
+ * OVERPRINT em on both page axes are at most its diagonal apart along it, so the
+ * search back stops there.
+ */
+function withoutCopies(sorted: readonly { along: number; glyph: PageGlyph }[], fallbackEm: number): PageGlyph[] {
+  // A position that is not a number leaves the list unsorted: then look at all.
+  const ordered = sorted.every(({ along }) => !Number.isNaN(along));
+  const kept = new Set<PageGlyph>();
+  sorted.forEach(({ along, glyph }, i) => {
+    const em = Math.hypot(glyph.matrix[0], glyph.matrix[1]) || fallbackEm;
+    const reach = 1.5 * OVERPRINT * em + 1e-6;
+    for (let j = i - 1; j >= 0 && !(ordered && along - sorted[j].along > reach); j -= 1) {
+      if (isOverprint(glyph, sorted[j].glyph, em)) return;
+    }
+    kept.add(glyph);
+  });
+  return [...kept];
+}
+
 /** A run of glyphs in visual (left to right) order, read in logical order for
  * right-to-left text: the whole run reversed, then each left-to-right run
  * (digits, Latin, the dots and slashes inside a number) put back the way it
@@ -135,26 +157,8 @@ export function mapItemGlyphs(item: PlacedItem, str: string, candidates: readonl
   }
   onItem.sort((p, q) => p.along - q.along);
 
-  // A glyph drawn again over itself (faked bold) is one glyph. A copy joins
-  // the first kept glyph whose cluster it repeats, so a triple draw in small
-  // steps stays one glyph.
-  const clusters = new Map<PageGlyph, PageGlyph[]>();
-  for (const { glyph } of onItem) {
-    const em = Math.hypot(glyph.matrix[0], glyph.matrix[1]) || item.height;
-    let joined = false;
-    for (const members of clusters.values()) {
-      if (members.some((member) => isOverprint(glyph, member, em))) {
-        members.push(glyph);
-        joined = true;
-        break;
-      }
-    }
-    if (!joined) clusters.set(glyph, [glyph]);
-  }
-  const kept = [...clusters.keys()];
-
   const visual: Placed[] = [];
-  for (const glyph of kept) {
+  for (const glyph of withoutCopies(onItem, item.height)) {
     for (const ch of glyphText(glyph)) {
       if (!IGNORED.test(ch)) visual.push({ ch, glyph });
     }
@@ -167,9 +171,17 @@ export function mapItemGlyphs(item: PlacedItem, str: string, candidates: readonl
   if (wanted.length === 0 || wanted.length !== visual.length) return null;
 
   const matches = (order: Placed[]) => order.every((placed, k) => comparable(placed.ch) === comparable(str[wanted[k]]));
-  const rtlFirst = [logicalOrder(visual), logicalOrderInPlace(visual), visual];
-  const orders = item.rtl ? rtlFirst : [visual, logicalOrderInPlace(visual), logicalOrder(visual)];
-  const order = orders.find(matches);
+  // Each order is worked out only if the ones before it do not spell the text.
+  const asIs = () => visual;
+  const inPlace = () => logicalOrderInPlace(visual);
+  const reversed = () => logicalOrder(visual);
+  let order: Placed[] | undefined;
+  for (const read of item.rtl ? [reversed, inPlace, asIs] : [asIs, inPlace, reversed]) {
+    const candidate = read();
+    if (!matches(candidate)) continue;
+    order = candidate;
+    break;
+  }
   if (!order) return null;
 
   const mapped: ItemGlyphs = new Array(str.length).fill(null);

@@ -63,15 +63,21 @@ function frameOf(glyph: PageGlyph): Frame {
 /** A glyph's em band `[x0, x1] x [y0, y1]` as a rectangle in `frame`. */
 function band(frame: Frame, glyph: PageGlyph, x0: number, x1: number, y0: number, y1: number): Rect {
   const [a, b, c, d, e, f] = glyph.matrix;
-  const s: number[] = [];
-  const t: number[] = [];
-  for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+  // No arrays: this runs for every glyph around every match.
+  const rect = { s0: Infinity, s1: -Infinity, t0: Infinity, t1: -Infinity };
+  for (let corner = 0; corner < 4; corner += 1) {
+    const x = corner & 1 ? x1 : x0;
+    const y = corner & 2 ? y1 : y0;
     const px = a * x + c * y + e;
     const py = b * x + d * y + f;
-    s.push(px * frame.ux + py * frame.uy);
-    t.push(-px * frame.uy + py * frame.ux);
+    const s = px * frame.ux + py * frame.uy;
+    const t = -px * frame.uy + py * frame.ux;
+    rect.s0 = Math.min(rect.s0, s);
+    rect.s1 = Math.max(rect.s1, s);
+    rect.t0 = Math.min(rect.t0, t);
+    rect.t1 = Math.max(rect.t1, t);
   }
-  return { s0: Math.min(...s), s1: Math.max(...s), t0: Math.min(...t), t1: Math.max(...t) };
+  return rect;
 }
 
 const inkOf = (frame: Frame, glyph: PageGlyph) => band(frame, glyph, 0, Math.max(glyph.width, 0), INK_BOTTOM_EM, INK_TOP_EM);
@@ -145,8 +151,10 @@ function withOverprints(chosen: readonly PageGlyph[], near: PageGlyphMap['near']
     const y = set[i].matrix[5];
     const em = Math.hypot(set[i].matrix[0], set[i].matrix[1]);
     for (const other of near(x, y, x, y, em)) {
+      // The cheap test first: few neighbours repeat a member, and only those are looked up in the set.
+      if (!isOverprint(set[i], other)) continue;
       if (set.some((own) => own === other || (own.unicode === other.unicode && own.matrix[4] === other.matrix[4] && own.matrix[5] === other.matrix[5]))) continue;
-      if (isOverprint(set[i], other)) set.push(other);
+      set.push(other);
     }
   }
   return set;
