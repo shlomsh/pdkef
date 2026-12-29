@@ -13,15 +13,18 @@ describe('useRedactDrawing - touch drag-draw', () => {
   let host: HTMLElement;
   let handlePointerDown!: ReturnType<typeof useRedactDrawing>['handlePointerDown'];
 
+  const dispatch = vi.fn();
+  const add = vi.fn();
+
   function Probe() {
     ({ handlePointerDown } = useRedactDrawing({
       state: { tool: { activeStyle: 'whiteout', activeBlurStrength: 1 } } as RedactState,
-      dispatch: vi.fn(),
+      dispatch,
       setAnnouncement: vi.fn(),
       disarmTool: vi.fn(),
       brushKind: null,
       samplePage: () => '#ffffff',
-      add: vi.fn(),
+      add,
       onDrawn: vi.fn(),
     }));
     return <div />;
@@ -38,6 +41,8 @@ describe('useRedactDrawing - touch drag-draw', () => {
     act(() => render(null, host));
     host.remove();
     vi.restoreAllMocks();
+    dispatch.mockReset();
+    add.mockReset();
   });
 
   function startTouchDraw() {
@@ -57,22 +62,46 @@ describe('useRedactDrawing - touch drag-draw', () => {
     expect(move.defaultPrevented).toBe(true);
   });
 
-  it('starts a box beside one that is there, though the browser gives it a press that only came close', () => {
-    const page = document.createElement('div');
-    page.innerHTML = `<div class="${styles['redact-box']}"></div>`;
-    const box = page.firstElementChild as HTMLElement;
-    box.getBoundingClientRect = () => ({ left: 50, top: 50, width: 100, height: 10, right: 150, bottom: 60, x: 50, y: 50 } as DOMRect);
-    const draws = (y: number) => {
-      const start = new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touchAt(box, 60, y)] as never });
-      page.addEventListener('touchstart', (event) => handlePointerDown(event as never, 0), { once: true });
-      box.dispatchEvent(start);
-      window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [] }));
-      return start.defaultPrevented;
-    };
-    expect(draws(65)).toBe(true);
-    expect(draws(55)).toBe(false);
-    box.toggleAttribute('data-selected', true);
-    expect(draws(65), 'the dots around a selected box').toBe(false);
+  describe('a press on a box that is there', () => {
+    /** Presses `selector` inside a box, drags to `to`, lets go. */
+    function press(selector: string, to: { x: number; y: number }, from = { x: 60, y: 60 }) {
+      const page = document.createElement('div');
+      page.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400, right: 300, bottom: 400, x: 0, y: 0 } as DOMRect);
+      page.innerHTML = `<div class="${styles['redact-box']}" data-redact-box-id="old"><i></i><b data-editor-resizer="e"></b><p data-editor-actions><button></button></p></div>`;
+      page.firstElementChild!.getBoundingClientRect = () => ({ left: 50, top: 50, width: 100, height: 20, right: 150, bottom: 70, x: 50, y: 50 } as DOMRect);
+      page.addEventListener('mousedown', (event) => handlePointerDown(event as never, 0));
+      page.querySelector(selector)!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: from.x, clientY: from.y }));
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: to.x, clientY: to.y }));
+      window.dispatchEvent(new MouseEvent('mouseup', { clientX: to.x, clientY: to.y }));
+    }
+
+    it('draws a new box over it', () => {
+      press('i', { x: 180, y: 100 });
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add.mock.calls[0]![0]).toMatchObject([{ type: 'whiteout', left: 20, top: 15, width: 40, height: 10 }]);
+      expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'BOX_SELECTED' }));
+    });
+
+    it('selects it when nothing was drawn', () => {
+      press('i', { x: 60, y: 60 });
+      expect(add).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenLastCalledWith({ type: 'BOX_SELECTED', id: 'old' });
+    });
+
+    it.each([
+      ['a press that only came close, which Chrome gives to the box', { x: 60, y: 74 }, { x: 60, y: 74 }],
+      ['a flat drag', { x: 60, y: 60 }, { x: 140, y: 60 }],
+    ])('does not select it for %s', (_what, from, to) => {
+      press('i', to, from);
+      expect(add).not.toHaveBeenCalled();
+      expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'BOX_SELECTED' }));
+    });
+
+    it.each([['a dot', 'b'], ['its toolbar', 'button']])('leaves %s of a selected box to that box', (_part, selector) => {
+      press(selector, { x: 180, y: 100 });
+      expect(add).not.toHaveBeenCalled();
+      expect(dispatch).not.toHaveBeenCalled();
+    });
   });
 
   it('registers the touchmove listener as non-passive, or the browser would ignore that cancel', () => {

@@ -24,7 +24,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
   const { elements } = state.edits;
   const { selectedBoxId } = state.selection;
   const { numPages } = state.document;
-  const { eyedropping } = state.tool;
+  const { eyedropping, activeStyle } = state.tool;
   // Going round with the note, a box's own controls are for getting this one right, not for making more of it.
   const goingRound = state.places?.currentId != null;
   return (
@@ -45,6 +45,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
             isSelected={el.id === selectedBoxId}
             justDrawn={state.places?.offering === true && state.places.markId === el.id}
             peekAll={arming.peekAll}
+            drawing={activeStyle !== null && activeStyle !== 'delete'}
             pageSize={{ width: pageSizesPt[el.pageIndex]?.width, height: pageSizesPt[el.pageIndex]?.height }}
             pointer={{
               onSelect: (id: string) => dispatch({ type: 'BOX_SELECTED', id }),

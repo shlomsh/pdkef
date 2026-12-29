@@ -42,12 +42,16 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
 
   // What a finished drag does. The gesture's own commit calls this, so a test
   // can place a box without laying out a pointer drag.
-  const commitDrawn = (pageIndex: number, type: DrawnBoxType, patch: PercentBox | undefined) => {
+  const commitDrawn = (pageIndex: number, type: DrawnBoxType, patch: PercentBox | undefined, pressedBoxId?: string) => {
     // A press that drew nothing has not spent the tool's one placement, so
     // it stays armed - otherwise a mistimed tap would silently disarm and
     // the next real drag would do nothing at all.
     const element = drawnBoxElement({ newId: uniqueId, pageIndex, type, patch, blurStrength: activeBlurStrength, samplePage });
-    if (!element) return;
+    // A plain click on a box that is already there selects it. A flat drag does not: its dots would take the next try.
+    if (!element) {
+      if (pressedBoxId && !(patch && (patch.width > 1 || patch.height > 1))) dispatch({ type: 'BOX_SELECTED', id: pressedBoxId });
+      return;
+    }
     add([element], { type: `ADD_${type.toUpperCase()}`, description: formatMessage(t.addedBox, { type: boxTypeName(type, t) }) });
     recordAction('place_mark');
     setAnnouncement(formatMessage(t.addedBoxAnnounce, { type: boxTypeName(type, t) }));
@@ -64,9 +68,12 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     // A brush paints through BrushLayer, which owns the press.
     if (brushKind) return;
 
-    // Ignore a press on an existing box or its floating toolbar.
-    const box = (e.target as Element | null)?.closest(`.${styles['redact-box']}`);
-    if (box && pressOnBox(box, e)) return;
+    // A selected box's dots and toolbar are its own. A press on the box itself draws, as it does anywhere on the page:
+    // moving the box instead would show what it hides.
+    const target = e.target as Element | null;
+    if (target?.closest('[data-editor-resizer], [data-editor-actions]')) return;
+    const box = target?.closest<HTMLElement>(`.${styles['redact-box']}`);
+    const pressedBoxId = box && pressOnBox(box, e) ? box.dataset.redactBoxId : undefined;
 
     e.preventDefault();
     const container = e.currentTarget;
@@ -96,7 +103,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
       commit: (patch) => {
         cancelDrawingRef.current = null;
         dispatch({ type: 'DRAW_ENDED' });
-        commitDrawn(pageIndex, type, patch);
+        commitDrawn(pageIndex, type, patch, pressedBoxId);
       },
       cancel: () => {
         cancelDrawingRef.current = null;
