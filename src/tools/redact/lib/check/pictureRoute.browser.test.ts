@@ -22,20 +22,24 @@ const [WIDTH, HEIGHT] = [595.276, 841.89];
 /** Levels the boxes' pixels may differ by: clipping a draw to the boxes moves a few by one or two in Chromium. */
 const CLOSE = 2;
 const SCALE = 2;
+const WHOLE_PAGE = { left: 0, top: 0, width: 100, height: 100 };
 
 const createCanvas = (width: number, height: number) => Object.assign(document.createElement('canvas'), { width, height });
 
-/** A saved file of picture pages, each drawn by `paint` on a canvas the size the export uses. */
+/** Half a page each way: these pages' boxes are what is looked at, and a full page costs four times as much. */
+const [HALF_W, HALF_H] = [WIDTH / 2, HEIGHT / 2];
+
+/** A saved file of small picture pages, each drawn by `paint` at the export's pixels per point. */
 async function pictureFile(paints: ((ctx: CanvasRenderingContext2D) => void)[]) {
   const doc = await PDFDocument.create();
   for (const paint of paints) {
-    const canvas = createCanvas(WIDTH * 2.5, HEIGHT * 2.5);
+    const canvas = createCanvas(HALF_W * 2.5, HALF_H * 2.5);
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     paint(ctx);
     const jpeg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!), (c) => c.charCodeAt(0));
-    await buildImageOnlyPage(doc, jpeg, WIDTH, HEIGHT);
+    await buildImageOnlyPage(doc, jpeg, HALF_W, HALF_H);
   }
   return doc.save();
 }
@@ -51,21 +55,24 @@ async function bothRoutes(bytes: Uint8Array, boxes: CheckBox[]) {
     const drawn = await paintPage(await doc.getPage(pageIndex + 1), createCanvas);
     const on = boxes.filter((box) => box.pageIndex === pageIndex);
     const picture = wholePagePicture(lib, pageIndex)!;
-    const whole = (await paintPicture(picture, [{ left: 0, top: 0, width: 100, height: 100 }], SCALE, createCanvas, browserDecodePicture!))!;
+    const whole = (await paintPicture(picture, [WHOLE_PAGE], SCALE, createCanvas, browserDecodePicture!))!;
     const boxed = (await paintPicture(picture, on, SCALE, createCanvas, browserDecodePicture!))!;
     const verdicts = (page: { data: Uint8ClampedArray; width: number; height: number }) => boxSolidity({ data: page.data, width: page.width, height: page.height, scale: SCALE }, on).map((entry) => entry.solid);
-    const apart = (page: { data: Uint8ClampedArray }, inside: (x: number, y: number) => boolean) => {
+    /** How far apart the two pages' pixels are at most, over the whole pixels inside each area. */
+    const apart = (page: { data: Uint8ClampedArray }, areas: readonly { left: number; top: number; width: number; height: number }[]) => {
       let furthest = 0;
-      for (let i = 0; i < drawn.data.length; i += 1) {
-        const pixel = Math.floor(i / 4);
-        if (inside(pixel % drawn.width, Math.floor(pixel / drawn.width))) furthest = Math.max(furthest, Math.abs(drawn.data[i]! - page.data[i]!));
+      for (const { left, top, width, height } of areas) {
+        const [x0, x1] = [Math.ceil((left / 100) * drawn.width), Math.floor(((left + width) / 100) * drawn.width)];
+        const [y0, y1] = [Math.ceil((top / 100) * drawn.height), Math.floor(((top + height) / 100) * drawn.height)];
+        for (let y = y0; y < y1; y += 1) {
+          for (let i = (y * drawn.width + x0) * 4; i < (y * drawn.width + x1) * 4; i += 1) furthest = Math.max(furthest, Math.abs(drawn.data[i]! - page.data[i]!));
+        }
       }
       return furthest;
     };
-    const inBox = (x: number, y: number) => on.some(({ left, top, width, height }) => x >= (left / 100) * drawn.width && x + 1 <= ((left + width) / 100) * drawn.width && y >= (top / 100) * drawn.height && y + 1 <= ((top + height) / 100) * drawn.height);
     pages.push({
       sizes: [whole.width - drawn.width, whole.height - drawn.height],
-      furthest: [apart(whole, () => true), apart(boxed, inBox)],
+      furthest: [apart(whole, [WHOLE_PAGE]), apart(boxed, on)],
       drawn: verdicts(drawn),
       decoded: verdicts(boxed),
     });
@@ -103,18 +110,18 @@ async function toAHair() {
   const px = (percent: number, side: number) => (percent / 100) * side * 2.5;
   const covered = (ctx: CanvasRenderingContext2D, colour: string) => {
     ctx.fillStyle = colour;
-    ctx.fillRect(px(10, WIDTH), px(10, HEIGHT), px(40, WIDTH), px(10, HEIGHT));
+    ctx.fillRect(px(10, HALF_W), px(10, HALF_H), px(40, HALF_W), px(10, HALF_H));
   };
   const speck = (colour: string, fill: string, w: number, h: number) => (ctx: CanvasRenderingContext2D) => {
     covered(ctx, fill);
     ctx.fillStyle = colour;
-    ctx.fillRect(px(25, WIDTH), px(15, HEIGHT), w, h);
+    ctx.fillRect(px(25, HALF_W), px(15, HALF_H), w, h);
   };
   const cases: [string, 'blackout' | 'whiteout', (ctx: CanvasRenderingContext2D) => void, boolean][] = [
     ['a flat black box', 'blackout', (ctx) => covered(ctx, '#000000'), true],
-    ['a thin light line through black', 'blackout', speck('#ffffff', '#000000', 300, 1), false],
+    ['a thin light line through black', 'blackout', speck('#ffffff', '#000000', 150, 1), false],
     ['a small light speck in black', 'blackout', speck('#808080', '#000000', 3, 3), false],
-    ['light text under a whiteout', 'whiteout', (ctx) => { ctx.fillStyle = '#d8d8d8'; ctx.font = '20px serif'; ctx.fillText('0521234567', px(12, WIDTH), px(16, HEIGHT)); }, false],
+    ['light text under a whiteout', 'whiteout', (ctx) => { ctx.fillStyle = '#d8d8d8'; ctx.font = '20px serif'; ctx.fillText('0521234567', px(12, HALF_W), px(16, HALF_H)); }, false],
     // Both sides of the tolerance of 24, on a patch large enough for JPEG to keep its level.
     ['a grey just past the tolerance', 'whiteout', speck('rgb(228,228,228)', '#ffffff', 40, 40), false],
     ['a grey just inside the tolerance', 'whiteout', speck('rgb(234,234,234)', '#ffffff', 40, 40), true],
