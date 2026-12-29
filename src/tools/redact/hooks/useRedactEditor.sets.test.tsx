@@ -42,6 +42,16 @@ describe('useRedactEditor: repeated and found sets', () => {
     expect(perPage(m, pages)).toEqual(Array(pages).fill(1));
   };
 
+  it('says how much text the document has once a box is on it, not before (PDK-281)', async () => {
+    const said: string[] = [];
+    const m = mount({ numPages: 3, onRead: (words) => said.push(words) });
+    expect(m.editor().findKit.find.summary.reading).toBeNull();
+    run(m, (e) => e.editing.commitDrawn(0, 'blackout', { left: 10, top: 20, width: 30, height: 10 }));
+    expect(m.editor().findKit.find.summary.reading).not.toBeNull();
+    await act(() => waitUntil(() => said.length > 0));
+    expect(said).toEqual(['few_words']);
+  });
+
   describe('repeat a box on every page (RED-03)', () => {
     it('adds a copy to every other page as one undo step, redoes as one step, and repeating again adds nothing more', () => {
       const m = mount({ numPages: 3, elements: [box('a', 0)] });

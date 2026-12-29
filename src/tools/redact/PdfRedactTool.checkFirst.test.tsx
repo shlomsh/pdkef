@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
@@ -10,7 +10,6 @@ import PdfRedactTool from './PdfRedactTool.tsx';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { buildPdf, openOriginal } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
-import { resetTrailForTests } from './lib/documentTrail.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
 
@@ -316,31 +315,6 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
     expect(ask()).toBeNull();
     expect(downloads).toHaveLength(1);
-  });
-
-  it('says how much text the document has, once the words under the first box are read (PDK-281)', async () => {
-    resetTrailForTests(); // the cap of a page load, which the tests before this one share
-    setReportingEnabledForTests(true);
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
-    const beacons = installBeaconRecorder();
-    try {
-      await openAndBox({ from: [10, 120], to: [300, 300] });
-      await noteThere();
-      const read = async () => ((await beacons.bodies()) as { event: string; properties: Record<string, unknown> }[]).filter(({ properties }) => properties?.stage === 'read');
-      let next = beacons.next();
-      let found = await read();
-      while (found.length === 0) {
-        await next;
-        next = beacons.next();
-        found = await read();
-      }
-      expect(found).toMatchObject([{ event: 'tool_document', properties: { words: 'few_words' } }]);
-    } finally {
-      beacons.restore();
-      vi.unstubAllEnvs();
-      setReportingEnabledForTests(false);
-    }
   });
 
   describe('and asks how it went (PDK-186)', () => {
