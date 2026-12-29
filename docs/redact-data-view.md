@@ -60,12 +60,15 @@ GROUP BY step) ORDER BY step
 **Time on screen**, all visits of a finished document added up. Another tab stops the clock; a page left open in view does not. Bars count documents, not people.
 
 ```sql
-SELECT ['Under 1 min', '1 to 5 min', '5 to 15 min', '15 to 60 min', 'Over 1 hour'][step] AS time, documents
-FROM (SELECT multiIf(seen <= 60, 1, seen <= 300, 2, seen <= 900, 3, seen <= 3600, 4, 5) AS step, count() AS documents
+SELECT ['Under 30 sec', '30 to 60 sec', '1 to 2 min', '2 to 3 min', '3 to 4 min', '4 to 5 min', '5 to 10 min', '10 to 15 min',
+    '15 to 60 min', 'Over 1 hour'][step] AS time, countEqual(steps, step) AS documents
+FROM (SELECT steps, arrayJoin(range(1, 11)) AS step
+FROM (SELECT groupArray(multiIf(seen <= 30, 1, seen <= 60, 2, seen <= 120, 3, seen <= 180, 4, seen <= 240, 5, seen <= 300, 6,
+    seen <= 600, 7, seen <= 900, 8, seen <= 3600, 9, 10)) AS steps
 FROM (SELECT distinct_id, sum(toFloat(properties.seen)) AS seen, countIf(properties.stage = 'finished') AS done,
     countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own
   FROM events WHERE event = 'tool_document' AND timestamp >= now() - INTERVAL 60 DAY GROUP BY distinct_id)
-WHERE done > 0 AND own > 0 GROUP BY step) ORDER BY step
+WHERE done > 0 AND own > 0)) ORDER BY step
 ```
 
 **Where unfinished ones stopped.** `marks` on the last `left` tells work taken back.
