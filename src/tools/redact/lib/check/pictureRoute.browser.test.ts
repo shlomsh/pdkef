@@ -14,7 +14,7 @@ import { boxSolidity } from './boxSolidity.ts';
 import { checkBoxesFromElements } from './checkBoxes.ts';
 import { browserDecodePicture, paintPicture } from './paintPicture.ts';
 import { wholePagePicture } from './picturePage.ts';
-import { paintPage } from './renderBoxes.ts';
+import { checkBoxesOnPicture, paintPage } from './renderBoxes.ts';
 import { runSavedFileCheck } from './runCheck.ts';
 import type { CheckBox } from './types.ts';
 
@@ -126,6 +126,36 @@ describe('a picture page read from its JPEG', () => {
       expect(pages[i]!.furthest[0]).toBe(0);
       expect(pages[i]!.furthest[1]).toBeLessThanOrEqual(CLOSE);
     });
+  });
+
+  // As on an iPhone: pdf.js decodes the JPEG itself, and the check asks createImageBitmap.
+  it('passes nothing pdf.js would flag in a browser without ImageDecoder', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser without ImageDecoder, which Chromium cannot be made into
+    vi.stubGlobal('ImageDecoder', undefined);
+    const marks = [0, 1, 2, 4, 8, 12, 16, 20, 26, 40, 90, 255].flatMap((level) => [[level, 1], [level, 3], [level, 30]] as const);
+    const boxes: CheckBox[] = marks.map((_, pageIndex) => ({ pageIndex, type: 'blackout', left: 10, top: 10, width: 40, height: 10 }));
+    const bytes = await pictureFile(marks.map(([level, side]) => (ctx) => {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(ctx.canvas.width * 0.1, ctx.canvas.height * 0.1, ctx.canvas.width * 0.4, ctx.canvas.height * 0.1);
+      // Blue alone moves colour far and brightness little, where two decoders differ most.
+      ctx.fillStyle = `rgb(${level / 2}, 0, ${level})`;
+      ctx.fillRect(ctx.canvas.width * 0.25, ctx.canvas.height * 0.15, side * 3, side);
+    }));
+    const pdfjs = await getPdfjs();
+    const task = pdfjs.getDocument({ data: bytes.slice(), wasmUrl: PDFJS_WASM_URL, isImageDecoderSupported: false });
+    const doc = await task.promise;
+    const { doc: lib } = await openPdfDoc(bytes, { updateMetadata: false, fast: true });
+    let passed = 0;
+    for (const [pageIndex] of marks.entries()) {
+      const drawn = await paintPage(await doc.getPage(pageIndex + 1), createCanvas);
+      if (!await checkBoxesOnPicture(wholePagePicture(lib, pageIndex)!, [boxes[pageIndex]!], createCanvas, browserDecodePicture!)) continue;
+      passed += 1;
+      expect([marks[pageIndex], boxSolidity({ ...drawn, scale: SCALE }, [boxes[pageIndex]!])[0]!.solid]).toEqual([marks[pageIndex], true]);
+    }
+    expect(passed).toBeGreaterThan(0);
+    expect(passed).toBeLessThan(marks.length);
+    await task.destroy();
+    vi.unstubAllGlobals();
   });
 
   it.each([

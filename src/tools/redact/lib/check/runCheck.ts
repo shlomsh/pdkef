@@ -100,10 +100,10 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
 }
 
 /** A page's picture, its decode already under way. */
-function decodeAhead(savedLib: Parameters<typeof wholePagePicture>[0], pageIndex: number | undefined, decode: DecodePicture | undefined) {
+function decodeAhead(savedLib: Parameters<typeof wholePagePicture>[0], boxes: CheckBox[], pageIndex: number | undefined, decode: DecodePicture | undefined) {
   if (!decode || pageIndex === undefined) return null;
   const picture = wholePagePicture(savedLib, pageIndex);
-  if (!picture || !readableFromPicture(picture)) return null;
+  if (!picture || !readableFromPicture(picture, boxes.filter((box) => box.pageIndex === pageIndex))) return null;
   // expected: a picture the browser refuses is drawn by pdf.js instead, which names its own failure
   const decoded = decode(picture.jpeg).catch(() => null);
   return { picture, decoded };
@@ -250,12 +250,12 @@ async function checkCopy({
     const unsolidPages: number[] = [];
     at.stage = 'box_solidity';
     // The next page's picture decodes off the main thread while this one is read: two are held at most.
-    let ahead = decodeAhead(savedLib, solidBoxPages[0], decodePicture);
+    let ahead = decodeAhead(savedLib, boxes, solidBoxPages[0], decodePicture);
     try {
       for (const [order, pageIndex] of solidBoxPages.entries()) {
         at.page = pageIndex + 1;
         const now = ahead;
-        ahead = decodeAhead(savedLib, solidBoxPages[order + 1], decodePicture);
+        ahead = decodeAhead(savedLib, boxes, solidBoxPages[order + 1], decodePicture);
         const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
         // A page that is provably one picture can pass from the saved JPEG; any other, pdf.js draws and judges.
         const solidity = (now && await checkBoxesOnPicture(now.picture, pageBoxes, createCanvas, () => now.decoded))

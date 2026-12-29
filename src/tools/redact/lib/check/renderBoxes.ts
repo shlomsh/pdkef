@@ -64,7 +64,8 @@ const PICTURE_TOLERANCE = 16;
 
 /**
  * `checkBoxesOnPage` for a page that is one picture, read from the picture itself. It only ever says every box is
- * solid; anything less is null, and pdf.js draws the page and gives the verdict.
+ * solid; anything less is null, and pdf.js draws the page and gives the verdict. The page must be one
+ * `readableFromPicture` took.
  */
 export async function checkBoxesOnPicture(picture: PagePicture, boxes: CheckBox[], createCanvas: CreateCanvas, decode: DecodePicture): Promise<BoxSolidity[] | null> {
   const solidBoxes = boxes.filter((box) => box.type !== 'blur');
@@ -74,5 +75,18 @@ export async function checkBoxesOnPicture(picture: PagePicture, boxes: CheckBox[
   return solidity.every((entry) => entry.solid) ? solidity : null;
 }
 
-/** Whether `checkBoxesOnPicture` can take this page, so its picture is worth decoding ahead. */
-export const readableFromPicture = (picture: PagePicture): boolean => drawsAsPdfjsDoes(picture, RENDER_SCALE);
+/** Page percent kept between a box and a later mark before the two count as apart. */
+const APART = 1;
+
+const meets = (a: CheckBox, b: CheckBox) =>
+  a.left < b.left + b.width + APART && b.left < a.left + a.width + APART && a.top < b.top + b.height + APART && b.top < a.top + a.height + APART;
+
+/**
+ * Whether `checkBoxesOnPicture` can take this page: its picture draws as pdf.js draws it, and no later mark lies over a
+ * box. Where marks overlap, `boxSolidity` judges the blended edge with less room to spare than the two ways of getting
+ * pixels may differ by, so those pages, and any with a brush stroke, are left to pdf.js.
+ */
+export function readableFromPicture(picture: PagePicture, boxes: readonly CheckBox[]): boolean {
+  const lieOver = (box: CheckBox, index: number) => boxes.slice(index + 1).some((later) => later.type !== 'blur' && meets(box, later));
+  return drawsAsPdfjsDoes(picture, RENDER_SCALE) && !boxes.some((box, index) => box.stroke || (box.type !== 'blur' && lieOver(box, index)));
+}

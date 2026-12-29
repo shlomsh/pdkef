@@ -117,6 +117,22 @@ describe('a saved page that is one picture', () => {
     window.devicePixelRatio = ratio;
   });
 
+  const over: CheckBox = { ...box, left: box.left + 1 };
+  const brush: CheckBox = { pageIndex: 0, type: 'blur', left: 80, top: 80, width: 5, height: 5, stroke: { color: '#ffffff', points: [[81, 81]], sizePt: 4 } };
+  it.each<[string, CheckBox[]]>([
+    ['one box lies over another', [box, over]],
+    ['it has a brush stroke', [box, brush]],
+  ])('is left to pdf.js when %s', async (_name, boxes) => {
+    const { decode, given } = decoder();
+    expect((await check(await savedCopy(), decode, boxes)).renders).toBe(1);
+    expect(given).toEqual([]);
+  });
+
+  it('is read from its JPEG with boxes apart from each other, a blur among them', async () => {
+    const apart: CheckBox[] = [box, { ...box, top: box.top + 40 }, { ...box, type: 'blur' }];
+    expect((await check(await savedCopy(), decoder().decode, apart)).renders).toBe(0);
+  });
+
   it('decodes one page ahead and closes every picture it decoded', async () => {
     let open = 0;
     let most = 0;

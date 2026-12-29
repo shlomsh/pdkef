@@ -2,10 +2,10 @@
  * The pixels `renderBoxes.ts`'s `paintPage` would give for a page that is one picture (`picturePage.ts`), with the
  * browser decoding the JPEG and no pdf.js in between. The drawing repeats pdf.js's own steps for such a page: white
  * paper, then the whole image with the canvas's default filter onto the page's rectangle, rounded to whole pixels.
- * Only the areas asked for are drawn and read, by clipping to whole pixels, which changes none of them: resampling a
- * whole page is nearly all the time pdf.js takes over such a page, and a box is a small part of it.
- * The pixels are close to pdf.js's, not promised identical: a level or two from clipping in Chromium, and up to six
- * between the decoders in a browser without `ImageDecoder`. So `renderBoxes.ts` only takes a pass from here.
+ * Only the areas asked for are drawn and read: resampling a whole page is nearly all the time pdf.js takes over such a
+ * page, and a box is a small part of it. The pixels are close to pdf.js's, not identical: clipping moves a few by one
+ * or two levels in Chromium, and in a browser without `ImageDecoder` pdf.js decodes JPEG itself, up to six levels from
+ * the browser's decoder. So `renderBoxes.ts` only ever takes a pass from here.
  * Keep the two in step on a pdf.js upgrade; `pictureRoute.browser.test.ts` compares their pixels.
  */
 import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
