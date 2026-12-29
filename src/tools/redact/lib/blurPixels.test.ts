@@ -86,4 +86,29 @@ describe('blurPixels', () => {
     blurPixels({ data, width: 12, height: 9 }, 30);
     expect(data).toEqual(before);
   });
+
+  // The plain way to say it: every pixel the mean of its neighbours, three times across and down, edges repeating.
+  it.each([1, 3, 6.5, 10.8, 15.9])('at %spx, saves exactly the three box blurs of a colour picture', (radius) => {
+    const [width, height] = [53, 37];
+    let state = 7;
+    const noise = Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => (i % 4 === 3 ? 255 : (state = (state * 48271) % 2147483647) % 256));
+    const ideal = Math.sqrt(4 * radius * radius + 1);
+    const short = Math.floor((ideal - 1) / 2);
+    const size = 2 * short + 1;
+    const shorts = Math.round((12 * radius * radius - 3 * size * size - 12 * size - 9) / (-4 * size - 4));
+    const clamped = (at: number, count: number) => Math.min(count - 1, Math.max(0, at));
+    const mean = (from: Uint8ClampedArray, reach: number, dx: number, dy: number) => Uint8ClampedArray.from(from, (_, i) => {
+      const [x, y, channel] = [Math.floor(i / 4) % width, Math.floor(i / 4 / width), i % 4];
+      let sum = 0;
+      for (let step = -reach; step <= reach; step += 1) sum += from[(clamped(y + step * dy, height) * width + clamped(x + step * dx, width)) * 4 + channel];
+      return sum / (2 * reach + 1);
+    });
+    const want = [0, 1, 2].reduce((from, pass) => {
+      const reach = Math.max(1, pass < shorts ? short : short + 1);
+      return mean(mean(from, reach, 1, 0), reach, 0, 1);
+    }, noise);
+    const got = noise.slice();
+    blurPixels({ data: got, width, height }, radius);
+    expect(got).toEqual(want);
+  });
 });

@@ -16,7 +16,7 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { EVERY_PLACE, pageWithWordsEverywhere, placesStillIn } from '../../../test/support/pdfWordsEverywhere.js';
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's canvas holds no pixels, so what each blur is asked for is the evidence; blurPixels.test.ts blurs real ones.
-vi.mock('./blurPixels.ts', () => ({ blurPixels: vi.fn() }));
+vi.mock('./blurPixels.ts', async (importOriginal) => ({ ...await importOriginal(), blurPixels: vi.fn() }));
 /** The radius of every blur the last export painted, in order. */
 const blurRadii = () => vi.mocked(blurPixels).mock.calls.map(([, radius]) => radius);
 beforeEach(() => vi.mocked(blurPixels).mockClear());
@@ -323,6 +323,18 @@ describe('redactPdf library integration with real fixtures', () => {
     // painted, so it never samples the pixels under it.
     const snapshot = paintOps.findIndex((op) => op.op === 'draw' && op.source === page && op.canvas !== page);
     expect(snapshot).toBeGreaterThan(paintOps.indexOf(onPage[firstBlackout]));
+  });
+
+  // A brush across the same few lines: one radius, rectangles lying over each other.
+  const scribble = (id, top, sizePt = 16) => ({ id, type: 'blurStroke', pageIndex: 3, left: 10, top, width: 60, height: 8, points: [[12, top + 2], [68, top + 6]], sizePt, strength: 0.18 });
+
+  it.each([
+    ['one blur for marks of one radius that overlap', [scribble('a', 10), scribble('b', 13), scribble('c', 16)], 1],
+    ['one blur each for marks far apart', [scribble('a', 10), scribble('b', 80)], 2],
+    ['one blur each for marks of different radii', [scribble('a', 10, 16), scribble('b', 13, 30)], 2],
+  ])('works out %s', async (_, elements, blurred) => {
+    await redactPdf(getFixtureFile('num-5.pdf'), elements);
+    expect(blurRadii()).toHaveLength(blurred);
   });
 
   it('fills the temp canvas with opaque white before drawing the blurred region', async () => {
