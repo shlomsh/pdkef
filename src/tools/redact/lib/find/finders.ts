@@ -50,84 +50,77 @@ function isSpaceChar(ch: string): boolean {
   return /\s/.test(ch) || ch === ' ';
 }
 
-/**
- * `foldForSearchGeneral`'s result for every input, without its per-character
- * work on pure ASCII: there nothing is removed or replaced, only A-Z changes
- * case, and whitespace is exactly tab to carriage return (9-13) and space.
- * The first code above 0x7F hands the whole text to the general path.
- */
-export function foldForSearch(text: string): FoldedText {
-  const toRaw: number[] = [];
-  const len = text.length;
-  let inSpace = false;
+// What folding does to one UTF-16 code unit. It depends on nothing around it,
+// so each is worked out once, when first met, and kept for every later page.
+const UNSEEN = 0;
+const KEPT = 1;
+const CHANGED = 2;
+const SPACE = 3;
+const DROPPED = 4;
+/** Dropped, but part of a whitespace run it stands in (U+FEFF, which `\s` matches too). */
+const DROPPED_SPACE = 5;
+const kinds = new Uint8Array(0x10000);
+/** For a CHANGED unit: what it folds to, and how many code points that is. */
+const changedTo: string[] = [];
+const changedPoints: number[] = [];
 
-  for (let i = 0; i < len; i += 1) {
-    const code = text.charCodeAt(i);
-    if (code > 0x7f) return foldForSearchGeneral(text);
-    const space = code === 32 || (code >= 9 && code <= 13);
-    if (!space || !inSpace) toRaw.push(i);
-    inSpace = space;
-  }
-
-  toRaw.push(len);
-  return { folded: text.toLowerCase().replace(/[\t-\r ]+/g, ' '), toRaw };
+function classify(code: number): number {
+  const ch = String.fromCharCode(code);
+  if (isRemovedCode(code)) return isSpaceChar(ch) ? DROPPED_SPACE : DROPPED;
+  if (isSpaceChar(ch)) return SPACE;
+  const mapped = isDashCode(code) ? '-' : STRAIGHT_QUOTES[ch] ?? ch.toLocaleLowerCase('und').normalize('NFKC');
+  if (mapped === ch) return KEPT;
+  changedTo[code] = mapped;
+  changedPoints[code] = [...mapped].length;
+  return CHANGED;
 }
 
 /**
  * Case-folds, NFKC-normalizes per character, drops marks and zero-width
  * characters, collapses whitespace runs to one ' ', and unifies dashes and
- * curly quotes. `toRaw` has `folded.length + 1` entries: `toRaw[i]` is the
- * raw index where `folded[i]` started, and `toRaw[folded.length]` is
- * `text.length`, so any folded `[start, end)` maps back to a raw range.
+ * curly quotes. `toRaw[i]` is the raw index where `folded[i]` started, and the
+ * last entry is `text.length`, so a folded `[start, end)` maps back to a raw
+ * range. A character that folds to one outside the BMP (a few CJK
+ * compatibility ideographs) has one entry for its two code units.
  */
-export function foldForSearchGeneral(text: string): FoldedText {
+export function foldForSearch(text: string): FoldedText {
   let folded = '';
   const toRaw: number[] = [];
   const len = text.length;
-  let i = 0;
+  let inSpace = false;
+  // Start of the run of unchanged characters not yet copied into `folded`.
+  let from = 0;
 
-  while (i < len) {
-    const ch = text[i];
+  for (let i = 0; i < len; i += 1) {
     const code = text.charCodeAt(i);
+    let kind = kinds[code]!;
+    if (kind === UNSEEN) kinds[code] = kind = classify(code);
 
-    if (isRemovedCode(code)) {
-      i += 1;
-      continue;
-    }
-
-    if (isSpaceChar(ch)) {
-      const start = i;
-      let j = i + 1;
-      while (j < len && isSpaceChar(text[j])) j += 1;
-      folded += ' ';
-      toRaw.push(start);
-      i = j;
-      continue;
-    }
-
-    if (isDashCode(code)) {
-      folded += '-';
+    if (kind === KEPT) {
       toRaw.push(i);
-      i += 1;
+      inSpace = false;
       continue;
     }
 
-    const straight = STRAIGHT_QUOTES[ch];
-    if (straight) {
-      folded += straight;
-      toRaw.push(i);
-      i += 1;
-      continue;
-    }
+    if (from < i) folded += text.slice(from, i);
+    from = i + 1;
 
-    const mapped = ch.toLocaleLowerCase('und').normalize('NFKC');
-    for (const mappedChar of mapped) {
-      folded += mappedChar;
-      toRaw.push(i);
+    if (kind === CHANGED) {
+      folded += changedTo[code]!;
+      for (let point = changedPoints[code]!; point > 0; point -= 1) toRaw.push(i);
+      inSpace = false;
+    } else if (kind === SPACE) {
+      if (!inSpace) {
+        folded += ' ';
+        toRaw.push(i);
+      }
+      inSpace = true;
+    } else if (kind === DROPPED) {
+      inSpace = false;
     }
-    i += 1;
   }
 
+  if (from < len) folded += text.slice(from);
   toRaw.push(len);
   return { folded, toRaw };
 }

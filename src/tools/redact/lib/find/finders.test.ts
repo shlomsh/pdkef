@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { foldForSearch, foldForSearchGeneral, PRESET_FINDERS, termFinder } from './finders.ts';
-import type { TextRange } from './types.ts';
+import { foldForSearch, PRESET_FINDERS, termFinder } from './finders.ts';
+import type { FoldedText, TextRange } from './types.ts';
 
 /** The range of `needle`'s first occurrence in `text`, for asserting exact matches. */
 function at(text: string, needle: string): TextRange {
@@ -61,45 +61,147 @@ describe('foldForSearch', () => {
   });
 });
 
-describe('foldForSearch ASCII fast path', () => {
+// The folding as it was at 46318fce6, kept word for word as the reference. Do not edit it.
+/** Hebrew points and cantillation, except the four that are punctuation. */
+function isHebrewMark(code: number): boolean {
+  if (code < 0x0591 || code > 0x05c7) return false;
+  return code !== 0x05be && code !== 0x05c0 && code !== 0x05c3 && code !== 0x05c6;
+}
+
+/** Arabic harakat (short vowels, sukun, shadda, tanwin) and superscript alef. */
+function isArabicMark(code: number): boolean {
+  return (code >= 0x064b && code <= 0x065f) || code === 0x0670;
+}
+
+/** Zero-width joins, directional marks and formatting characters. */
+function isZeroWidth(code: number): boolean {
+  if (code === 0x00ad || code === 0xfeff) return true;
+  if (code >= 0x200b && code <= 0x200f) return true;
+  if (code >= 0x202a && code <= 0x202e) return true;
+  if (code >= 0x2066 && code <= 0x2069) return true;
+  return false;
+}
+
+function isRemovedCode(code: number): boolean {
+  return isHebrewMark(code) || isArabicMark(code) || isZeroWidth(code);
+}
+
+/** Hyphens and dashes unified to '-'. */
+function isDashCode(code: number): boolean {
+  return (code >= 0x2010 && code <= 0x2015) || code === 0x2212;
+}
+
+const STRAIGHT_QUOTES: Record<string, string> = {
+  '‘': "'", '’': "'", '‛': "'",
+  '“': '"', '”': '"', '‟': '"',
+};
+
+/** Any whitespace, including a line break and NBSP; run-folded to one ' '. */
+function isSpaceChar(ch: string): boolean {
+  return /\s/.test(ch) || ch === ' ';
+}
+
+/**
+ * Case-folds, NFKC-normalizes per character, drops marks and zero-width
+ * characters, collapses whitespace runs to one ' ', and unifies dashes and
+ * curly quotes. `toRaw` has `folded.length + 1` entries: `toRaw[i]` is the
+ * raw index where `folded[i]` started, and `toRaw[folded.length]` is
+ * `text.length`, so any folded `[start, end)` maps back to a raw range.
+ */
+function frozenFold(text: string): FoldedText {
+  let folded = '';
+  const toRaw: number[] = [];
+  const len = text.length;
+  let i = 0;
+
+  while (i < len) {
+    const ch = text[i];
+    const code = text.charCodeAt(i);
+
+    if (isRemovedCode(code)) {
+      i += 1;
+      continue;
+    }
+
+    if (isSpaceChar(ch)) {
+      const start = i;
+      let j = i + 1;
+      while (j < len && isSpaceChar(text[j])) j += 1;
+      folded += ' ';
+      toRaw.push(start);
+      i = j;
+      continue;
+    }
+
+    if (isDashCode(code)) {
+      folded += '-';
+      toRaw.push(i);
+      i += 1;
+      continue;
+    }
+
+    const straight = STRAIGHT_QUOTES[ch];
+    if (straight) {
+      folded += straight;
+      toRaw.push(i);
+      i += 1;
+      continue;
+    }
+
+    const mapped = ch.toLocaleLowerCase('und').normalize('NFKC');
+    for (const mappedChar of mapped) {
+      folded += mappedChar;
+      toRaw.push(i);
+    }
+    i += 1;
+  }
+
+  toRaw.push(len);
+  return { folded, toRaw };
+}
+
+describe('foldForSearch against the reference folding', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  const same = (text: string) => {
-    expect(foldForSearch(text), JSON.stringify(text)).toStrictEqual(foldForSearchGeneral(text));
+  /** The first input that folds differently, so a sweep of every code unit asserts once. */
+  const differs = (text: string): boolean => {
+    const got = foldForSearch(text);
+    const want = frozenFold(text);
+    return got.folded !== want.folded || got.toRaw.length !== want.toRaw.length || got.toRaw.some((raw, i) => raw !== want.toRaw[i]);
   };
-  const ascii = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
-
-  it('does not normalize pure-ASCII input character by character', () => {
-    const normalize = vi.spyOn(String.prototype, 'normalize');
-    const lower = vi.spyOn(String.prototype, 'toLocaleLowerCase');
-    foldForSearch(`Jane\t DOE\r\n ${ascii.join('')}`);
-    expect(normalize).not.toHaveBeenCalled();
-    expect(lower).not.toHaveBeenCalled();
-  });
-
-  it('matches the general path for every ASCII code point in context', () => {
-    for (const c of ascii) {
-      for (const text of [c, c + c, `A${c}B`, ` ${c}`, `${c} `, `\t${c}\n`, `a ${c} b`]) same(text);
+  const sweep = (contexts: ((c: string) => string)[]) => {
+    const wrong: string[] = [];
+    for (let code = 0; code <= 0xffff && wrong.length === 0; code += 1) {
+      const c = String.fromCharCode(code);
+      for (const context of contexts) if (differs(context(c))) wrong.push(JSON.stringify(context(c)));
     }
-    same(ascii.join(''));
+    return wrong;
+  };
+
+  it('agrees on every code unit between letters and alone', () => {
+    expect(sweep([(c) => c, (c) => `A${c}B`, (c) => `\u05d0${c}${c}\u05d1`])).toEqual([]);
   });
 
-  it('matches the general path for every pair of ASCII code points', () => {
-    for (const a of ascii) for (const b of ascii) same(a + b);
+  it('agrees on every code unit beside whitespace', () => {
+    expect(sweep([(c) => ` ${c}`, (c) => `${c} `, (c) => `a ${c} b`, (c) => ` ${c}${c} `, (c) => `\n${c}\t`])).toEqual([]);
   });
 
-  it.each(['', ' ', '\r\n', '\t \n\v\f\r', '  A  ', '\n\na\n\n', 'a \x1c b\x1f\x00 \x7f ', 'a\t \n\v\f\rB'])(
-    'matches the general path for %j',
-    same,
-  );
-
-  it('keeps the empty string mapped to its end', () => {
-    expect(foldForSearch('')).toStrictEqual({ folded: '', toRaw: [0] });
+  it('keeps a byte order mark inside a whitespace run, but not another zero-width mark', () => {
+    expect(foldForSearch('a \ufeff b').folded).toBe('a b');
+    expect(foldForSearch('a \u200b b').folded).toBe('a  b');
+    expect(foldForSearch('a\ufeffb').folded).toBe('ab');
   });
 
-  it('matches the general path for random ASCII strings', () => {
+  it.each([
+    '', '\u{1f600}', 'A \u{1f600} B', '\u{10400}\u{1d400}', '\u{2f800} x', '\ud800', '\udc00', 'a\ud800 \udc00b',
+    '\udc00\ud800', '\ufa6c\ufa6c after', '\ufdfa x', '\u0130STANBUL', '\u039f\u0394\u039f\u03a3', '\ufeff \ufeff', ' \u00ad\ufeff\u05b0 ',
+  ])('agrees on %j', (text) => {
+    expect(foldForSearch(text)).toStrictEqual(frozenFold(text));
+  });
+
+  it('agrees on seeded mixes of many scripts', () => {
     // mulberry32, fixed seed: the same strings on every run.
     let seed = 0x5eed;
     const random = () => {
@@ -108,32 +210,45 @@ describe('foldForSearch ASCII fast path', () => {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const space = ' \t\n\v\f\r\x00\x1c\x1f\x7f';
-    for (let n = 0; n < 3000; n += 1) {
+    const ranges: [number, number][] = [
+      [0x00, 0x7f], [0xa0, 0x24f], // Latin
+      [0x0591, 0x05f4], [0xfb1d, 0xfb4f], // Hebrew with niqqud, presentation forms
+      [0x0600, 0x06ff], [0xfb50, 0xfdff], [0xfe70, 0xfeff], // Arabic with harakat, presentation forms
+      [0x0900, 0x097f], [0x0e01, 0x0e5b], // Devanagari, Thai
+      [0x3000, 0x30ff], [0x4e00, 0x4eff], [0xac00, 0xacff], [0xf900, 0xfaff], [0xff00, 0xffef], // CJK, full width
+      [0x0400, 0x04ff], // Cyrillic
+      [0x2000, 0x206f], [0x2212, 0x2212], [0xd800, 0xdfff], // spaces, dashes, quotes, surrogates
+    ];
+    const between = [' ', '\n', '\t', '\ufeff', '\u00a0', '-', '\u2019', '\u{1f600}', '\u{20000}'];
+    const wrong: string[] = [];
+    for (let n = 0; n < 4000 && wrong.length === 0; n += 1) {
+      // Mostly one or two scripts to a string, as on a page.
+      const scripts = [ranges[Math.floor(random() * ranges.length)]!, ranges[Math.floor(random() * ranges.length)]!];
       let text = '';
       const length = Math.floor(random() * 60);
       for (let i = 0; i < length; i += 1) {
-        text += random() < 0.4 ? space[Math.floor(random() * space.length)] : ascii[Math.floor(random() * 128)];
+        const roll = random();
+        if (roll < 0.25) text += between[Math.floor(random() * between.length)];
+        else {
+          const [from, to] = roll < 0.9 ? scripts[i % 2]! : ranges[Math.floor(random() * ranges.length)]!;
+          text += String.fromCharCode(from + Math.floor(random() * (to - from + 1)));
+        }
       }
-      same(text);
+      if (differs(text)) wrong.push(JSON.stringify(text));
     }
+    expect(wrong).toEqual([]);
   });
 
-  const neighbours = [
-    '\x80', '\x85', '\xa0', '\xad', '\u0130', '\u05b0', '\u064b', '\u1680', '\u200b', '\u2013', '\u2019', '\u2028',
-    '\u212a', '\ufb01', '\ufeff', '\uff21', '\u{1f600}', '\ud800',
-  ];
-
-  it.each(neighbours)('matches the general path with %j among ASCII text', (c) => {
-    const long = 'Ab  \t cD\n'.repeat(20);
-    for (const text of [c, c + long, long + c, long + c + long, `a ${c} b`, `a${c}${c}B`]) same(text);
-  });
-
-  it.each(['\x80', '\u212a', '\uff21', '\ufb01', '\u{1f600}'])('takes the general path when %j follows ASCII', (c) => {
+  it('normalizes each distinct character at most once, however long the text', async () => {
+    // A module of its own, so nothing folded earlier is already known.
+    vi.resetModules();
+    const fresh = await import('./finders.ts');
+    const text = 'Jane \u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd \u0645\u064e\u0631\u062d\u0628\u0627 \u0928\u092e\u0938\u094d\u0924\u0947 \u4f60\u597d \uff21 \u041f\u0440\u0438\u0432\u0435\u0442\n'.repeat(200);
     const normalize = vi.spyOn(String.prototype, 'normalize');
-    foldForSearch(`abc ${c}`);
-    // Every non-space character of the whole string, the ASCII ones included.
-    expect(normalize.mock.calls.length).toBeGreaterThanOrEqual(4);
+    fresh.foldForSearch(text);
+    fresh.foldForSearch(text);
+    expect(normalize.mock.calls.length).toBeGreaterThan(0);
+    expect(normalize.mock.calls.length).toBeLessThanOrEqual(new Set(text).size);
   });
 });
 
