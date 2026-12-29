@@ -106,6 +106,13 @@ const row = (text: string, step = 5): PageGlyph[] =>
 const itemOver = (text: string, width: number): PlacedItem =>
   ({ start: 0, end: text.length, transform: [10, 0, 0, 10, 0, 700], width, height: 10, rtl: false });
 
+it('drops a second copy that a glyph with no usable place keeps apart from the first', () => {
+  const at = (x: number, unicode: string): PageGlyph => ({ unicode, isSpace: false, matrix: [10, 0, 0, 10, x, 700], width: 0.5 });
+  // A place that is not a number compares equal to all, so the sort leaves these as they come.
+  const [first, nowhere, before, copy] = [at(20, 'a'), at(NaN, 'b'), at(0, 'c'), at(20, 'a')];
+  expect(mapItemGlyphs(itemOver('abc', 60), 'abc', [first!, nowhere!, before!, copy!])).toEqual([first, nowhere, before]);
+});
+
 describe('the work of comparing glyphs', () => {
   // Dot leaders: one character, many times, close together.
   it.each([['dot leaders', '.'.repeat(400), 2], ['a long line', 'abcdefgh'.repeat(50), 5]])('grows with the length of %s, not its square', (_name, text, step) => {

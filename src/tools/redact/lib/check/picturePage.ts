@@ -69,18 +69,21 @@ const numbersOf = (context: PDFContext, value: PDFObject | undefined): number[] 
 /**
  * The frame of a JPEG as the export's canvas writes one (8 bit, three YCbCr parts), with any Exif block blanked in a
  * copy: pdf.js does that before the browser decodes, so an orientation in it never turns the picture. Null for any
- * other shape, an Adobe marker (which changes what the three parts mean) included.
+ * other shape, an Adobe marker (which changes what the three parts mean) or an Exif block after the frame included.
  */
 function readJpeg(bytes: Uint8Array): { jpeg: Uint8Array; width: number; height: number } | null {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let jpeg = bytes;
   let exif = false;
+  let frame: { width: number; height: number } | null = null;
   for (let at = 2; at + 4 <= bytes.length;) {
     const marker = bytes[at + 1]!;
     const end = at + 2 + ((bytes[at + 2]! << 8) | bytes[at + 3]!);
     if (bytes[at] !== 0xff || end > bytes.length || marker === 0xee) return null;
+    // The picture itself starts here: every marker that says how to show it has been seen.
+    if (marker === 0xda) return frame && { jpeg, ...frame };
     if (marker === 0xe1 && String.fromCharCode(...bytes.subarray(at + 4, at + 10)) === 'Exif\0\0') {
-      if (exif) return null;
+      if (exif || frame) return null;
       exif = true;
       jpeg = bytes.slice();
       jpeg.fill(0, at + 10, end);
@@ -89,8 +92,8 @@ function readJpeg(bytes: Uint8Array): { jpeg: Uint8Array; width: number; height:
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
       const [precision, h1, h2, w1, w2, parts] = bytes.subarray(at + 4, at + 10);
       const ids = [bytes[at + 10], bytes[at + 13], bytes[at + 16]];
-      if (marker > 0xc2 || precision !== 8 || parts !== 3 || ids.join() !== '1,2,3') return null;
-      return { jpeg, width: (w1! << 8) | w2!, height: (h1! << 8) | h2! };
+      if (frame || marker > 0xc2 || precision !== 8 || parts !== 3 || ids.join() !== '1,2,3') return null;
+      frame = { width: (w1! << 8) | w2!, height: (h1! << 8) | h2! };
     }
     at = end;
   }

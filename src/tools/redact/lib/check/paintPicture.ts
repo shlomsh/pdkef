@@ -4,8 +4,7 @@
  * paper, then the whole image with the canvas's default filter onto the page's rectangle, rounded to whole pixels.
  * Only the areas asked for are drawn and read: resampling a whole page is nearly all the time pdf.js takes over such a
  * page, and a box is a small part of it. The pixels are close to pdf.js's, not identical: clipping moves a few by one
- * or two levels in Chromium, and in a browser without `ImageDecoder` pdf.js decodes JPEG itself, up to six levels from
- * the browser's decoder. So `renderBoxes.ts` only ever takes a pass from here.
+ * or two levels in Chromium. So `renderBoxes.ts` only ever takes a pass from here.
  * Keep the two in step on a pdf.js upgrade; `pictureRoute.browser.test.ts` compares their pixels.
  */
 import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
@@ -22,28 +21,24 @@ interface DecodedPicture {
 /** Null for a JPEG it refuses. */
 export type DecodePicture = (jpeg: Uint8Array) => Promise<DecodedPicture | null>;
 
-/**
- * The decoder pdf.js itself picks: `ImageDecoder` where the browser has it for JPEG, `createImageBitmap` otherwise.
- * The two are not interchangeable: Chromium draws an `ImageDecoder` frame and a bitmap of the same JPEG up to 60
- * levels apart along colour edges when it draws without the graphics card.
- */
-async function decodeAsPdfjsDoes(jpeg: Uint8Array): Promise<DecodedPicture> {
-  const data = jpeg as Uint8Array<ArrayBuffer>;
-  if (typeof ImageDecoder !== 'undefined' && await ImageDecoder.isTypeSupported('image/jpeg')) {
-    const decoder = new ImageDecoder({ data, type: 'image/jpeg', preferAnimation: false });
-    try {
-      const { image } = await decoder.decode();
-      return { source: image, width: image.displayWidth, height: image.displayHeight, close: () => image.close() };
-    } finally {
-      decoder.close();
-    }
+/** The decoder pdf.js itself uses where the browser has it. */
+async function decodeAsPdfjsDoes(jpeg: Uint8Array): Promise<DecodedPicture | null> {
+  if (!await ImageDecoder.isTypeSupported('image/jpeg')) return null;
+  const decoder = new ImageDecoder({ data: jpeg as Uint8Array<ArrayBuffer>, type: 'image/jpeg', preferAnimation: false });
+  try {
+    const { image } = await decoder.decode();
+    return { source: image, width: image.displayWidth, height: image.displayHeight, close: () => image.close() };
+  } finally {
+    decoder.close();
   }
-  const bitmap = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
-  return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
 }
 
-/** Undefined where the browser has no decoder, and the check draws every page with pdf.js. */
-export const browserDecodePicture: DecodePicture | undefined = typeof createImageBitmap === 'function' ? decodeAsPdfjsDoes : undefined;
+/**
+ * Undefined in a browser without `ImageDecoder` (Safari), and the check draws every page with pdf.js. There pdf.js
+ * decodes JPEG with its own code, and `createImageBitmap` is no stand-in: beside strong colour the two were seen over
+ * 100 levels apart, and a few boxes that pdf.js flags passed (PDK-249).
+ */
+export const browserDecodePicture: DecodePicture | undefined = typeof ImageDecoder === 'function' ? decodeAsPdfjsDoes : undefined;
 
 /** Canvas pixels per CSS point above which pdf.js stops smoothing a picture: 96/72, times the screen's pixel ratio. */
 const smoothsUpTo = () => Math.fround((globalThis.devicePixelRatio || 1) * (96 / 72));

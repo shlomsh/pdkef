@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
-import { readSearchablePage } from '../lib/find/readSearchablePage.ts';
+import { hasReadPage, readSearchablePage } from '../lib/find/readSearchablePage.ts';
 import { isSaving } from '../lib/saveStep.ts';
 import type { RedactState } from '../state/redactState.ts';
 
@@ -29,6 +29,7 @@ export default function useReadAhead({ document: { pdfDocument, numPages }, edit
       try {
         const pdfjs = await getPdfjs();
         for (let pageIndex = 0; pageIndex < pdfDocument.numPages; pageIndex += 1) {
+          if (hasReadPage(pdfDocument, pageIndex)) continue;
           await idleMoment();
           if (!current) return;
           // expected: a page that fails is not kept; the check reads it again and reports it

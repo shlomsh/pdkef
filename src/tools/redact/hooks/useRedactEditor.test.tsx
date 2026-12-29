@@ -11,7 +11,12 @@ import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { recentActions, resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
+import { hasReadPage } from '../lib/find/readSearchablePage.ts';
+import { buildPdf, openOriginal } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import { setScreen } from '../../../test/support/screen.ts';
+import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
 import type { RedactEditor } from './useRedactEditor.ts';
 
@@ -30,8 +35,23 @@ describe('useRedactEditor over the real reducer', () => {
     vi.mocked(sampleRingColor).mockClear();
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     m?.unmount();
     m = undefined as never;
+  });
+
+  it('reads a long file ahead of the save once it has a mark', async () => {
+    // One page past the length up to which the note under a box reads every page itself.
+    const opened = await openOriginal(await buildPdf(Array.from({ length: MAX_PAGES + 1 }, () => ({ lines: ['one'] }))), PDFJS_WASM_URL);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no idle callback, and the pause used without one adds up to seconds here
+    vi.stubGlobal('requestIdleCallback', (moment: () => void) => queueMicrotask(moment));
+    m = mountRedactEditor({ numPages: MAX_PAGES + 1, pdfDocument: opened.doc });
+    expect(hasReadPage(opened.doc, 0)).toBe(false);
+    draw('blackout');
+    await waitUntil(() => hasReadPage(opened.doc, MAX_PAGES));
+    m.unmount();
+    m = undefined as never;
+    await opened.close();
   });
 
   const keydown = (init: KeyboardEventInit) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init })); });

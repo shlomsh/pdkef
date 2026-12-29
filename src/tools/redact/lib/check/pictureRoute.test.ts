@@ -9,6 +9,7 @@ import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { boxAroundLine, buildPdf, openOriginal } from '../../../../test/support/redactCheckPdfs.test-helper.ts';
+import './paintPicture.ts';
 import type { DecodePicture } from './paintPicture.ts';
 import { runSavedFileCheck } from './runCheck.ts';
 import type { CheckBox } from './types.ts';
@@ -30,8 +31,14 @@ const decoded = (colour: string, height = PIXELS_H, close?: () => void) => ({ so
 const jpeg = Uint8Array.from(atob(canvasOf('#000000').toDataURL('image/jpeg').split(',')[1]!), (c) => c.charCodeAt(0));
 
 /** A marker segment put right after the JPEG's start. */
+const segment = (marker: number, payload: string) => [0xff, marker, 0, payload.length + 2, ...[...payload].map((c) => c.charCodeAt(0))];
 const withSegment = (marker: number, payload: string) =>
-  Uint8Array.from([0xff, 0xd8, 0xff, marker, 0, payload.length + 2, ...[...payload].map((c) => c.charCodeAt(0)), ...jpeg.subarray(2)]);
+  Uint8Array.from([0xff, 0xd8, ...segment(marker, payload), ...jpeg.subarray(2)]);
+/** The same just before the picture data, after the frame and the tables. */
+const withLateSegment = (marker: number, payload: string) => {
+  const scan = jpeg.findIndex((byte, i) => byte === 0xff && jpeg[i + 1] === 0xda);
+  return Uint8Array.from([...jpeg.subarray(0, scan), ...segment(marker, payload), ...jpeg.subarray(scan)]);
+};
 
 interface Saved { doc: PDFDocument; page: ReturnType<PDFDocument['getPage']>; image: PDFRawStream; name: string }
 
@@ -191,6 +198,8 @@ const SHAPES: [string, (saved: Saved) => void, Uint8Array?][] = [
   ['an annotation', ({ doc, page }) => page.node.set(N('Annots'), doc.context.obj([doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Square', Rect: [0, 0, 10, 10] }))]))],
   ['a graphics state', ({ doc, page }) => page.node.Resources()!.set(N('ExtGState'), doc.context.obj({ Half: { ca: 0.5 } }))],
   ['an Adobe marker', () => {}, withSegment(0xee, 'Adobe\0d\0\0\0\0\0')],
+  ['an Adobe marker after the frame', () => {}, withLateSegment(0xee, 'Adobe\0d\0\0\0\0\0')],
+  ['an Exif block after the frame', () => {}, withLateSegment(0xe1, 'Exif\0\0MM\0*orientation')],
 ];
 
 describe('a saved page that is anything else', () => {
@@ -207,6 +216,16 @@ describe('a saved page that is anything else', () => {
     ['the decoder gives another size', async () => decoded('#000000', PIXELS_H - 1)],
   ])('is drawn by pdf.js when %s', async (_name, decode) => {
     expect((await check(await savedCopy(), decode)).renders).toBe(1);
+  });
+
+  // Safari: pdf.js decodes JPEG with its own code there, and createImageBitmap's pixels are too far from it to pass a box.
+  it('is drawn by pdf.js in a browser that has createImageBitmap and no ImageDecoder', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no createImageBitmap, and the choice is made when the module loads
+    vi.stubGlobal('createImageBitmap', async () => decoded('#000000').source);
+    vi.resetModules();
+    const { browserDecodePicture } = await import('./paintPicture.ts');
+    vi.unstubAllGlobals();
+    expect(browserDecodePicture).toBeUndefined();
   });
 
   it('still fails the check for a box on a page the saved file does not have', async () => {

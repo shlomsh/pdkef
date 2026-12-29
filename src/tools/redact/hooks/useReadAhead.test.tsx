@@ -68,6 +68,23 @@ describe('useReadAhead', () => {
     vi.unstubAllGlobals();
   });
 
+  it('goes straight on to the first page not read yet after a save', async () => {
+    const idle: (() => void)[] = [];
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no idle callback, and the test has to choose the moment
+    vi.stubGlobal('requestIdleCallback', (moment: () => void) => idle.push(moment));
+    show();
+    await waitUntil(() => idle.length === 1);
+    idle[0]!();
+    await waitUntil(() => idle.length === 2);
+    show({ at: 'making' });
+    show();
+    await waitUntil(() => idle.length === 3);
+    idle[2]!();
+    await waitUntil(() => idle.length === 4);
+    expect(pagesRead()).toEqual([1, 2]);
+    vi.unstubAllGlobals();
+  });
+
   it('leaves a page that fails to the check, which reports it', async () => {
     vi.mocked(reportError).mockClear();
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a page that fails to read once cannot be provoked from a real file

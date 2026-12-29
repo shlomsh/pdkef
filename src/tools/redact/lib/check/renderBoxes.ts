@@ -57,7 +57,7 @@ export async function checkBoxesOnPage(page: PdfPage, boxes: CheckBox[], createC
 
 /**
  * How far from its colour a box may stray for the picture alone to pass it. Under `boxSolidity`'s own 24 by more than
- * the two ways of getting a page's pixels differ (at most 6 levels, see `paintPicture.ts`), so whatever passes here
+ * the two ways of getting a page's pixels differ (a level or two, see `paintPicture.ts`), so whatever passes here
  * passes pdf.js's drawing too. A flat box in a JPEG strays about 10 at the very most.
  */
 const PICTURE_TOLERANCE = 16;

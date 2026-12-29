@@ -110,6 +110,12 @@ describe('wordsUnderBoxes', () => {
     expect(words).toEqual(['bbb', 'ccc']);
   });
 
+  it('reaches the lowest word of a line whose words do not sit level', () => {
+    // One line: "low" sits 2 units under "high", and the box touches only what hangs below "high".
+    const glyphs = [...makeLine('high'), ...makeLine('low', { x: 40, y: 398 })];
+    expect(wordsUnderBoxes(glyphs, geometry, [box(0, 100, 402, 403)])).toEqual([['low']]);
+  });
+
   it('gives one entry per box, empty for a box that reaches no word', () => {
     const glyphs = makeLine('aaa bbb ccc');
     const boxes = [box(18, 37, 390, 405), box(200, 210, 390, 405)];

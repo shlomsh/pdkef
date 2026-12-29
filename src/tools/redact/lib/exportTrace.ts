@@ -56,7 +56,7 @@ export type ExportTrace = {
   close(): void;
 };
 
-/** A trace of one export. The watchdog owns hidden time (pdf.js renders on requestAnimationFrame, which a hidden tab pauses). */
+/** A trace of one export. The watchdog owns hidden time (a hidden tab is slowed and may be frozen). */
 export function exportTrace(start: { bytes: number; pages: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
