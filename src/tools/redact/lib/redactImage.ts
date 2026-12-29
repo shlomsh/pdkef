@@ -6,13 +6,15 @@ import { paintBoxes } from './redact.js';
 import { isDeleteElement, type RedactElement } from './redactElements.ts';
 import type { OnColours } from './unreadColour.ts';
 import type { ExportTrace } from './exportTrace.ts';
+import type { OnSaveProgress } from './saveWork.ts';
+import { createBreather } from './breather.ts';
 
 /**
  * RED-77: draws the opened picture at its own pixel size, paints the Blur, Blackout and Whiteout boxes on it with
  * the same code the PDF export uses, and encodes it as the picture's own type. Uncovered pixels are the picture's
  * own (PNG is lossless); Delete elements are ignored (a picture has no text to remove).
  */
-export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[], onColours?: OnColours, trace?: ExportTrace): Promise<Blob> {
+export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[], onColours?: OnColours, trace?: ExportTrace, onProgress?: OnSaveProgress): Promise<Blob> {
   // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate, never mirrored), so decode the
   // pixels as stored and rotate them by the same angle: the saved picture is the one the person marked up. The tag is
   // cleared before decoding because Chrome now reads `imageOrientation: 'none'` as 'from-image' and would turn it twice.
@@ -38,6 +40,15 @@ export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; typ
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   bitmap.close();
 
-  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)), onColours, trace);
+  const boxes = elements.filter((el) => !isDeleteElement(el));
+  const breathe = createBreather();
+  let painted = 0;
+  const say = () => onProgress?.(painted / (boxes.length + 1), painted < boxes.length ? { step: 'cover', page: 1, box: painted + 1, boxes: boxes.length } : { step: 'write' });
+  say();
+  await paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, boxes, onColours, trace, async (count) => {
+    painted += count;
+    say();
+    await breathe();
+  });
   return canvasToBlob(canvas, source.type, source.type === 'image/jpeg' ? RASTER_JPEG_QUALITY : undefined);
 }

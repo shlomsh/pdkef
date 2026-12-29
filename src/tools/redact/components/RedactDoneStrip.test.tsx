@@ -8,7 +8,7 @@ import { SavedLead } from './RedactDone.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
 const facts = (o: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'saved', progress: 1, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 0,
+  phase: 'saved', fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 0,
   fileSize: 3 * 1024 * 1024, ...o,
 });
 

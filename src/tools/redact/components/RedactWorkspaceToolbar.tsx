@@ -3,7 +3,7 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { ComponentChildren } from 'preact';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { canRedo as canRedoOf, restoredNoteVisible, type RedactAction, type RedactState } from '../state/redactState.ts';
-import { finishStatusText } from '../lib/finishState.ts';
+import { finishStatusText, isBusy } from '../lib/finishState.ts';
 import { isSaving } from '../lib/saveStep.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
@@ -11,13 +11,13 @@ import type { RedactPages } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
-import useExportProgress from '../hooks/useExportProgress.ts';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import type { SaveAskState } from '../hooks/useSaveAsk.ts';
 import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
+import SaveProgress, { SaveProgressLine } from './SaveProgress.tsx';
 import DoneStrip from '#shell/DoneStrip.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
@@ -45,9 +45,9 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
-  const { showStrip, drive } = finish;
-  // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
-  const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
+  const { showStrip, showSaving, drive, finishFacts: facts } = finish;
+  // PDK-171: the progress lives outside the reducer; only the bar and this line re-render on it.
+  const saving = { progress: exp.progress, fileName: facts.fileName };
   const { find, redactMatches } = findKit;
 
   return (
@@ -57,14 +57,14 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{
         download: first({ action: 'download', at: 'toolbar' }, finish.handleToolbarDownload),
-        prepareShare: first({ action: 'share', at: 'toolbar' }, () => void exp.handleSavePdf('share') /* reason: exportRedacted catches and reports its own failure */),
+        prepareShare: first({ action: 'share', at: 'toolbar' }, () => { finish.startedInToolbar(); void exp.handleSavePdf('share'); } /* reason: exportRedacted catches and reports its own failure */),
         share: exp.handleSharePdf,
         canShare: exp.canSharePdf,
         shareReady: exp.shareReady,
         exporting: isSaving(state.save),
         downloadConfirmed: finish.downloadConfirmed,
         // A new menu when the question comes: the open one would hang over it.
-        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, drive.save) }} />,
+        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, (...args: Parameters<typeof drive.save>) => { finish.startedInToolbar(); return drive.save(...args); }) }} />,
         left,
       }}
       history={{ entries: state.edits.history.past, undo: editing.undoLast, redo: editing.redoLast, canRedo: canRedoOf(state) }}
@@ -83,7 +83,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       picture={exp.picture !== null}
       picturesOnly={state.document.picturesOnly}
       status={{
-        message: showStrip ? null : finishStatusText(facts, t),
+        message: showStrip || showSaving ? null : isBusy(facts) ? <SaveProgressLine {...saving} /> : finishStatusText(facts, t),
         welcomeTip: state.document.showWelcomeTip,
         restoredNote: restoredNoteVisible(state),
         video,
@@ -128,7 +128,9 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           />
         ),
         // PDK-179: a toolbar Download the check held shows the hold where the person is looking.
-        doneStrip: ask ?? (showStrip && hold ? (
+        doneStrip: ask ?? (showSaving ? (
+          <DoneStrip label={t.savingLabel} data-redact-saving-strip><SaveProgress {...saving} /></DoneStrip>
+        ) : showStrip && hold ? (
           <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
             {hold}
           </DoneStrip>
@@ -143,7 +145,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           />
         )),
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
-        stripFirst: Boolean(ask) || (showStrip && Boolean(hold || facts.unchecked || facts.unread || facts.cleaned)),
+        stripFirst: Boolean(ask) || showSaving || (showStrip && Boolean(hold || facts.unchecked || facts.unread || facts.cleaned)),
       }}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />

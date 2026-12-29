@@ -1,14 +1,11 @@
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useTaken } from '#shell/RatingPrompt.tsx';
 import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
-import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
+import { isBusy, type FinishFacts, type FinishPhase } from '../lib/finishState.ts';
 import { copyOf, isSaving } from '../lib/saveStep.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
 import useFinishStrip from './useFinishStrip.ts';
 import type { RedactDetails } from './useRedactDetails.ts';
-
-/** PDK-171: the facts state knows; the live percent is added by the two places that show it (useExportProgress). */
-type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
 
 /** RED-36: everything the finish row and the status line say, from state that already exists. */
 export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, savedCheck, held }: {
@@ -24,7 +21,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   const copy = copyOf(state.save);
   const finishPhase: FinishPhase = finishPhaseOf(state);
   const { status } = savedCheck.state;
-  const finishFacts: StaticFinishFacts = {
+  const finishFacts: FinishFacts = {
     // Words left somewhere are a question over a page that is ready to save (useSaveAsk.ts), not a copy held back.
     phase: finishPhase === 'held' && !held?.wrong ? 'ready' : finishPhase,
     fileName: copy?.name ?? (file ? outputFileName : ''),
@@ -41,7 +38,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   };
 
   const finishStrip = useFinishStrip(finishPhase, state.edits.documentRevision);
-  const { showStrip, downloadConfirmed, closeStrip } = finishStrip;
+  const { showStrip, downloadConfirmed, closeStrip, startedInToolbar } = finishStrip;
   const handleToolbarDownload = () => {
     finishStrip.startToolbarSave();
     handleDownloadPdf();
@@ -52,7 +49,10 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   // The closing question is about the file just taken: whoever goes on covering is asked after the next one.
   const askHow = taken !== null && finishPhase === 'saved' && !finishFacts.waitsFor;
 
-  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
+  // The save's bar hangs where its result will: under the toolbar, for a save started there.
+  const showSaving = isBusy(finishFacts) && finishStrip.underToolbar;
+
+  return { drive, finishFacts, showSaving, startedInToolbar, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
 }
 
 export type RedactFinishState = ReturnType<typeof useRedactFinish>;

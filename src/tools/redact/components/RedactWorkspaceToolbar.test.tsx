@@ -32,10 +32,9 @@ type Exp = ReturnType<typeof useRedactExport>;
 
 const box = (id: string): RedactElement => ({ id, pageIndex: 0, type: 'blackout', left: 10, top: 10, width: 20, height: 20, color: '#000000' });
 const facts = (over: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'ready', progress: 0, fileName: 'out.pdf', pageCount: 2, boxCount: 1, deletionCount: 0, fileSize: null, ...over,
+  phase: 'ready', fileName: 'out.pdf', pageCount: 2, boxCount: 1, deletionCount: 0, fileSize: null, ...over,
 });
 
-const staticFacts = (over: Partial<FinishFacts> = {}) => { const { progress: _live, ...rest } = facts(over); return rest; };
 
 function makeExp(over: Record<string, unknown> = {}) {
   // Forced: the real hook reaches these states only through a real export, a share sheet and a hand-off that leaves the page; it runs in useRedactExport.test.tsx.
@@ -50,7 +49,7 @@ function makeFinish(over: Record<string, unknown> = {}) {
   // forced: the finish hook owns a timer and Drive state; the toolbar reads only these fields
   return {
     drive: { available: false, state: 'idle', link: null, save: vi.fn() },
-    finishFacts: staticFacts(), showStrip: false, downloadConfirmed: false,
+    finishFacts: facts(), showStrip: false, showSaving: false, startedInToolbar: vi.fn(), downloadConfirmed: false,
     closeStrip: vi.fn(), handleToolbarDownload: vi.fn(), downloaded: false,
     ...over,
   } as unknown as RedactFinishState & { closeStrip: ReturnType<typeof vi.fn>; handleToolbarDownload: ReturnType<typeof vi.fn> };
@@ -143,21 +142,32 @@ describe('RedactWorkspaceToolbar wiring', () => {
 
   describe('status line', () => {
     it('says the finished save while the strip is closed, and nothing of it under the open strip', () => {
-      mount({ finish: makeFinish({ finishFacts: staticFacts({ phase: 'saved', fileName: 'kept.pdf' }) }) });
+      mount({ finish: makeFinish({ finishFacts: facts({ phase: 'saved', fileName: 'kept.pdf' }) }) });
       expect(statusText()).toContain('kept.pdf');
       act(() => render(null, root));
-      mount({ finish: makeFinish({ finishFacts: staticFacts({ phase: 'saved', fileName: 'kept.pdf' }), showStrip: true }) });
+      mount({ finish: makeFinish({ finishFacts: facts({ phase: 'saved', fileName: 'kept.pdf' }), showStrip: true }) });
       expect(statusText()).not.toContain('kept.pdf');
     });
 
-    it('PDK-171: while exporting, the percent comes from exp.progress and follows it', () => {
+    it('PDK-171: a save started under the pages is one line here, from exp.progress', () => {
       const exp = makeExp();
-      mount({ exp, finish: makeFinish({ finishFacts: staticFacts({ phase: 'exporting' }) }) });
+      mount({ exp, finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }) }) });
+      expect(root.querySelector('[role="progressbar"]')).toBeNull();
       expect(statusText()).toContain('0%');
       act(() => exp.progress.set(0.4));
       expect(statusText()).toContain('40%');
       act(() => exp.progress.set(0.75));
       expect(statusText()).toContain('75%');
+    });
+
+    it('a save started here hangs its bar under the toolbar, with the box and page it is on', () => {
+      const exp = makeExp();
+      mount({ exp, finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }), showSaving: true }) });
+      act(() => exp.progress.set(0.43, { step: 'cover', page: 7, box: 48, boxes: 210 }));
+      const strip = root.querySelector('[data-redact-saving-strip]')!;
+      expect(strip.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('43');
+      expect(strip.textContent).toContain('Covering box 48 of 210, on page 7');
+      expect(strip.querySelector('button')).toBeNull();
     });
 
     it('shows the welcome tip on a fresh document, and not on one that already has work', () => {
@@ -485,7 +495,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
   });
 
   describe('done strip', () => {
-    const saved = (over: Record<string, unknown> = {}) => makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }), ...over });
+    const saved = (over: Record<string, unknown> = {}) => makeFinish({ showStrip: true, finishFacts: facts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }), ...over });
 
     it('is absent until the finish hook shows it', () => {
       mount();
@@ -536,7 +546,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
     });
 
     it('a hold stays over a hung brush row (PDK-204)', () => {
-      const held = makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'held', fileName: 'strip.pdf' }) });
+      const held = makeFinish({ showStrip: true, finishFacts: facts({ phase: 'held', fileName: 'strip.pdf' }) });
       mount({ coarse: true, finish: held, hold: <p>held copy</p> });
       click(toolButton('Blur'));
       expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
@@ -544,7 +554,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
     });
 
     it.each<Partial<FinishFacts>>([{ unchecked: 'failed' }, { unchecked: 'updated' }, { unread: { structure: true, unusedParts: false, coveredWords: [] } }, { cleaned: 'title' }])('a saved message with %o stays over a hung brush row', (over) => {
-      mount({ coarse: true, finish: saved({ finishFacts: staticFacts({ phase: 'saved', ...over }) }) });
+      mount({ coarse: true, finish: saved({ finishFacts: facts({ phase: 'saved', ...over }) }) });
       click(toolButton('Blur'));
       expect(q('[data-redact-done-strip]')).not.toBeNull();
       expect(q('[data-brush-controls]')).toBeNull();

@@ -13,6 +13,7 @@ import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
 import { unreadNote } from '../lib/check/checkCopy.ts';
 import { copyOf, isSaving } from '../lib/saveStep.ts';
+import { makingShare } from '../lib/saveWork.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../messages.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
@@ -95,7 +96,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     vi.mocked(buildRedactedFile).mockImplementation(async () => made);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real hand-off target in jsdom; sendHandoff has its own tests
     vi.mocked(sendHandoff).mockImplementation(async () => true);
-    api.checkGate.check = async (_blob, onProgress) => { onProgress(0.5); return verdict.promise; };
+    api.checkGate.check = async (_blob, onProgress) => { onProgress(0.5, { step: 'check', page: 2, pages: 4 }); return verdict.promise; };
     open();
     revisionAtOpen = state.edits.documentRevision;
   });
@@ -109,11 +110,13 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     vi.unstubAllEnvs();
   });
 
-  it('nothing downloads while the check runs, and its percent is the one shown', async () => {
+  it('nothing downloads while the check runs, and the bar goes on from where making the copy left it', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
     expect(clicks).toEqual([]);
-    expect(api.progress.get()).toBe(0.5);
+    const share = makingShare({ elements: state.edits.elements, pages: state.document.numPages, pictures: false, picture: false });
+    expect(api.progress.get().fraction).toBeCloseTo((1 + share) / 2);
+    expect(api.progress.get().detail).toEqual({ step: 'check', page: 2, pages: 4 });
     expect(isSaving(state.save)).toBe(true);
   });
 

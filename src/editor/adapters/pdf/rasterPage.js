@@ -47,7 +47,7 @@ function bytesOfDataUrl(url) {
  * draw over the picture.
  *
  * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
- * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void }} [options]
+ * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void | Promise<void> }} [options]
  * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number, renderMs: number, encodeMs: number }>}
  *   width and height are the page's size in PDF points; renderMs is how long pdf.js took to draw it, encodeMs the JPEG encode.
  */
@@ -61,7 +61,7 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   let jpeg;
   let encodeMs;
   try {
-    if (paint) paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
+    if (paint) await paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
     // toDataURL, not toBlob: Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s
     // for some, so on a busy computer every page of a download waited that long.
     const encodeStarted = performance.now();

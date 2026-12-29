@@ -21,6 +21,8 @@ import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
+import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
+import { createBreather } from './breather.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
 /** @typedef {import('pdfjs-dist').PDFPageProxy} PDFPageProxy */
@@ -32,6 +34,48 @@ import { withPage } from './withPage.ts';
 /** @typedef {import('#editor/registry/types.ts').ElementDefinition} ElementDefinition */
 /** @typedef {import('#editor/registry/types.ts').SerializeContext} SerializeContext */
 /** @typedef {Extract<ReturnType<ElementDefinition['serialize']>, { kind: string }>} RedactionInstruction */
+
+/**
+ * Told how many boxes were just painted, and whether they were blurs; the painting waits for it, which is when the browser can draw the progress.
+ * @typedef {(count: number, blurred: boolean) => Promise<void>} OnPainted
+ */
+/** @typedef {import('./saveWork.ts').OnSaveProgress} OnSaveProgress */
+
+/**
+ * The count of a save that turns pages into pictures: which box and page it is on, and how much of the work is done.
+ * @param {readonly PageElement[]} elements
+ * @param {{ drawn?: number, written: number }} pages how many are drawn (those with a box, unless given) and written
+ * @param {OnSaveProgress} [onProgress]
+ */
+function countDrawing(elements, { drawn, written }, onProgress) {
+  const breathe = createBreather();
+  const total = drawWork(elements, drawn) + writeWork(written);
+  let done = 0;
+  let painted = 0;
+  return {
+    /** @param {number} page from 1 @param {number} boxesHere */
+    page(page, boxesHere) {
+      const say = () => onProgress?.(done / total, boxesHere > 0
+        ? { step: 'cover', page, box: Math.min(painted + 1, elements.length), boxes: elements.length }
+        : { step: 'draw', page, pages: written });
+      say();
+      return {
+        /** @type {OnPainted} */
+        async onPainted(boxes, blurred) {
+          painted += boxes;
+          done += boxes * boxWork(blurred);
+          // The page's last box is the one it stays on until the page is done.
+          boxesHere -= boxes;
+          if (boxesHere > 0) say();
+          await breathe();
+        },
+        done() { done += pageWork; },
+      };
+    },
+    writing: () => onProgress?.(done / total, { step: 'write' }),
+    finished: () => onProgress?.(1),
+  };
+}
 
 /**
  * Builds a blurred copy of one box's source region, opaque even where the
@@ -157,14 +201,15 @@ function cutStroke({ canvas: blurred, sx, sy }, stroke) {
  * @param {readonly PageElement[]} pageElements
  * @param {OnColours} [onColours]
  * @param {import('./exportTrace.ts').ExportTrace} [trace] told the page and canvas, for the report of a page that fails
+ * @param {OnPainted} [onPainted]
  */
-async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
+async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted) {
   const size = pdfjsPage.getViewport({ scale: 1 });
   trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
   const picture = await rasterizePageToJpeg(pdfjsPage, {
     paint: (ctx, viewport, canvas) => {
       trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
-      paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace);
+      return paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace, onPainted);
     },
   });
   trace?.rendered(picture.renderMs);
@@ -181,8 +226,9 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
  * @param {readonly PageElement[]} pageElements no `delete` elements: callers filter them out
  * @param {OnColours} [onColours]
  * @param {import('./exportTrace.ts').ExportTrace} [trace]
+ * @param {OnPainted} [onPainted]
  */
-export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace) {
+export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace, onPainted) {
   const colours = readColours(/** @type {readonly RedactElement[]} */ (pageElements), (element) => sampleRingColor(canvas, element) ?? '#ffffff');
   if (colours.size > 0) onColours?.(colours);
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
@@ -234,6 +280,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
   // the page before any box, secret included. Now a blur only ever sees
   // what the solid boxes left, and a solid box always ends on top.
   paintSolids();
+  await onPainted?.(solids.length, false);
   if (blurs.length > 0) {
     // A blur box's radius is a fraction of its OWN height (blurStrength.ts),
     // so boxes can't share one page-wide blurred canvas. One snapshot, taken
@@ -264,6 +311,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
         ctx.restore();
       }
       releaseCanvas(blur.canvas);
+      await onPainted?.(1, true);
     }
     releaseCanvas(source);
     paintSolids();
@@ -305,7 +353,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
  *
  * @param {File|Blob|ArrayBuffer} file - The original PDF file, or the bytes the tool read when it was picked (never re-read a File: DEBT-51)
  * @param {PageElement[]} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
- * @param {(progress: number) => void} [onProgress] - Progress callback
+ * @param {OnSaveProgress} [onProgress] - Progress callback
  * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options] see `assemble`
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
@@ -328,19 +376,23 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   const coveredCount = new Set(elements.map((el) => el.pageIndex).filter((i) => i >= 0 && i < pageCount)).size;
   options.trace?.pages(pageCount, coveredCount);
   options.trace?.phase('pages');
+  const count = countDrawing(elements, { written: pageCount }, onProgress);
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
-      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace));
+      const counted = count.page(i + 1, pageElements.length);
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace, counted.onPainted));
       covered.set(i, picture);
+      counted.done();
     }
-    onProgress?.((i + 1) / pageCount);
     options.trace?.page(i + 1);
   }
   await loadingTask.destroy();
 
   options.trace?.phase('assemble');
+  count.writing();
   const redactedBytes = await assemble(sourceDoc, covered, options);
+  count.finished();
 
   return { blob: new Blob([redactedBytes], { type: 'application/pdf' }) };
 }
@@ -354,7 +406,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  *
  * @param {File|Blob|ArrayBuffer} file
  * @param {PageElement[]} elements
- * @param {(progress: number) => void} [onProgress]
+ * @param {OnSaveProgress} [onProgress]
  * @param {{ trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
  * @returns {Promise<{ blob: Blob }>}
  */
@@ -373,15 +425,19 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     const pageCount = pdfjsDoc.numPages;
     trace?.pages(pageCount, pageCount);
     trace?.phase('pages');
+    const count = countDrawing(elements, { drawn: pageCount, written: pageCount }, onProgress);
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
-      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace));
+      const counted = count.page(i + 1, pageElements.length);
+      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
-      onProgress?.((i + 1) / pageCount);
+      counted.done();
       trace?.page(i + 1);
     }
     trace?.phase('save');
+    count.writing();
     const saved = await newDoc.save(savePace());
+    count.finished();
     return { blob: new Blob([saved], { type: 'application/pdf' }) };
   } finally {
     await loadingTask.destroy();

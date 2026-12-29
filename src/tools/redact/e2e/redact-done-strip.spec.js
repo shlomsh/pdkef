@@ -56,11 +56,24 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
   await scrollMidDocument(page);
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
   const download = page.waitForEvent('download');
+  // The save's bar hangs where the message will, and is gone too soon to look for: keep what it said.
+  await page.evaluate(() => {
+    window.__saveSaid = [];
+    new MutationObserver(() => {
+      const bar = document.querySelector('[data-redact-saving-strip] [role="progressbar"]');
+      if (bar) window.__saveSaid.push([Number(bar.getAttribute('aria-valuenow')), bar.getAttribute('aria-valuetext')]);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
   await download;
+  const said = await page.evaluate(() => window.__saveSaid);
+  const shares = said.map(([share]) => share);
+  expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  expect(said.map(([, words]) => words).join('\n')).toMatch(/Covering box 1 of 1, on page 1[\s\S]*Checking/);
 
   const strip = page.locator('[data-redact-done-strip]');
   await expect(strip).toBeVisible();
+  await expect(page.locator('[data-redact-saving-strip]')).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Download', exact: true })).toContainText('Saved');
   await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
   const rating = page.getByRole('dialog', { name: 'How did we do?' });

@@ -1,0 +1,83 @@
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.title,
+.detail {
+  margin: 0;
+  font-size: var(--type-ui);
+}
+
+.title {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Same-width digits, so nothing shakes as they count. */
+.pct,
+.detail {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  color: var(--color-text-secondary);
+}
+
+.track {
+  position: relative;
+  block-size: 0.5rem;
+  overflow: hidden;
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-pill);
+}
+
+/* Moved by transform alone: the browser keeps both gliding while a page is being covered. */
+.fill,
+.sheen {
+  position: absolute;
+  inset: 0;
+}
+
+.fill {
+  background: var(--color-primary);
+  transform-origin: left;
+  transition: transform 300ms ease-out;
+}
+
+[dir='rtl'] .fill {
+  transform-origin: right;
+}
+
+.sheen {
+  background: linear-gradient(90deg, transparent, var(--color-white-30), transparent);
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheen {
+    animation: sheen 1.6s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}
+
+@keyframes sheen {
+  to { transform: translateX(100%); }
+}

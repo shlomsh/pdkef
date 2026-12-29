@@ -105,33 +105,33 @@ function eachAlone(seed: number, marks: Mark[], scale: number) {
   return ctx.getImageData(0, 0, W, H).data;
 }
 
-function painted(seed: number, marks: Mark[], scale: number) {
+async function painted(seed: number, marks: Mark[], scale: number) {
   const { canvas, ctx } = seededPage(seed);
-  paintBoxes(ctx, { width: W, height: H, scale }, canvas, marks);
+  await paintBoxes(ctx, { width: W, height: H, scale }, canvas, marks);
   return ctx.getImageData(0, 0, W, H).data;
 }
 
 describe('paintBoxes', () => {
-  it('saves what blurring each mark alone would save, on seeded pages', () => {
+  it('saves what blurring each mark alone would save, on seeded pages', async () => {
     let worst = 0;
     for (let seed = 1; seed <= 40; seed += 1) {
       const marks = seededMarks(seed);
       const scale = 1 + (seed % 3) * 0.75;
-      const [want, got] = [eachAlone(seed, marks, scale), painted(seed, marks, scale)];
+      const [want, got] = [eachAlone(seed, marks, scale), await painted(seed, marks, scale)];
       for (let i = 0; i < want.length; i += 1) worst = Math.max(worst, Math.abs(want[i] - got[i]));
     }
     expect(worst).toBe(0);
   });
 
   // On a graphics card every read of a canvas kept there waits for the card.
-  it('reads a page back once, however many blurs it has', () => {
+  it('reads a page back once, however many blurs it has', async () => {
     const marks = Array.from({ length: 20 }, (_, i): Mark => ({ id: `m${i}`, pageIndex: 0, type: 'blur', left: 10, top: i * 4, width: 30, height: 3 }));
     const page = seededPage(1);
     const inMemory = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getContextAttributes().willReadFrequently === true;
     const draws = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage');
     const reads = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
     try {
-      paintBoxes(page.ctx, { width: W, height: H, scale: 1 }, page.canvas, marks);
+      await paintBoxes(page.ctx, { width: W, height: H, scale: 1 }, page.canvas, marks);
       // A draw from a canvas not in memory into one that is, or a read of a canvas not in memory.
       const readBacks = draws.mock.contexts.filter((context, i) => {
         const from = draws.mock.calls[i][0];

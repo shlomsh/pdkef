@@ -9,6 +9,7 @@ import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedPlace, UnreadParts } from './check/types.ts';
 import type { SavedExport, UncheckedReason } from './saveStep.ts';
 import type { CheckPart } from './exportTrace.ts';
+import type { OnSaveProgress } from './saveWork.ts';
 
 /** @testSeam clean: everything was read and nothing found. unread: nothing found, but these parts could not be read (PDK-251), so the copy goes and the person is told. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks; as an object when the person is told why. */
 export type CheckVerdict = 'clean' | 'unchecked' | { unread: UnreadParts } | { unchecked: UncheckedReason } | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
@@ -23,7 +24,7 @@ export type HeldDecision =
   | { kind: 'stale' };
 
 /** `onPart` hears how long each part of the check took, for the report of a slow save. */
-export type CheckRun = (blob: Blob, onProgress: (fraction: number) => void, onPart?: (part: CheckPart, ms: number) => void) => Promise<CheckVerdict>;
+export type CheckRun = (blob: Blob, onProgress: OnSaveProgress, onPart?: (part: CheckPart, ms: number) => void) => Promise<CheckVerdict>;
 
 export interface CheckGate {
   /** The saved-file check, plugged in by useSavedFileCheck; null until it is. */

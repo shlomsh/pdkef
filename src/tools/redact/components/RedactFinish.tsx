@@ -1,12 +1,11 @@
 import type { ComponentChildren } from 'preact';
 import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactFinish.module.css';
 import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { DoneHandoffs, DoneResult } from './RedactDone.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
-import { finishCountText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
+import { finishCountText, finishStatusText, isBusy, type FinishFacts } from '../lib/finishState.ts';
 
 export interface RedactFinishProps {
   facts: FinishFacts;
@@ -28,17 +27,19 @@ export interface RedactFinishProps {
   hold?: ComponentChildren;
   /** PDK-186: the question before a save pressed here (SaveNote), or null. */
   ask?: ComponentChildren;
+  /** The bar of a running save, unless the toolbar shows it. */
+  saving?: ComponentChildren;
 }
 
 export default function RedactFinish({
-  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating, hold = null, ask = null,
+  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating, hold = null, ask = null, saving = null,
 }: RedactFinishProps) {
   const [t, editorText] = [useRedactMessages(), useRedactEditorMessages()];
   const { phase } = facts;
   const words = picture ? t.picture : t;
   const saved = phase === 'saved';
   // PDK-179: making the copy and checking it are one wait; the hand-offs come back once it has left.
-  const busy = phase === 'exporting' || phase === 'checking';
+  const busy = isBusy(facts);
   const status = finishStatusText(facts, t);
   const count = saved ? null : finishCountText(facts, t);
 
@@ -69,14 +70,7 @@ export default function RedactFinish({
           {saved && <DoneResult facts={facts} />}
           {phase === 'held' && hold ? hold : actions}
           {ask}
-          {busy && (
-            <span class={`${pdfToolStyles['tool-primary-action-progress']} ${pdfToolStyles['tool-primary-action-progress--standalone']}`}>
-              <svg class={pdfToolStyles['progress-ring']} width="22" height="22" viewBox="0 0 40 40" aria-hidden="true">
-                <circle class={pdfToolStyles['progress-ring-track']} cx="20" cy="20" r="18" stroke="var(--color-border-strong)" />
-              </svg>
-              {status}
-            </span>
-          )}
+          {busy && saving}
           {phase === 'cancelled' && status && <p class={styles.line} role="status">{status}</p>}
           {/* Everywhere Download is enabled: a tap makes the export first if none matches the document. */}
           {!busy && phase !== 'held' && (

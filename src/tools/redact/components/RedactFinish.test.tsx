@@ -6,7 +6,7 @@ import RedactFinish from './RedactFinish.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
 const facts = (o: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
+  phase: 'ready', fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
 });
 
 describe('RedactFinish', () => {
@@ -84,15 +84,15 @@ describe('RedactFinish', () => {
   it('shows the hand-offs after a cancelled export, and none when empty or exporting', () => {
     mount(facts({ phase: 'cancelled' }));
     expect(buttons()).toContain('Compress it');
-    mount(facts({ phase: 'exporting', progress: 0.2 }));
+    mount(facts({ phase: 'exporting' }));
     expect(buttons()).not.toContain('Compress it');
     mount(facts({ phase: 'empty', boxCount: 0, deletionCount: 0 }));
     expect(buttons()).not.toContain('Compress it');
   });
 
-  it('shows progress while exporting and disables Download', () => {
-    mount(facts({ phase: 'exporting', progress: 0.4 }));
-    expect(container.textContent).toContain('Saving redacted_x.pdf… 40%');
+  it('shows the save it is given while exporting and disables Download', () => {
+    mount(facts({ phase: 'exporting' }), { saving: <p>the bar</p> });
+    expect(container.textContent).toContain('the bar');
     expect(container.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 

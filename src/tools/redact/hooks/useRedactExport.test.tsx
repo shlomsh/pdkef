@@ -498,7 +498,7 @@ describe('useRedactExport progress (PDK-171)', () => {
     expect(seen.filter((a) => (a.type as string) === 'EXPORT_PROGRESS')).toEqual([]);
     // Start, saved, check started, delivered (and the colours read, when the build reports them): never one per page.
     expect(seen.length).toBeLessThan(8);
-    expect(api.progress.get()).toBe(1);
+    expect(api.progress.get().fraction).toBe(1);
     // PDK-249: the check's own parts reach the slow-save report.
     expect(vi.mocked(reportSlowSave).mock.lastCall?.[0].ms).toMatchObject({ check_saved: 5 });
   });

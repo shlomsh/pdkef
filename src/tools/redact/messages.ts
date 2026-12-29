@@ -9,6 +9,7 @@ import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.ts
 import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
 import { hebrewRedactMessages } from './lib/hebrew/messages.ts';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
+import { englishSavingMessages, type SavingMessages } from './lib/saving/messages.ts';
 
 export interface RedactToolCopy {
   /** The status line while the tool is armed. */
@@ -93,6 +94,7 @@ export interface RedactMessages {
   presetLabels: Record<'email' | 'phone' | 'idNumber', string>;
   restoredNote: string;
   doneStripLabel: string;
+  savingLabel: string;
   doneStripClose: string;
   /* Island: commands, announcements, errors. */
   /** The word that fills `{type}` in the box sentences, by element type: `boxTypeName`. */
@@ -185,6 +187,7 @@ export interface RedactMessages {
   /* The file's details: rows, summaries, survivors (details/describeDetails.ts, checkCopy.ts). */
   details: DetailsMessages;
   /* The finish area's status lines (finishState.ts). */
+  saving: SavingMessages;
   finish: FinishMessages;
   /* PDK-179: a copy the check held back before it left the page. */
   hold: HoldMessages;
@@ -285,7 +288,6 @@ export interface DetailsMessages {
 }
 
 export interface FinishMessages {
-  saving: string;
   saved: string;
   savedPicture: string;
   /** The covered words were also in the file's own details, which are gone from the copy (cleanDetails.ts). */
@@ -305,8 +307,6 @@ export interface FinishMessages {
   deletionMany: string;
   savesWith: string;
   and: string;
-  /** PDK-179: the saved copy is being checked before it is downloaded, shared or handed on. */
-  checking: string;
   /** PDK-179: the check held the copy back. */
   held: string;
 }
@@ -487,6 +487,7 @@ export const englishRedactMessages: RedactMessages = {
   presetLabels: { email: 'Email addresses', phone: 'Phone numbers', idNumber: 'ID and card numbers' },
   restoredNote: 'Your changes from last time are back. Undo still works.',
   doneStripLabel: 'Your download',
+  savingLabel: 'Saving your file',
   doneStripClose: 'Close',
   boxTypes: { blur: 'blur', blackout: 'blackout', whiteout: 'whiteout', blurStroke: 'blurStroke', whiteoutStroke: 'whiteoutStroke', delete: 'delete' },
   addedBox: 'Added {type} box',
@@ -682,8 +683,8 @@ export const englishRedactMessages: RedactMessages = {
     pagePictures: 'Page pictures',
     appData: 'App data',
   },
+  saving: englishSavingMessages,
   finish: {
-    saving: 'Saving {name}… {pct}%',
     saved: 'Saved {name} · {pages}',
     savedPicture: 'Saved {name}',
     cleanedTitle: "I also removed the file's title. It had the same words in it.",
@@ -700,7 +701,6 @@ export const englishRedactMessages: RedactMessages = {
     deletionMany: '{count} deletions',
     savesWith: 'Saves with {parts}',
     and: '{head} and {last}',
-    checking: 'Checking {name} for anything left behind… {pct}%',
     held: 'I held {name} back. Something you meant to hide is still in it.',
   },
   hold: {

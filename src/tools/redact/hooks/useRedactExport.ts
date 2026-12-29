@@ -20,6 +20,7 @@ import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
 import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
+import { makingShare } from '../lib/saveWork.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
 import { finishCleanedText, finishStatusText, notFullyCheckedText } from '../lib/finishState.ts';
@@ -87,7 +88,7 @@ function picturesAnswers(save: SaveStep, dispatch: (action: RedactAction) => voi
  * and a document that moved on (an edit, another file, another export) lets nothing go. When only the file's own
  * details hold it, `remake` makes it again without them and that run answers instead.
  */
-async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, remake }: {
+async function checkBeforeLeaving({ made, checkable, trace, gate, progress, checkFrom, isCurrent, settle, dispatch, heldAs, heldLine, remake }: {
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
@@ -95,6 +96,8 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
   trace: ExportTrace;
   gate: CheckGate;
   progress: ExportProgress;
+  /** How far the save already is, 0..1: the check has the rest of the bar. */
+  checkFrom: number;
   isCurrent: () => boolean;
   settle: () => void;
   dispatch: (action: RedactAction) => void;
@@ -104,9 +107,9 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
   remake: ((places: readonly SavedPlace[]) => Promise<ExportResult>) | null;
 }): Promise<ExportResult> {
   dispatch({ type: 'EXPORT_MADE', copy: made });
-  progress.reset();
+  progress.set(checkFrom, { step: 'check' });
   const checkStarted = performance.now();
-  const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); }, trace.checked);
+  const verdict = await gate.verify(made.blob, (fraction, detail) => { if (isCurrent()) progress.set(checkFrom + fraction * (1 - checkFrom), detail); }, trace.checked);
   const tookMs = performance.now() - checkStarted;
   if (!isCurrent()) return null;
   settle();
@@ -212,8 +215,9 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
   };
 }
 
-/** The copy made again without its file details is the same press, so it is counted once. */
-function countPress({ cleaned }: ExportOverrides) {
+/** The bar starts over for each copy made. The copy made again without its file details is the same press, so it is counted once. */
+function startPress({ cleaned }: ExportOverrides, progress: ExportProgress) {
+  progress.reset(cleaned !== undefined);
   if (cleaned) return;
   recordAction('export');
   reportToolLifecycleEvent('tool_operation_started', 'redact');
@@ -231,7 +235,7 @@ const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrid
 function waitsToBeRead(tool: RedactHandoffTarget, copy: SavedExport, t: RedactMessages, dispatch: (action: RedactAction) => void) {
   const why = notFullyCheckedText(copy, t);
   if (!why) return false;
-  const said = { phase: 'saved', waitsFor: tool, fileName: copy.name, progress: 1, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
+  const said = { phase: 'saved', waitsFor: tool, fileName: copy.name, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
   dispatch({ type: 'HANDOFF_WAITS', tool, announcement: `${finishStatusText(said, t)} ${why}` });
   return true;
 }
@@ -339,8 +343,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       type: 'EXPORT_STARTED',
       announcement: hasBoxes ? words.exportSaving : t.exportDeleting,
     });
-    progress.reset();
-    countPress(overrides);
+    startPress(overrides, progress);
     // DEBT-18: everything this run is an export *of*, captured before the first await;
     // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();
@@ -349,6 +352,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
+    const share = makingShare({ elements, pages: state.document.numPages, pictures, picture: picture !== null });
     const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages);
     try {
       const redactedBlob = await buildRedactedFile({
@@ -356,13 +360,13 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
         pictures, trace, onColours: (colours) => { if (run.isCurrent()) dispatch({ type: 'COLOURS_READ', colours }); },
-        onProgress: (fraction) => { if (run.isCurrent()) progress.set(fraction); },
+        onProgress: (fraction, detail) => { if (run.isCurrent()) progress.set(fraction * share, detail); },
       });
       if (!run.isCurrent()) return null;
       releaseStall(); // The build is done; the check has its own deadlines, and a long one is no export stall.
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
       const made: SavedExport = { blob: redactedBlob, name: outputFileName, ...(overrides.cleaned ? { cleaned: overrides.cleaned } : {}) };
-      const saved = await checkBeforeLeaving({ made, checkable: picture === null, trace, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+      const saved = await checkBeforeLeaving({ made, checkable: picture === null, trace, gate: checkGate, progress, checkFrom: share, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
         heldLine: formatMessage(t.finish.held, { name: made.name }),
         remake: overrides.cleaned ? null : (clean) => exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs) });
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });

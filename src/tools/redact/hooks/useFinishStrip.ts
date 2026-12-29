@@ -13,12 +13,15 @@ export default function useFinishStrip(finishPhase: FinishPhase, documentRevisio
   const [toolbarSaves, setToolbarSaves] = useState(0);
   const [downloadConfirmed, setDownloadConfirmed] = useState(false);
   const confirmedSaveRef = useRef(0);
-  // PDK-179: a held copy shows its hold in the strip; the wait before it (making, checking) shows the status line.
+  // Whether the save running, or about to, was started in the toolbar: its progress shows there.
+  const [underToolbar, setUnderToolbar] = useState(false);
+  // PDK-179: a held copy shows its hold in the strip; the wait before it (making, checking) shows the save's bar there.
   const showStrip = stripOpen && (finishPhase === 'saved' || finishPhase === 'held');
   // PDK-179: Fix it edits the document, which closes the strip; the strip follows the fix and comes
   // back with what it ends in, the fixed copy saved or held again.
   const followingFixRef = useRef(false);
   useEffect(() => {
+    if (finishPhase !== 'exporting' && finishPhase !== 'checking') setUnderToolbar(false);
     if (finishPhase === 'empty' || finishPhase === 'cancelled') followingFixRef.current = false;
     if (followingFixRef.current && (finishPhase === 'saved' || finishPhase === 'held')) {
       followingFixRef.current = false;
@@ -42,12 +45,15 @@ export default function useFinishStrip(finishPhase: FinishPhase, documentRevisio
   return {
     showStrip,
     downloadConfirmed,
+    underToolbar: underToolbar || followingFixRef.current,
+    startedInToolbar: () => setUnderToolbar(true),
     closeStrip: () => setStripOpen(false),
     /** Fix it was pressed on a hold: if the strip shows it, the strip comes back with the result. */
     followFix: () => { followingFixRef.current = stripOpen; },
     /** The toolbar Download was pressed: ask for the strip and count the save. */
     startToolbarSave: () => {
       setStripOpen(true);
+      setUnderToolbar(true);
       setToolbarSaves((n) => n + 1);
     },
   };

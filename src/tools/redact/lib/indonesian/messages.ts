@@ -99,6 +99,7 @@ export const indonesianRedactMessages: RedactMessages = {
   presetLabels: { email: 'Alamat email', phone: 'Nomor telepon', idNumber: 'Nomor KTP dan kartu' },
   restoredNote: 'Perubahan Anda dari sebelumnya sudah dipulihkan. Urungkan tetap bisa dipakai.',
   doneStripLabel: 'Unduhan Anda',
+  savingLabel: 'Menyimpan file Anda',
   doneStripClose: 'Tutup',
   // Whole nouns: every sentence that takes `{type}` starts with it.
   boxTypes: { blur: 'Kotak blur', blackout: 'Kotak hitam', whiteout: 'Kotak Tipe-X', blurStroke: 'Sapuan blur', whiteoutStroke: 'Sapuan Tipe-X', delete: 'Penghapusan' },
@@ -295,8 +296,18 @@ export const indonesianRedactMessages: RedactMessages = {
     pagePictures: 'Gambar halaman',
     appData: 'Data aplikasi',
   },
+  saving: {
+    title: 'Menyimpan {name}',
+    again: 'Menyimpan {name} sekali lagi, tanpa detail file itu',
+    opening: 'Membuka file',
+    deleting: 'Menghapus di halaman {page}',
+    covering: 'Menutupi kotak {box} dari {boxes}, di halaman {page}',
+    drawing: 'Menggambar halaman {page} dari {pages}',
+    writing: 'Menulis file baru',
+    checkingPage: 'Memeriksa apakah masih ada yang tertinggal di halaman {page} dari {pages}',
+    checking: 'Memeriksa apakah masih ada yang tertinggal',
+  },
   finish: {
-    saving: 'Menyimpan {name}… {pct}%',
     saved: '{name} tersimpan · {pages}',
     savedPicture: '{name} tersimpan',
     cleanedTitle: 'Judul file juga saya hapus, karena berisi kata yang sama.',
@@ -313,7 +324,6 @@ export const indonesianRedactMessages: RedactMessages = {
     deletionMany: '{count} penghapusan',
     savesWith: 'Akan disimpan dengan {parts}',
     and: '{head} dan {last}',
-    checking: 'Memeriksa apakah masih ada yang tertinggal di {name}… {pct}%',
     held: 'Saya menahan {name}. Masih ada yang ingin Anda sembunyikan di dalamnya.',
   },
   hold: {

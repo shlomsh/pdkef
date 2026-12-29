@@ -14,8 +14,6 @@ export interface FinishFacts {
   phase: FinishPhase;
   /** PDK-238: the saved copy carries an attached file, which nothing reads inside. */
   attachedFile?: boolean;
-  /** 0..1 */
-  progress: number;
   fileName: string;
   pageCount: number;
   boxCount: number;
@@ -37,15 +35,10 @@ export interface FinishFacts {
 export const handoffLabels = ({ compressIt, signIt, makeItPdf }: RedactMessages): Record<RedactHandoffTarget, string> => ({ compress: compressIt, sign: signIt, 'image-to-pdf': makeItPdf });
 
 
+/** What the save ended in; a running one speaks for itself (saveLines.ts). */
 export function finishStatusText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
   const m = messages.finish;
   switch (f.phase) {
-    case 'exporting': {
-      const pct = Math.round(Math.min(1, Math.max(0, f.progress)) * 100);
-      return formatMessage(m.saving, { name: f.fileName, pct });
-    }
-    case 'checking':
-      return formatMessage(m.checking, { name: f.fileName, pct: Math.round(Math.min(1, Math.max(0, f.progress)) * 100) });
     case 'held':
       return formatMessage(m.held, { name: f.fileName });
     case 'saved': {
@@ -61,6 +54,8 @@ export function finishStatusText(f: FinishFacts, messages: RedactMessages = engl
       return null;
   }
 }
+
+export const isBusy = ({ phase }: Pick<FinishFacts, 'phase'>) => phase === 'exporting' || phase === 'checking';
 
 export function finishCountText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
   const m = messages.finish;

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, beforeAll, beforeEach } from 'vitest';
 import '../../../test/support/realPdfjs.ts';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { deleteWork, drawWork } from './saveWork.ts';
 import { applyPageEdits } from './applyPageEdits.js';
 import { redactPdf } from './redact.js';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
@@ -112,16 +113,16 @@ describe('applyPageEdits', () => {
     expect(vi.mocked(redactPdf).mock.calls[0][1]).toEqual([box]);
   });
 
-  it('scales the deletion phase to 0-0.4 and the redaction phase to 0.4-1 when both run', async () => {
-    const calls = [];
-    await applyPageEdits(SOURCE, [deletion, box], (p) => calls.push(p));
-    // The real deletion pass reports 1 for its one page: 1 * 0.4, then the one redacted page: 0.4 + 0.6 * 1.
-    expect(calls).toEqual([0.4, 1]);
-
-    // Two pages: the real deletion pass reports 0.5 then 1, so the scaled range is reached.
-    const twoPageCalls = [];
-    await applyPageEdits(TWO_PAGES, [...twoPageDeletions, box], (p) => twoPageCalls.push(p));
-    expect(twoPageCalls).toEqual([0.2, 0.4, 0.7, 1]);
+  it('gives the deletions and the redaction one share each of the same progress, by their work', async () => {
+    const seen = [];
+    await applyPageEdits(TWO_PAGES, [...twoPageDeletions, box], (p, detail) => seen.push([p, detail?.step]));
+    const share = deleteWork(twoPageDeletions) / (deleteWork(twoPageDeletions) + drawWork([box]));
+    // The real deletion pass reports each of its two pages.
+    expect(seen.slice(0, 2)).toEqual([[share / 2, 'delete'], [share, 'delete']]);
+    const rest = seen.slice(2).map(([p]) => p);
+    expect(rest).toEqual([...rest].sort((x, y) => x - y));
+    expect(rest[0]).toBeGreaterThanOrEqual(share);
+    expect(rest.at(-1)).toBe(1);
   });
 
   it('forwards progress unscaled when only one phase runs', async () => {

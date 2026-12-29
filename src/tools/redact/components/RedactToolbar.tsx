@@ -284,8 +284,8 @@ export default function RedactToolbar({
           // comes and goes (see that component's `override`). Nothing reserves
           // height for the chip itself, so it must never be taller than the
           // rows that are reserved: one line, ellipsised, never wrapped
-          // (`.undo-chip-text`).
-          override={undoAction ? (
+          // (`.undo-chip-text`). A running save has the slot: nothing can be undone then.
+          override={undoAction && !exporting ? (
             <span className={redactStyles['undo-chip']}>
               <span className={redactStyles['undo-chip-text']}>{undoAction.message}</span>
               {undoAction.extra && (

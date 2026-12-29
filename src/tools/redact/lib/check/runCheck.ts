@@ -24,6 +24,7 @@ import type { SearchablePage } from '../find/findMatches.ts';
 import { readSearchablePage } from '../find/readSearchablePage.ts';
 import type { MeasureText } from '../find/matchBoxes.ts';
 import type { CheckPart } from '../exportTrace.ts';
+import { CHECK_WORK, checkWork, type OnSaveProgress, type SaveDetail } from '../saveWork.ts';
 import { checkSavedFile } from './checkSavedFile.ts';
 import { coveredTerms } from './coveredTerms.ts';
 import { uniqueTerms } from './deletedTerms.ts';
@@ -170,8 +171,8 @@ async function checkCopy({
   picturePages: number[];
   /** Find's text measurement, so match positions agree with Find's. */
   measure?: MeasureText;
-  /** PDK-179: the share of the check done, 0..1, so the wait before a download shows a percent. */
-  onProgress?: (fraction: number) => void;
+  /** PDK-179: the share of the check done, 0..1, and the page it is on, for the wait before a download. */
+  onProgress?: OnSaveProgress;
   /** PDK-249: how long each part took, so a slow save says where in the check the time went. */
   onPart?: (part: CheckPart, ms: number) => void;
   /** Decodes a picture page's JPEG; without one every covered page is drawn by pdf.js. */
@@ -187,15 +188,17 @@ async function checkCopy({
 
   // One step per original page, per saved page, per page with a solid box, and one at the end.
   let done = 0;
+  let worked = 0;
   let savedPages = originalDoc.numPages;
   let reported = 0;
   const solidBoxPages = [...new Set(boxes.filter((box) => box.type !== 'blur').map((box) => box.pageIndex))];
-  const step = () => {
+  const step = (part: keyof typeof CHECK_WORK, detail: SaveDetail = { step: 'check' }) => {
     done += 1;
+    worked += CHECK_WORK[part];
     at.done_pages = done;
     // The total firms up once the saved file opens; the share shown never goes back.
-    reported = Math.max(reported, Math.min(1, done / (originalDoc.numPages + savedPages + solidBoxPages.length + 1)));
-    onProgress?.(reported);
+    reported = Math.max(reported, Math.min(1, worked / checkWork({ original: originalDoc.numPages, saved: savedPages, solid: solidBoxPages.length })));
+    onProgress?.(reported, detail);
   };
 
   const original: SearchablePage[] = [];
@@ -211,7 +214,7 @@ async function checkCopy({
       needsGlyphs: pageBoxes.length > 0,
       report: { job: 'RedactCheckSkippedPageText', bytes: originalBytes.byteLength, pages: originalDoc.numPages },
     });
-    step();
+    step('original');
     original.push(page);
     if (pageBoxes.length === 0) continue;
     // A page whose text can't be read gives no covered term; its boxes still
@@ -235,7 +238,7 @@ async function checkCopy({
     const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
     const savedLib = await openLib(savedBytes);
     at.stage = 'read_saved';
-    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, lib: savedLib, onPage: step });
+    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, lib: savedLib, onPage: (read) => step('saved', { step: 'check', page: Math.min(read + 1, savedPages), pages: savedPages }) });
 
     const unsolidPages: number[] = [];
     at.stage = 'box_solidity';
@@ -251,7 +254,7 @@ async function checkCopy({
         const solidity = (now && await checkBoxesOnPicture(now.picture, pageBoxes, createCanvas, () => now.decoded))
           || await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, pageBoxes, createCanvas));
         if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
-        step();
+        step('solid');
       }
     } finally {
       void ahead?.decoded.then((picture) => picture?.close?.()); // reason: left over only when a page above threw, and a failed decode is already null
@@ -279,7 +282,7 @@ async function checkCopy({
     at.stage = 'sight';
     const results = await withHolds(pdfjs, savedDoc, context, found, savedBytes.byteLength);
     took('check_sight');
-    step();
+    step('end');
     const unread: UnreadParts = { structure: structure === null, unusedParts: saved.unusedPartsUnread === true, coveredWords: unreadCovered };
     const readAll = !unread.structure && !unread.unusedParts && unreadCovered.length === 0;
     return { context, results, unsolidPages, traces, structure: structure ?? NO_STRUCTURE_FINDING, unread: readAll ? null : unread };

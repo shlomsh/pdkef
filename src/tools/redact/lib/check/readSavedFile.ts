@@ -32,8 +32,8 @@ interface ReadSavedFileOptions {
   bytes?: Uint8Array;
   /** The saved file already opened with pdf-lib, so it is not parsed again. */
   lib?: PDFDocument;
-  /** PDK-179: called once after each page is read, so a caller can show progress. */
-  onPage?: () => void;
+  /** PDK-179: called once after each page is read, with how many are, so a caller can show progress. */
+  onPage?: (read: number) => void;
 }
 
 const IMAGE_OPS_NAMES = [
@@ -176,7 +176,7 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
       return !pictured.has(pageIndex) && items.length === 0 && pageHasImagePaint(await page.getOperatorList(), imageOps);
     });
     if (hasPicture) detectedPicturePages.push(pageIndex);
-    options.onPage?.();
+    options.onPage?.(pageIndex + 1);
   }
 
   const outline = await doc.getOutline();

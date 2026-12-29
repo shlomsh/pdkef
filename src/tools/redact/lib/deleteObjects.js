@@ -58,7 +58,7 @@ class RedactDeletionNotApplied extends DocumentError {
  * @param {File|Blob|ArrayBuffer|Uint8Array} file source PDF
  * @param {Deletion[]} deletions
  *   byte spans as reported by `extractPageObjects` for that same page
- * @param {(progress: number) => void} [onProgress]
+ * @param {import('./saveWork.ts').OnSaveProgress} [onProgress]
  * @param {{ finish?: (doc: PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options]
  *   `finish` edits the output document just before the person's `details`
  *   edits are applied (RED-59); with none, every detail stays but `/Thumb`.
@@ -111,7 +111,7 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
     missed += rewritePageContent(doc, page, spans, replaced);
     removeLinksOverDeleted(doc, page, deletedBoxes);
 
-    onProgress?.((step + 1) / pageIndexes.length);
+    onProgress?.((step + 1) / pageIndexes.length, { step: 'delete', page: pageIndex + 1 });
   }
 
   if (missed > 0) {

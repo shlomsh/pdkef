@@ -348,12 +348,24 @@ describe('redactPdf library integration with real fixtures', () => {
     }
   });
 
-  it('reports progress once per page, ending at 1', async () => {
-    const file = getFixtureFile('num-5.pdf');
-    const progressValues = [];
-    await redactPdf(file, [], (fraction) => progressValues.push(fraction));
+  it('reports every box and the page it is on, moving forward to 1', async () => {
+    const box = (id, type, pageIndex, top) => ({ id, type, pageIndex, left: 10, top, width: 30, height: 5, color: '#000000' });
+    const seen = [];
+    await redactPdf(getFixtureFile('num-5.pdf'), [box('a', 'blur', 1, 10), box('b', 'blur', 1, 30), box('c', 'blackout', 3, 10)], (fraction, detail) => seen.push([fraction, detail]));
 
-    expect(progressValues).toEqual([0.2, 0.4, 0.6, 0.8, 1]);
+    expect(seen.map(([, detail]) => detail)).toEqual([
+      { step: 'cover', page: 2, box: 1, boxes: 3 },
+      // No solid box on page 2, so still its first.
+      { step: 'cover', page: 2, box: 1, boxes: 3 },
+      { step: 'cover', page: 2, box: 2, boxes: 3 },
+      { step: 'cover', page: 4, box: 3, boxes: 3 },
+      { step: 'write' },
+      undefined,
+    ]);
+    const fractions = seen.map(([fraction]) => fraction);
+    expect(fractions).toEqual([...fractions].sort((x, y) => x - y));
+    expect(fractions.at(0)).toBe(0);
+    expect(fractions.at(-1)).toBe(1);
   });
 
   it.each([
@@ -597,7 +609,9 @@ describe('redactPdf: brush strokes', () => {
       const box = [{ id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' }];
       const { blob } = await redactPdfAsPictures((await headerless()).buffer, box, progress);
       expect(blob.type).toBe('application/pdf');
-      expect(progress).toHaveBeenCalledTimes(5);
+      expect(progress.mock.calls.map(([, detail]) => detail)).toEqual([
+        { step: 'draw', page: 1, pages: 5 }, { step: 'cover', page: 2, box: 1, boxes: 1 }, ...[3, 4, 5].map((page) => ({ step: 'draw', page, pages: 5 })), { step: 'write' }, undefined,
+      ]);
       expect(progress).toHaveBeenLastCalledWith(1);
       const out = await PDFDocument.load(await blob.arrayBuffer());
       expect(out.getPageCount()).toBe(5);

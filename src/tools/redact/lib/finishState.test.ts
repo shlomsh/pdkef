@@ -3,18 +3,14 @@ import { finishCleanedText, finishCountText, finishLookText, finishStatusText, f
 import { englishRedactMessages as t } from '../messages.ts';
 
 const base: FinishFacts = {
-  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 0, deletionCount: 0, fileSize: null,
+  phase: 'ready', fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 0, deletionCount: 0, fileSize: null,
 };
 const f = (o: Partial<FinishFacts>): FinishFacts => ({ ...base, ...o });
 
 describe('finishStatusText', () => {
-  it('shows rounded progress while exporting', () => {
-    expect(finishStatusText(f({ phase: 'exporting', progress: 0.4 }))).toBe('Saving redacted_x.pdf… 40%');
-    expect(finishStatusText(f({ phase: 'exporting', progress: 0.456 }))).toBe('Saving redacted_x.pdf… 46%');
-  });
-  it('clamps progress', () => {
-    expect(finishStatusText(f({ phase: 'exporting', progress: 2 }))).toBe('Saving redacted_x.pdf… 100%');
-    expect(finishStatusText(f({ phase: 'exporting', progress: -1 }))).toBe('Saving redacted_x.pdf… 0%');
+  it('leaves a running save to its own bar (saveLines.ts)', () => {
+    expect(finishStatusText(f({ phase: 'exporting' }))).toBeNull();
+    expect(finishStatusText(f({ phase: 'checking' }))).toBeNull();
   });
   it('says what was saved, with page plurals', () => {
     expect(finishStatusText(f({ phase: 'saved' }))).toBe('Saved redacted_x.pdf · 2 pages');
@@ -26,9 +22,6 @@ describe('finishStatusText', () => {
   it('names a saved picture with its size and no page count (RED-77)', () => {
     expect(finishStatusText(f({ phase: 'saved', picture: true, fileName: 'redacted_shot.png', pageCount: 1, fileSize: 2048 })))
       .toBe('Saved redacted_shot.png · 2.0 KB');
-  });
-  it('shows the check\'s own percent while it checks the copy (PDK-179)', () => {
-    expect(finishStatusText(f({ phase: 'checking', progress: 0.42 }))).toBe('Checking redacted_x.pdf for anything left behind… 42%');
   });
   it('says the copy was held (PDK-179)', () => {
     expect(finishStatusText(f({ phase: 'held' }))).toBe('I held redacted_x.pdf back. Something you meant to hide is still in it.');

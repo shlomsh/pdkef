@@ -7,8 +7,8 @@ import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import { detailsSummary } from '../lib/details/describeDetails.ts';
 import { DetailsFooter } from './details/DetailsFooter.tsx';
 import RedactPicturesDialog from './RedactPicturesDialog.tsx';
-import useExportProgress from '../hooks/useExportProgress.ts';
 import RedactFinish from './RedactFinish.tsx';
+import SaveProgress from './SaveProgress.tsx';
 import type { SaveAskState } from '../hooks/useSaveAsk.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -29,8 +29,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
   const t = useRedactMessages();
   const { rows } = details;
   const { save } = state;
-  // PDK-171: the percent lives outside the reducer; only this region re-renders on it.
-  const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
+  const facts = finish.finishFacts;
   return (
     <>
       <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} unavailable={state.document.picturesOnly} />
@@ -52,6 +51,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         rating={rating}
         hold={hold}
         ask={ask}
+        saving={!finish.showSaving && <SaveProgress progress={exp.progress} fileName={facts.fileName} />}
       >
         {/* Export error - recoverable, so it renders alongside the still-mounted
             workspace instead of replacing it (see handleSavePdf's catch). */}

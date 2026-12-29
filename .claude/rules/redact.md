@@ -23,6 +23,10 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   note, Download, Find and Fix it; a new one is a new row or column there.
 - **Where a save is, is `state.save`, one step of `lib/saveStep.ts`.** Never a flag or a ref beside it. The document's
   `status` stays `editing` through a save.
+- **A save shows one bar, from the press to the file** (2026-12-29): `lib/saveWork.ts` weighs each part (covering a page, a
+  blur, the check) by the time it takes, so the bar moves steadily and never goes back; `SaveProgress.tsx` says the box and
+  page it is on. Long work on the main thread pauses through `lib/breather.ts`, or the bar freezes. Measure again when a
+  part gets much faster or slower.
 - **Redact selects the box a one-shot tool just drew** (PDK-188), so its strength and colour are one press away. Not with a
   tool kept on or a brush: the selected box's handles and pill would take the next box's press, which is also why arming a
   tool lets go of a selection. Such a box is `byDrawing`: the toolbar's Delete is still the tool then. It happens on

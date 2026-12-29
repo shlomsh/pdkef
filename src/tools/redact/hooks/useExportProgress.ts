@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { ExportProgress } from '../lib/exportProgress.ts';
+import type { ExportProgress, SaveProgressNow } from '../lib/exportProgress.ts';
 
-/** PDK-171: the live export fraction, re-rendering only the caller, never the island. */
-export default function useExportProgress(progress: ExportProgress): number {
-  const [fraction, setFraction] = useState(progress.get());
+/** PDK-171: where the running save is, re-rendering only the caller, never the island. */
+export default function useExportProgress(progress: ExportProgress): SaveProgressNow {
+  const [now, setNow] = useState(progress.get());
   useEffect(() => {
     // Read again: a change between render and subscribe would otherwise be missed.
-    setFraction(progress.get());
-    return progress.subscribe(() => setFraction(progress.get()));
+    setNow(progress.get());
+    return progress.subscribe(() => setNow(progress.get()));
   }, [progress]);
-  return fraction;
+  return now;
 }

@@ -1,6 +1,7 @@
 // @ts-check
 import { redactPdf } from './redact.js';
 import { deleteObjectsFromPdf } from './deleteObjects.js';
+import { deleteWork, drawWork } from './saveWork.ts';
 
 /**
  * Applies a Redact-tool session's elements to a PDF: `delete`-type elements
@@ -19,7 +20,7 @@ import { deleteObjectsFromPdf } from './deleteObjects.js';
  * @param {File|Blob|ArrayBuffer} file source PDF
  * @param {import('./redactElements.ts').RedactElement[]} elements Redact tool elements; `type: 'delete'` ones carry
  *   `start`/`end` from `pdfObjects.js`, everything else is a redaction box
- * @param {(progress: number) => void} [onProgress]
+ * @param {import('./saveWork.ts').OnSaveProgress} [onProgress]
  * @param {{ finish?: (doc: import('@cantoo/pdf-lib').PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
  *   RED-59: `finish` edits the output document before the details edits are
  *   applied; `details` (DetailEdits, default none) is what the person altered
@@ -38,14 +39,20 @@ export async function applyPageEdits(file, elements, onProgress, options = {}) {
 
   const { finish: _finish, ...secondPass } = options;
   const hasBoxes = boxes.length > 0;
+  const [deleting, drawing] = [deleteWork(deletions), drawWork(boxes)];
+  const share = deleting / (deleting + drawing);
+  /** @type {import('./saveWork.ts').OnSaveProgress} */
+  const firstPart = (p, detail) => onProgress?.(p * share, detail);
+  /** @type {import('./saveWork.ts').OnSaveProgress} */
+  const secondPart = (p, detail) => onProgress?.(share + p * (1 - share), detail);
   const deleted = await deleteObjectsFromPdf(
     file,
     deletions,
-    hasBoxes ? (/** @type {number} */ p) => onProgress?.(p * 0.4) : onProgress,
+    hasBoxes ? firstPart : onProgress,
     options,
   );
 
   if (!hasBoxes) return { blob: deleted };
 
-  return redactPdf(deleted, boxes, (/** @type {number} */ p) => onProgress?.(0.4 + p * 0.6), secondPass);
+  return redactPdf(deleted, boxes, secondPart, secondPass);
 }

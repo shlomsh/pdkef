@@ -6,11 +6,12 @@ import type { PictureType } from './pictureType.ts';
 import type { RedactElement } from './redactElements.ts';
 import type { OnColours } from './unreadColour.ts';
 import type { ExportTrace } from './exportTrace.ts';
+import type { OnSaveProgress } from './saveWork.ts';
 
 
 /**
  * The redacted file for the open document: a picture in the same kind (RED-77), else a PDF.
- * `removedPlaces` is newest first; `onProgress` is only called for a PDF (a picture is one step).
+ * `removedPlaces` is newest first.
  */
 export async function buildRedactedFile(opts: {
   picture: PictureType | null;
@@ -18,7 +19,7 @@ export async function buildRedactedFile(opts: {
   elements: RedactElement[];
   removedPlaces: HistoryPlace[];
   details: DetailEdits;
-  onProgress: (progress: number) => void;
+  onProgress: OnSaveProgress;
   /** The source cannot be parsed by pdf-lib: every page becomes a picture and nothing else is kept. */
   pictures?: boolean;
   /** Where the export is, for a report of one that stalls. */
@@ -34,7 +35,7 @@ export async function buildRedactedFile(opts: {
     // The source is what the session read at load, or the file itself read once more when it kept none.
     trace?.pages(1, 1);
     trace?.phase('pages');
-    const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements, onColours, trace);
+    const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements, onColours, trace, onProgress);
     trace?.page(1);
     onProgress(1);
     return blob;
