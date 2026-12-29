@@ -41,8 +41,13 @@ describe('blurBasisUnder', () => {
     ['a heading over small text', (ctx: CanvasRenderingContext2D) => { lines(11, 6)(ctx); ctx.font = '32px sans-serif'; ctx.fillText('Heading here', 60, 180); }, [55, 145, 300, 140], 32],
   ])('measures the words, not the box: %s', (_, draw, box, size) => {
     const line = lineIn(page(draw), box)!;
-    expect(line).toBeGreaterThan(size * 2.4);
-    expect(line).toBeLessThan(size * 4.4);
+    expect(line).toBeGreaterThan(size * 2);
+    expect(line).toBeLessThan(size * 3.4);
+  });
+
+  it('gives a name with tails the same basis as a number of its size', () => {
+    const word = (text: string) => lineIn(page((ctx) => { ctx.font = '30px sans-serif'; ctx.fillText(text, 60, 200); }), [55, 172, 220, 40])!;
+    expect(word('Bradley Gypsy') / word('4825 9136 07')).toBeCloseTo(1, 0.7);
   });
 
   it('measures nothing inside a picture or on blank paper', () => {

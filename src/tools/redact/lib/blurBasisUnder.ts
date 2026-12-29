@@ -7,10 +7,11 @@ import { boxPixelRect, type PercentBox } from '#editor-ui/whiteout/pageColor.ts'
 interface Pixels { width: number; height: number; data: ArrayLike<number> }
 
 /**
- * The words' ink times this is what their blur's strength is a share of. Set by test readers (2026-12-28) on 46 kinds of
- * text, 7pt to 64pt: at 3 a vision model still read about a third of them, at 3.7 none, and more only makes it fog.
+ * The words' ink times this is what their blur's strength is a share of. A suggested start, not an answer: the slider is
+ * there to change it. Set by test readers (2026-12-29) on 46 kinds of text, 7pt to 64pt: at 3.2 a vision model still read
+ * four of them, at 3.7 none, and more turns large words into a flat wash.
  */
-const BASIS_PER_INK = 4;
+const BASIS_PER_INK = 3.7;
 /** Letters leave paper between them. A band with more ink than this is a picture, and has no line to measure. */
 const PICTURE_SHARE = 0.7;
 /** Taller than this share of the page, 63pt on Letter, is a picture too and not a line of words. */
@@ -22,7 +23,7 @@ const [INK, ROW_SHARE] = [24, 0.15];
 /** Lines at least as tall as the answer hold this share of the ink: a stray rule holds less, a heading or a photo more. */
 const TALL_SHARE = 0.2;
 const [RULE_SHARE, RULE_ROW_SHARE] = [0.75, 0.9];
-const TAIL_SHARE = 0.03;
+const STEM_SHARE = 0.03;
 
 interface Band { top: number; bottom: number; ink: number; filled: number }
 
@@ -56,12 +57,12 @@ function bandsIn(pixels: Pixels, from: number, to: number, paper: number): Band[
       open.filled += filled[y] / (to - from);
     } else open = null;
   }
-  // Tails, stems and capitals hold little ink: a line reaches as far as they do, and stops at the next line.
-  const faint = busiest * TAIL_SHARE;
+  // Capitals and stems hold little ink: a line reaches up as far as they do, and stops at the line above. Tails below it are
+  // left out, so a name with a "y" is no larger than a number of the same type size.
+  const faint = busiest * STEM_SHARE;
   bands.forEach((band, i) => {
-    const [above, below] = [bands[i - 1]?.bottom ?? 0, bands[i + 1]?.top ?? height];
+    const above = bands[i - 1]?.bottom ?? 0;
     while (band.top > above && rows[band.top - 1] > faint) band.top -= 1;
-    while (band.bottom < below && rows[band.bottom] > faint) band.bottom += 1;
   });
   return bands;
 }
