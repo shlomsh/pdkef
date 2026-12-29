@@ -112,7 +112,7 @@ async function painted(seed: number, marks: Mark[], scale: number) {
 }
 
 describe('paintBoxes', () => {
-  it('saves what blurring each mark alone would save, on seeded pages', async () => {
+  it('saves what blurring each mark alone would save, and reads a page back once, however many blurs it has', async () => {
     let worst = 0;
     for (let seed = 1; seed <= 40; seed += 1) {
       const marks = seededMarks(seed);
@@ -121,10 +121,8 @@ describe('paintBoxes', () => {
       for (let i = 0; i < want.length; i += 1) worst = Math.max(worst, Math.abs(want[i] - got[i]));
     }
     expect(worst).toBe(0);
-  });
 
-  // On a graphics card every read of a canvas kept there waits for the card.
-  it('reads a page back once, however many blurs it has', async () => {
+    // On a graphics card every read of a canvas kept there waits for the card.
     const marks = Array.from({ length: 20 }, (_, i): Mark => ({ id: `m${i}`, pageIndex: 0, type: 'blur', left: 10, top: i * 4, width: 30, height: 3 }));
     const page = seededPage(1);
     const inMemory = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getContextAttributes().willReadFrequently === true;

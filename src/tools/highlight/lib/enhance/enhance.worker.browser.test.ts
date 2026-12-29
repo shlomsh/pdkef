@@ -18,11 +18,8 @@ function reply(message: unknown) {
 }
 
 describe('enhance.worker', () => {
-  it('answers a sheet with its assessment', async () => {
+  it('answers a sheet with its assessment, and one it cannot read with the error', async () => {
     expect(await reply({ id: 7, gray: gray(leaning(200, 120, 0)) })).toEqual({ id: 7, ok: true, value: expect.objectContaining({ crooked: false }) });
-  });
-
-  it('answers a sheet it cannot read with the error', async () => {
     expect(await reply({ id: 8, gray: null })).toEqual({ id: 8, ok: false, error: expect.objectContaining({ name: 'TypeError', message: expect.any(String), stack: expect.any(String) }) });
   });
 });

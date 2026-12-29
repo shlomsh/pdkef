@@ -312,6 +312,18 @@ test.describe('Redact editor browser guardrails', () => {
     expect(offsetAboveBoxTop.whiteout, 'pill sits clear of the box top').toBeGreaterThanOrEqual(12);
   });
 
+  test('with another type picked, a drag on a box draws over it and leaves it where it was', async ({ page }) => {
+    await openRedactTool(page);
+    const blur = await drawRedaction(page, 'Blur', { x: 0.18, y: 0.2 }, { x: 0.5, y: 0.3 });
+    const id = await blur.getAttribute('data-redact-box-id');
+    const place = () => page.locator(`[data-redact-box-id="${id}"]`)
+      .evaluate((box) => [box.style.left, box.style.top, box.style.width, box.style.height]);
+    const before = await place();
+    await drawRedaction(page, 'Blackout', { x: 0.2, y: 0.22 }, { x: 0.48, y: 0.28 });
+    await expect(page.locator('[data-redact-box-id]')).toHaveCount(2);
+    expect(await place()).toEqual(before);
+  });
+
   // Start over is gone: it and Replace both meant "I want a different file", so
   // the toolbar carries one control that says it once. What this guards is
   // unchanged - a confirmation raised from inside real full screen has to paint

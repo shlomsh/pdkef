@@ -48,6 +48,8 @@ interface RedactBoxProps {
   justDrawn?: boolean;
   /** RED-31: view state only - every box shows what is under it. */
   peekAll?: boolean;
+  /** Blur, Blackout or Whiteout is armed: a press on this box draws the next one over it, so it neither moves nor peeks. */
+  drawing?: boolean;
   /** The page's size in points: a blur's on-screen radius (RED-24), a stroke's
    * round brush (RED-32) and a box's arrow-key move (RED-43). Until it is
    * known, the arrow keys leave a box where it is. */
@@ -137,7 +139,7 @@ function BoxSurface({ el, pageWidthPoints, pageHeightPoints }: {
 export default function RedactBox({
   el,
   isSelected, justDrawn = false,
-  peekAll = false,
+  peekAll = false, drawing = false,
   pageSize = {},
   pointer,
   actions,
@@ -323,8 +325,8 @@ export default function RedactBox({
       role="group"
       aria-label={boxAriaLabel(el.type, t)}
       onKeyDown={handleKeyDown}
-      onMouseDown={isStroke ? () => onSelect(el.id) : handlePress}
-      onTouchStart={isStroke ? undefined : handlePress}
+      onMouseDown={drawing ? undefined : isStroke ? () => onSelect(el.id) : handlePress}
+      onTouchStart={drawing || isStroke ? undefined : handlePress}
       onMouseEnter={onHoverEnter}
       onMouseLeave={onHoverLeave}
       style={{
@@ -333,7 +335,7 @@ export default function RedactBox({
         top: `${el.top}%`,
         width: `${el.width}%`,
         height: `${el.height}%`,
-        cursor: isStroke ? 'pointer' : 'move',
+        cursor: drawing ? 'inherit' : isStroke ? 'pointer' : 'move',
         // Unselected: native pan and pinch pass straight through (see
         // touchNeedsSelection above). Selected: one-finger drag is JS-owned,
         // two-finger pinch still belongs to the browser (MOBI-31).

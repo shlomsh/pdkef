@@ -15,7 +15,7 @@ describe('RedactBox touch behaviour', () => {
     container = document.createElement('div');
   });
 
-  function mount(isSelected: boolean, onChange = vi.fn(), onSelect = vi.fn(), pseudoHost?: HTMLElement) {
+  function mount(isSelected: boolean, onChange = vi.fn(), onSelect = vi.fn(), pseudoHost?: HTMLElement, drawing = false) {
     (pseudoHost ?? document.body).appendChild(container);
     const wrapper = document.createElement('div');
     wrapper.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 700, right: 500, bottom: 700, x: 0, y: 0, toJSON() {} }) as DOMRect;
@@ -24,6 +24,7 @@ describe('RedactBox touch behaviour', () => {
       <RedactBox
         el={EL}
         isSelected={isSelected}
+        drawing={drawing}
         pointer={{ onSelect, onChange, getPageWrapper: () => wrapper, onHoverEnter: () => {}, onHoverLeave: () => {} }}
         actions={{ onDelete: () => {}, onDuplicate: () => {}, onChangeStrength: () => {} }}
         color={{ onPick: () => {}, onMatchPage: () => {}, eyedropping: false, onToggleEyedropper: () => {} }}
@@ -42,6 +43,19 @@ describe('RedactBox touch behaviour', () => {
     act(() => { document.dispatchEvent(touch('touchmove', 140, 160)); });
     act(() => { document.dispatchEvent(touch('touchend', 140, 160)); });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  const mouse = (type: string, x: number, y: number) => new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+  it.each([
+    ['mouse', false, true], ['mouse', true, false],
+    ['touch', false, true], ['touch', true, false],
+  ])('%s, with a tool that draws picked: %s, a drag on it moves it: %s', (kind, drawing, moves) => {
+    const { box, onChange } = mount(true, undefined, undefined, undefined, drawing);
+    const [make, down, move, up] = kind === 'mouse' ? [mouse, 'mousedown', 'mousemove', 'mouseup'] as const : [touch, 'touchstart', 'touchmove', 'touchend'] as const;
+    act(() => { box.dispatchEvent(make(down, 100, 100)); });
+    act(() => { window.dispatchEvent(make(move, 150, 300)); });
+    act(() => { window.dispatchEvent(make(up, 150, 300)); });
+    expect(onChange.mock.calls.length > 0).toBe(moves);
   });
 
   it('only a selected box takes over one-finger panning', () => {

@@ -11,71 +11,85 @@ already saved before this began. The per-visit numbers from before counted only 
 | Chart | Report |
 | --- | --- |
 | Main number: finished within 7 days | Funnel, historical trend by week, `tool_document` `opened` (own file) then `finished`, window 7 days |
-| 1. Which step loses them | Funnel steps, `opened` (own file), `used`, `pressed`, `finished`, window 7 days, breakdown `device` |
-| 4. Do people come back | Retention by week, first time, `tool_browser` `opened` (own file) to the same |
+| Which step loses them | Funnel steps, `opened` (own file), `used`, `pressed`, `finished`, window 7 days, breakdown `device` |
+| Do people come back with a file | Retention by week, first time, `tool_browser` `opened` (own file) to the same |
 
-The first weeks of chart 4 take people who knew Redact before for new ones: filter `since` to `first` and `day` for only new ones.
+The first weeks of "Do people come back with a file" take people who knew Redact before for new ones: filter `since` to `first` and `day` for only new ones.
 It counts a return with the same file picked again; the exact count, with another document, needs `properties.document` in SQL.
 
 ## SQL
 
+Titles and labels carry no running number (Shlomi: confusing): order the rows by an index that is not shown.
+
 PostHog's time-to-convert bars are of equal width, and it has no report for the others. `{filters}` stands for the chart's own dates.
 
-**2. How long finished documents took**, by the clock, from first opening to first finished file, over 90 days. No wait of 7 days and only finished
+**How long finished documents took**, by the clock, from first opening to first finished file, over 90 days. No wait of 7 days and only finished
 ones, so long times show up as days pass. `people` are browsers: one person with many documents counts once in each bar.
 
 ```sql
-SELECT tupleElement(row, 1) AS time, tupleElement(row, 2) AS documents, tupleElement(row, 3) AS people FROM (SELECT arrayJoin([
-  tuple('1 Under 1 min', countIf(secs <= 60), uniqIf(person, secs <= 60)),
-  tuple('2 1 to 5 min', countIf(secs > 60 AND secs <= 300), uniqIf(person, secs > 60 AND secs <= 300)),
-  tuple('3 5 to 30 min', countIf(secs > 300 AND secs <= 1800), uniqIf(person, secs > 300 AND secs <= 1800)),
-  tuple('4 30 min to 3 hours', countIf(secs > 1800 AND secs <= 10800), uniqIf(person, secs > 1800 AND secs <= 10800)),
-  tuple('5 3 to 24 hours', countIf(secs > 10800 AND secs <= 86400), uniqIf(person, secs > 10800 AND secs <= 86400)),
-  tuple('6 1 to 3 days', countIf(secs > 86400 AND secs <= 259200), uniqIf(person, secs > 86400 AND secs <= 259200)),
-  tuple('7 3 to 7 days', countIf(secs > 259200 AND secs <= 604800), uniqIf(person, secs > 259200 AND secs <= 604800)),
-  tuple('8 Over 7 days', countIf(secs > 604800), uniqIf(person, secs > 604800))]) AS row
+SELECT tupleElement(row, 2) AS time, tupleElement(row, 3) AS documents, tupleElement(row, 4) AS people FROM (SELECT arrayJoin([
+  tuple(1, 'Under 30 sec', countIf(secs <= 30), uniqIf(person, secs <= 30)),
+  tuple(2, '30 to 60 sec', countIf(secs > 30 AND secs <= 60), uniqIf(person, secs > 30 AND secs <= 60)),
+  tuple(3, '1 to 2 min', countIf(secs > 60 AND secs <= 120), uniqIf(person, secs > 60 AND secs <= 120)),
+  tuple(4, '2 to 3 min', countIf(secs > 120 AND secs <= 180), uniqIf(person, secs > 120 AND secs <= 180)),
+  tuple(5, '3 to 4 min', countIf(secs > 180 AND secs <= 240), uniqIf(person, secs > 180 AND secs <= 240)),
+  tuple(6, '4 to 5 min', countIf(secs > 240 AND secs <= 300), uniqIf(person, secs > 240 AND secs <= 300)),
+  tuple(7, '5 to 10 min', countIf(secs > 300 AND secs <= 600), uniqIf(person, secs > 300 AND secs <= 600)),
+  tuple(8, '10 to 15 min', countIf(secs > 600 AND secs <= 900), uniqIf(person, secs > 600 AND secs <= 900)),
+  tuple(9, '15 to 60 min', countIf(secs > 900 AND secs <= 3600), uniqIf(person, secs > 900 AND secs <= 3600)),
+  tuple(10, '1 to 3 hours', countIf(secs > 3600 AND secs <= 10800), uniqIf(person, secs > 3600 AND secs <= 10800)),
+  tuple(11, '3 to 24 hours', countIf(secs > 10800 AND secs <= 86400), uniqIf(person, secs > 10800 AND secs <= 86400)),
+  tuple(12, '1 to 3 days', countIf(secs > 86400 AND secs <= 259200), uniqIf(person, secs > 86400 AND secs <= 259200)),
+  tuple(13, '3 to 7 days', countIf(secs > 259200 AND secs <= 604800), uniqIf(person, secs > 259200 AND secs <= 604800)),
+  tuple(14, 'Over 7 days', countIf(secs > 604800), uniqIf(person, secs > 604800))]) AS row
 FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, minIf(timestamp, properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS started,
     minIf(timestamp, properties.stage = 'finished') AS done, dateDiff('second', started, done) AS secs
   FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
   HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0 AND countIf(properties.stage = 'finished') > 0)
-WHERE secs >= 0) ORDER BY time
+WHERE secs >= 0) ORDER BY tupleElement(row, 1)
 ```
 
-**2. Slow, or gave up**, by the clock. Documents opened over 7 days ago.
+**Slow, or gave up**, by the clock. Documents opened over 7 days ago.
 
 ```sql
-SELECT multiIf(isNull(done) OR secs > 604800, '7 Not finished in 7 days', secs <= 300, '1 Under 5 min', secs <= 1800, '2 5 to 30 min',
-  secs <= 10800, '3 30 min to 3 hours', secs <= 86400, '4 3 to 24 hours', secs <= 259200, '5 1 to 3 days', '6 3 to 7 days') AS time, count() AS documents
+SELECT ['Under 5 min', '5 to 30 min', '30 min to 3 hours', '3 to 24 hours', '1 to 3 days', '3 to 7 days', 'Not finished in 7 days'][step] AS time, documents
+FROM (SELECT multiIf(isNull(done) OR secs > 604800, 7, secs <= 300, 1, secs <= 1800, 2, secs <= 10800, 3, secs <= 86400, 4, secs <= 259200, 5, 6) AS step, count() AS documents
 FROM (SELECT started, done, dateDiff('second', started, done) AS secs FROM (
   SELECT distinct_id, minIf(timestamp, properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS started,
     if(countIf(properties.stage = 'finished') > 0, minIf(timestamp, properties.stage = 'finished'), NULL) AS done,
     countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own
   FROM events WHERE event = 'tool_document' AND timestamp >= now() - INTERVAL 60 DAY GROUP BY distinct_id)
   WHERE own > 0 AND started < now() - INTERVAL 7 DAY)
-GROUP BY time ORDER BY time
+GROUP BY step) ORDER BY step
 ```
 
-**2. Time on screen**, all visits of a finished document added up.
+**Time on screen**, all visits of a finished document added up. Another tab stops the clock; a page left open in view does not. Bars count documents, not people.
 
 ```sql
-SELECT multiIf(seen <= 60, '1 Under 1 min', seen <= 300, '2 1 to 5 min', seen <= 900, '3 5 to 15 min', seen <= 3600, '4 15 to 60 min', '5 Over 1 hour') AS time, count() AS documents
-FROM (SELECT distinct_id, sum(toFloat(properties.seen)) AS seen, countIf(properties.stage = 'finished') AS done
+SELECT ['Under 30 sec', '30 to 60 sec', '1 to 2 min', '2 to 3 min', '3 to 4 min', '4 to 5 min', '5 to 10 min', '10 to 15 min',
+    '15 to 60 min', 'Over 1 hour'][step] AS time, countEqual(steps, step) AS documents
+FROM (SELECT steps, arrayJoin(range(1, 11)) AS step
+FROM (SELECT groupArray(multiIf(seen <= 30, 1, seen <= 60, 2, seen <= 120, 3, seen <= 180, 4, seen <= 240, 5, seen <= 300, 6,
+    seen <= 600, 7, seen <= 900, 8, seen <= 3600, 9, 10)) AS steps
+FROM (SELECT distinct_id, sum(toFloat(properties.seen)) AS seen, countIf(properties.stage = 'finished') AS done,
+    countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own
   FROM events WHERE event = 'tool_document' AND timestamp >= now() - INTERVAL 60 DAY GROUP BY distinct_id)
-WHERE done > 0 GROUP BY time ORDER BY time
+WHERE done > 0 AND own > 0)) ORDER BY step
 ```
 
-**3. Where unfinished ones stopped.** `marks` on the last `left` tells work taken back.
+**Where unfinished ones stopped.** `marks` on the last `left` tells work taken back.
 
 ```sql
-SELECT multiIf(pressed > 0, '4 Pressed Download, got no file', used > 0 AND marks = '0', '3 Marked, then took it all back', used > 0, '2 Marked, never pressed Download', '1 Never marked anything') AS stopped, count() AS documents
+SELECT ['Never marked anything', 'Marked, never pressed Download', 'Marked, then took it all back', 'Pressed Download, got no file'][step] AS stopped, documents
+FROM (SELECT multiIf(pressed > 0, 4, used > 0 AND marks = '0', 3, used > 0, 2, 1) AS step, count() AS documents
 FROM (SELECT distinct_id, countIf(properties.stage = 'finished') AS done, countIf(properties.stage = 'pressed') AS pressed, countIf(properties.stage = 'used') AS used,
     argMaxIf(toString(properties.marks), timestamp, properties.stage = 'left') AS marks,
     countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS own, min(timestamp) AS started
   FROM events WHERE event = 'tool_document' AND timestamp >= now() - INTERVAL 60 DAY GROUP BY distinct_id)
-WHERE done = 0 AND own > 0 AND started < now() - INTERVAL 7 DAY GROUP BY stopped ORDER BY stopped
+WHERE done = 0 AND own > 0 AND started < now() - INTERVAL 7 DAY GROUP BY step) ORDER BY step
 ```
 
-**5. Does finishing the first one matter.** Share that opened another document in each of the 4 weeks after the first. Over 90 days.
+**Does finishing the first one matter.** Share that opened another document in each of the 4 weeks after the first. Over 90 days.
 
 ```sql
 SELECT concat('Week ', toString(w)) AS week, if(done, 'Finished their first', 'Did not finish it') AS first_document,
@@ -91,7 +105,7 @@ FROM (SELECT started, done, opens, arrayJoin([1, 2, 3, 4]) AS w FROM (
 WHERE started < now() - toIntervalDay(7 * w + 7) GROUP BY w, done ORDER BY w, first_document
 ```
 
-**6. New and returning**, people a week by the month they first used Redact, over 180 days. An id lasts 90 days, so nobody shows as older than that.
+**New and returning**, people a week by the month they first used Redact, over 180 days. An id lasts 90 days, so nobody shows as older than that.
 
 ```sql
 SELECT week, formatDateTime(first_month, '%Y-%m') AS first_used, count() AS people
@@ -100,7 +114,7 @@ FROM (SELECT distinct_id, toStartOfMonth(min(timestamp)) AS first_month, arrayJo
 GROUP BY week, first_used ORDER BY week, first_used
 ```
 
-**7. Which way of hiding.** Documents that used each, and the share finished, once or repeated on other pages, over 28 days.
+**Which way of hiding.** Documents that used each, and the share finished, once or repeated on other pages, over 28 days.
 
 ```sql
 SELECT kind AS way_of_hiding, countIf(repeated = 0) AS used_once, round(100 * countIf(repeated = 0 AND done) / nullIf(countIf(repeated = 0), 0)) AS once_finished_percent,
@@ -130,21 +144,53 @@ FROM (SELECT device, system, people, sum(people) OVER (PARTITION BY device) AS i
 ORDER BY in_device DESC, device, system = 'Unknown', people DESC LIMIT 20
 ```
 
-**On phones: who finished, and how much did the others do first**, people over 28 days. Marks are the most a person had when leaving any document;
-a mark repeated on other pages is one. "Unknown" is a person who marked and whose `left` never arrived ([maintenance-telemetry.md](./maintenance-telemetry.md)), never a zero.
+**Finished or abandoned**, people over 28 days. Finished is any own document finished; abandoned is none, and nothing for an hour.
+This and the next two replaced "On phones: who finished, and how much did the others do first" (saved, off the dashboard).
 
 ```sql
-SELECT multiIf(done > 0, '1 Finished', last > now() - toIntervalHour(1), '8 May still be working', length(kinds) = 0, '2 Left without marking', most = 0, '7 Marked, how much is unknown',
-    most = 1, '3 Marked, then removed it', most = 2, '4 Left after 1 mark', most = 3, '5 Left after 2 to 5 marks', '6 Left after 6 or more marks') AS what_happened,
-  multiIf(length(kinds) = 0, 'No element', length(kinds) = 1, 'One type of element', 'Several types') AS elements, count() AS people
-FROM (SELECT b.person AS person, sum(d.done) AS done, max(d.last) AS last, max(d.most) AS most, arrayDistinct(arrayFlatten(groupArray(d.kinds))) AS kinds
-  FROM (SELECT distinct_id AS person, toString(properties.document) AS doc FROM events WHERE event = 'tool_browser' AND properties.device = 'phone' AND {filters} GROUP BY person, doc
-    HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0) AS b
-  JOIN (SELECT distinct_id AS doc, countIf(properties.stage = 'finished') AS done, max(timestamp) AS last, groupUniqArrayIf(toString(properties.kind), properties.stage = 'used') AS kinds,
-      max(if(properties.stage = 'left', indexOf(['0', '1', '2_5', '6_20', 'over_20'], toString(properties.marks)), 0)) AS most
-    FROM events WHERE event = 'tool_document' AND properties.device = 'phone' AND {filters} GROUP BY distinct_id) AS d ON b.doc = d.doc
-  GROUP BY person)
-GROUP BY what_happened, elements ORDER BY what_happened, elements
+SELECT concat(name, ': ', toString(toInt(round(100 * finished / nullIf(finished + abandoned, 0)))), '% finished') AS device_label, finished, abandoned, still_working
+FROM (SELECT if(device = 'phone', 'Phone', 'Desktop') AS name, countIf(done > 0) AS finished, countIf(done = 0 AND last <= now() - toIntervalHour(1)) AS abandoned,
+    countIf(done = 0 AND last > now() - toIntervalHour(1)) AS still_working
+  FROM (SELECT b.person AS person, any(b.device) AS device, sum(d.done) AS done, max(d.last) AS last
+    FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, any(toString(properties.device)) AS device FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
+      HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0) AS b
+    JOIN (SELECT distinct_id AS doc, countIf(properties.stage = 'finished') AS done, max(timestamp) AS last FROM events WHERE event = 'tool_document' AND {filters} GROUP BY distinct_id) AS d ON b.doc = d.doc
+    GROUP BY person) GROUP BY name) ORDER BY name
+```
+
+**How many elements did they place**, visits, not people: `tool_document` sends `marks` only on a `left` before a copy, so the number is missing for most who finished.
+`tool_left` has it for both, per page load, and counts every repeated copy. A visit with no `tool_left` counts as "Some, number unknown" if it had a `tool_first_edit` or a file, else as "None".
+
+```sql
+SELECT tupleElement(row, 2) AS elements, tupleElement(row, 3) AS finished, tupleElement(row, 4) AS abandoned FROM (SELECT arrayJoin([
+  tuple(1, 'None', countIf(size = 'none' AND done), countIf(size = 'none' AND NOT done)), tuple(2, 'Placed, then removed', countIf(size = 'removed' AND done), countIf(size = 'removed' AND NOT done)),
+  tuple(3, '1', countIf(size = '1' AND done), countIf(size = '1' AND NOT done)), tuple(4, '2 to 5', countIf(size = '2_5' AND done), countIf(size = '2_5' AND NOT done)),
+  tuple(5, '6 to 20', countIf(size = '6_20' AND done), countIf(size = '6_20' AND NOT done)), tuple(6, 'Over 20', countIf(size = 'over_20' AND done), countIf(size = 'over_20' AND NOT done)),
+  tuple(7, 'Some, number unknown', countIf(size = 'unknown' AND done), countIf(size = 'unknown' AND NOT done))]) AS row
+FROM (SELECT distinct_id, countIf(event = 'tool_result_ready') > 0 OR countIf(event = 'tool_left' AND properties.reached = 'saved') > 0 AS done, max(timestamp) AS last,
+    countIf(event = 'tool_first_edit') AS edits, countIf(event = 'tool_left') AS lefts,
+    argMaxIf(toString(properties.marks), timestamp, event = 'tool_left') AS marks, argMaxIf(toString(properties.reached), timestamp, event = 'tool_left') AS reached,
+    multiIf(lefts > 0 AND marks != '0', marks, lefts > 0 AND (reached IN ('marked', 'asked', 'pressed', 'saved') OR edits > 0), 'removed', lefts > 0, 'none', edits > 0 OR done, 'unknown', 'none') AS size
+  FROM events WHERE properties.tool = 'redact' AND event IN ('tool_file_accepted', 'tool_first_edit', 'tool_result_ready', 'tool_left')
+    AND timestamp >= toDateTime('2026-12-27 12:00:00', 'UTC') AND {filters} GROUP BY distinct_id
+  HAVING countIf(event = 'tool_file_accepted' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0)
+WHERE done OR last <= now() - toIntervalHour(1)) ORDER BY tupleElement(row, 1)
+```
+
+**Which types of elements did they use**, people over 28 days, one person in several bars.
+
+```sql
+SELECT tupleElement(row, 2) AS element, tupleElement(row, 3) AS finished, tupleElement(row, 4) AS abandoned FROM (SELECT arrayJoin(arrayMap((k, i) -> tuple(i,
+    transform(k, ['blur', 'whiteout', 'blackout', 'delete', 'none'], ['Blur', 'Whiteout', 'Blackout', 'Delete', 'None placed'], k),
+    arrayCount(p -> tupleElement(p, 1) AND has(tupleElement(p, 2), k), people), arrayCount(p -> NOT tupleElement(p, 1) AND has(tupleElement(p, 2), k), people)),
+  ['blur', 'whiteout', 'blackout', 'delete', 'none'], [1, 2, 3, 4, 5])) AS row
+FROM (SELECT groupArray(tuple(done > 0, if(length(kinds) = 0, ['none'], kinds))) AS people
+  FROM (SELECT b.person AS person, sum(d.done) AS done, max(d.last) AS last, arrayDistinct(arrayFlatten(groupArray(d.kinds))) AS kinds
+    FROM (SELECT distinct_id AS person, toString(properties.document) AS doc FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
+      HAVING countIf(properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) > 0) AS b
+    JOIN (SELECT distinct_id AS doc, countIf(properties.stage = 'finished') AS done, max(timestamp) AS last, groupUniqArrayIf(toString(properties.kind), properties.stage = 'used') AS kinds
+      FROM events WHERE event = 'tool_document' AND {filters} GROUP BY distinct_id) AS d ON b.doc = d.doc
+    GROUP BY person) WHERE done > 0 OR last <= now() - toIntervalHour(1))) ORDER BY tupleElement(row, 1)
 ```
 
 **How many documents does each person open in a week, and in a month**, different own documents per browser over 30 days, and the last 7 of them.
