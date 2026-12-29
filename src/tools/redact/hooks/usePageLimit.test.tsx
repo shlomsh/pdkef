@@ -107,7 +107,7 @@ describe('usePageLimit', () => {
       act(() => render(<Busy />, host));
       stop();
       expect(reported.map((error) => error.name)).toEqual([name]);
-      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ bytes: 'under_10mb', pages: '11_50', limit_mb: 512 });
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ bytes: 'under_10mb', pages: '11_20', limit_mb: 512 });
     });
 
     /** The tab goes away with no event at all, as a killed one does: its notes stay as they are. */

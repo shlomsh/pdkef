@@ -665,7 +665,7 @@ describe('file size (PDK-165)', () => {
   it('sends the size and page bands, with the memory band when the browser tells', () => {
     withMemory(8);
     reportFileSize('redact', { bytes: 12 * MiB + 345, pages: 37 });
-    expect(sunk()).toEqual([{ name: 'tool_file_size', properties: { tool: 'redact', first: true, size: 'under_25mb', pages: '11_50', memory: 'up_to_8gb' } }]);
+    expect(sunk()).toEqual([{ name: 'tool_file_size', properties: { tool: 'redact', first: true, size: 'under_25mb', pages: '31_40', memory: 'up_to_8gb' } }]);
   });
 
   it('leaves memory out when the browser does not say', () => {

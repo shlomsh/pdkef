@@ -71,7 +71,7 @@ export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
  * out when it does not tell). Goes to the analytics address only, never to `/api/report`. Tool pages only.
  * @testSeam
  */
-export const PAGE_BANDS = ['0', '1', '2_10', '11_50', '51_200', 'over_200'] as const;
+export const PAGE_BANDS = ['0', '1', '2_10', '11_20', '21_30', '31_40', '41_50', '51_200', 'over_200'] as const;
 export type PageBand = (typeof PAGE_BANDS)[number];
 /** @testSeam */
 export const MEMORY_BANDS = ['up_to_2gb', 'up_to_4gb', 'up_to_8gb', 'up_to_16gb', 'over_16gb'] as const;

@@ -23,7 +23,10 @@ export function pageBand(count: number): PageBand {
   if (count < 1) return '0';
   if (count === 1) return '1';
   if (count <= 10) return '2_10';
-  if (count <= 50) return '11_50';
+  if (count <= 20) return '11_20';
+  if (count <= 30) return '21_30';
+  if (count <= 40) return '31_40';
+  if (count <= 50) return '41_50';
   if (count <= 200) return '51_200';
   return 'over_200';
 }

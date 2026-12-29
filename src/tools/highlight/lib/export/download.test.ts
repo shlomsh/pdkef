@@ -61,7 +61,7 @@ describe('downloadHandler', () => {
     expect(onFailed).toHaveBeenCalledOnce();
     const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(step).toBe('export_highlighted');
-    expect(error).toMatchObject({ name: expect.stringMatching(/^HighlightExport(?!Stalled)/), facts: { bytes: 'under_1mb', pages: '11_50', marks: 0, stage: 'open' } });
+    expect(error).toMatchObject({ name: expect.stringMatching(/^HighlightExport(?!Stalled)/), facts: { bytes: 'under_1mb', pages: '11_20', marks: 0, stage: 'open' } });
   });
 
   it('returns null when the export throws', async () => {

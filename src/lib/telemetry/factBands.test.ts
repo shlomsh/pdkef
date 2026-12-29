@@ -29,8 +29,14 @@ describe('pageBand', () => {
     [1, '1'],
     [2, '2_10'],
     [10, '2_10'],
-    [11, '11_50'],
-    [50, '11_50'],
+    [11, '11_20'],
+    [20, '11_20'],
+    [21, '21_30'],
+    [30, '21_30'],
+    [31, '31_40'],
+    [40, '31_40'],
+    [41, '41_50'],
+    [50, '41_50'],
     [51, '51_200'],
     [200, '51_200'],
     [201, 'over_200'],
@@ -51,7 +57,7 @@ describe('bandFact', () => {
 
   it('bands file counts like page counts (PDK-168)', () => {
     expect(bandFact('files', 1)).toBe('1');
-    expect(bandFact('files', 12)).toBe('11_50');
+    expect(bandFact('files', 12)).toBe('11_20');
     expect(bandFact('skipped_files', 3)).toBe('2_10');
     expect(bandFact('profiles', 4)).toBe(4);
   });
