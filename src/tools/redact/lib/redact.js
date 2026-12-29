@@ -196,6 +196,19 @@ function cutStroke({ canvas: blurred, sx, sy }, stroke) {
 }
 
 /**
+ * A copy of the canvas for the worker, or null when the device has no memory for one: the JPEG is then made here, which needs none.
+ * @param {HTMLCanvasElement} canvas
+ */
+function copyPixels(canvas) {
+  try {
+    return /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height);
+  } catch {
+    // expected: no room for the copy; an encode that fails here too throws and is reported
+    return null;
+  }
+}
+
+/**
  * Renders one covered page, paints its boxes, and returns the picture as a JPEG
  * with the page's geometry.
  * @param {PDFPageProxy} pdfjsPage
@@ -216,9 +229,8 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted,
     },
     // Wrapped, so the promise of a JPEG still being made is not waited for here.
     make: async (canvas) => {
-      if (!background || !await background.takes(canvas.width, canvas.height)) return { jpeg: encodeJpeg(canvas) };
-      const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-      return { jpeg: background.encode(ctx.getImageData(0, 0, canvas.width, canvas.height), RASTER_JPEG_QUALITY) };
+      const pixels = background && await background.takes(canvas.width, canvas.height) ? copyPixels(canvas) : null;
+      return { jpeg: background && pixels ? background.encode(pixels, RASTER_JPEG_QUALITY) : encodeJpeg(canvas) };
     },
   });
   trace?.rendered(renderMs);
@@ -402,12 +414,13 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
       }
       options.trace?.page(i + 1);
     }
-    const waited = performance.now();
     for (const [i, { jpeg, width, height }] of pictures) {
+      const waited = performance.now();
+      const made = await jpeg;
+      options.trace?.encoded(performance.now() - waited);
       // No JPEG came back: the page is drawn again and its JPEG made here, which throws if that fails too.
-      covered.set(i, { jpeg: (await jpeg) ?? (await flatten(i)).jpeg, width, height });
+      covered.set(i, { jpeg: made ?? (await flatten(i)).jpeg, width, height });
     }
-    options.trace?.encoded(performance.now() - waited);
   } finally {
     background?.close();
   }

@@ -13,14 +13,14 @@ const LIMIT_MS = 15_000;
 class RedactJpegTimedOut extends DocumentError {
   declare readonly limitMs: number;
 
-  constructor(bytes: number) {
-    super('RedactJpegTimedOut', 'the background JPEG of a page took too long', { bytes, pages: 1 }, { limitMs: LIMIT_MS });
+  constructor(width: number, height: number) {
+    super('RedactJpegTimedOut', 'the background JPEG of a page took too long', { bytes: 'unknown', pages: 'unknown', canvas_w: width, canvas_h: height }, { limitMs: LIMIT_MS });
   }
 }
 
 class RedactJpegWorkerFailed extends CodeError {
-  constructor(cause: string, died?: Error) {
-    super('RedactJpegWorkerFailed', 'the JPEG worker failed, and the save goes on without it', { asset: 'worker', cause }, died ? { cause: died } : {});
+  constructor(cause: string, answer: string, died?: Error) {
+    super('RedactJpegWorkerFailed', 'the JPEG worker failed, and the save goes on without it', { asset: 'worker', cause, answer }, died ? { cause: died } : {});
   }
 }
 
@@ -51,19 +51,20 @@ export function backgroundJpegs(): BackgroundJpegs | null {
     for (const settle of waiting.values()) settle(null);
     waiting.clear();
   };
-  const fail = (cause: string, died?: Error) => {
-    reportError('redact', new RedactJpegWorkerFailed(cause, died), 'jpeg_worker');
+  const fail = (cause: string, answer: string, died?: Error) => {
+    reportError('redact', new RedactJpegWorkerFailed(cause, answer, died), 'jpeg_worker');
     close();
   };
   worker.onmessage = ({ data }: MessageEvent<JpegReply>) => {
     if ('ready' in data) { ready = true; return; }
-    const jpeg = data.jpeg && new Uint8Array(data.jpeg);
-    if (jpeg && isJpeg(jpeg)) waiting.get(data.id)?.(jpeg);
-    else fail('encode');
+    if (data.jpeg === null) { fail('encode', data.error); return; }
+    const jpeg = new Uint8Array(data.jpeg);
+    if (isJpeg(jpeg)) waiting.get(data.id)?.(jpeg);
+    else fail('encode', 'not_a_jpeg');
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    fail(ready ? 'crashed' : 'not_loaded', new Error(event.message || 'the worker script did not run'));
+    fail(ready ? 'crashed' : 'not_loaded', 'none', new Error(event.message || 'the worker script did not run'));
   };
   const pending = new Set<Promise<unknown>>();
   return {
@@ -75,11 +76,10 @@ export function backgroundJpegs(): BackgroundJpegs | null {
     encode({ data, width, height }, quality) {
       if (!ready) return Promise.resolve(null);
       const id = latest += 1;
-      const bytes = data.byteLength;
       const reply = new Promise<Uint8Array | null>((resolve) => { waiting.set(id, resolve); });
       const request: JpegRequest = { id, pixels: data.buffer as ArrayBuffer, width, height, quality };
       worker.postMessage(request, [request.pixels]);
-      const settled = withDeadline(reply, new RedactJpegTimedOut(bytes), 'redact', 'deadline_redact_jpeg').catch(() => {
+      const settled = withDeadline(reply, new RedactJpegTimedOut(width, height), 'redact', 'deadline_redact_jpeg').catch(() => {
         // expected: the deadline has reported it; this page and every later one are encoded as before
         close();
         return null;

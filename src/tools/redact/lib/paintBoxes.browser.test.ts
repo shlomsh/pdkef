@@ -187,8 +187,12 @@ describe('paintBoxes', () => {
     const warm = backgroundJpegs()!;
     await vi.waitFor(async () => expect(await warm.takes(1, 1)).toBe(true));
     warm.close();
+    const closed = vi.spyOn(Worker.prototype, 'terminate');
     const withWorker = await save();
-    expect(withWorker.encodedHere).toBeLessThan(12);
+    expect(withWorker.encodedHere).toBeLessThan(11);
+    // pdf.js's worker, and the one for the JPEGs.
+    expect(closed).toHaveBeenCalledTimes(2);
+    closed.mockRestore();
     expect(withWorker.bytes).toEqual(without.bytes);
 
     // A worker that gives a page back: the page is drawn again, and the file is still the same.

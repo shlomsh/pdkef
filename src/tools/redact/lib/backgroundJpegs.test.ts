@@ -15,7 +15,10 @@ class FakeWorker {
   postMessage(request: JpegRequest) { this.asked.push(request); }
   terminate() { this.terminated = true; }
   ready() { this.onmessage?.({ data: { ready: true } }); }
-  reply(index: number, jpeg: number[] | null) { this.onmessage?.({ data: { id: this.asked[index].id, jpeg: jpeg && new Uint8Array(jpeg).buffer } }); }
+  reply(index: number, jpeg: number[] | null) {
+    const { id } = this.asked[index];
+    this.onmessage?.({ data: jpeg ? { id, jpeg: new Uint8Array(jpeg).buffer } : { id, jpeg: null, error: 'RangeError' } });
+  }
 }
 
 const JPEG = [0xff, 0xd8, 1];
@@ -68,10 +71,10 @@ describe('backgroundJpegs', () => {
   });
 
   it.each([
-    ['cannot encode a page', () => worker.reply(0, null), 'encode'],
-    ['answers with something that is no JPEG', () => worker.reply(0, [1, 2, 3]), 'encode'],
-    ['dies', () => worker.onerror?.({ preventDefault() {}, message: 'boom' }), 'crashed'],
-  ])('gives every page back once the worker %s, says so once, and takes no more', async (_, happens, cause) => {
+    ['cannot encode a page', () => worker.reply(0, null), { cause: 'encode', answer: 'RangeError' }],
+    ['answers with something that is no JPEG', () => worker.reply(0, [1, 2, 3]), { cause: 'encode', answer: 'not_a_jpeg' }],
+    ['dies', () => worker.onerror?.({ preventDefault() {}, message: 'boom' }), { cause: 'crashed', answer: 'none' }],
+  ])('gives every page back once the worker %s, says so once, and takes no more', async (_, happens, facts) => {
     const report = vi.spyOn(errorReport, 'reportError');
     worker.ready();
     const pages = [jpegs.encode(page(), 0.95), jpegs.encode(page(), 0.95)];
@@ -81,7 +84,7 @@ describe('backgroundJpegs', () => {
     expect(await waits).toBe(false);
     expect(worker.terminated).toBe(true);
     expect(await jpegs.encode(page(), 0.95)).toBeNull();
-    expect(report.mock.calls.map(([, error]) => (error as { facts?: object }).facts)).toEqual([expect.objectContaining({ asset: 'worker', cause })]);
+    expect(report.mock.calls.map(([, error]) => (error as { facts?: object }).facts)).toEqual([expect.objectContaining({ asset: 'worker', ...facts })]);
   });
 
   it('gives every page back when the worker is silent for 15 seconds', async () => {
