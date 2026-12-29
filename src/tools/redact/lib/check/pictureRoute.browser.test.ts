@@ -74,73 +74,81 @@ async function bothRoutes(bytes: Uint8Array, boxes: CheckBox[]) {
   return pages;
 }
 
+/** A real export: the very pixels, and every box solid by both routes. */
+async function realExport() {
+  const original = await PDFDocument.create();
+  const page = original.addPage([WIDTH, HEIGHT]);
+  const font = await original.embedFont(StandardFonts.Helvetica);
+  page.drawRectangle({ x: 30, y: 600, width: 400, height: 60, color: rgb(0.9, 0.1, 0.1) });
+  for (let line = 0; line < 30; line += 1) {
+    page.drawText('Dana Levi 0521234567 secret words '.repeat(2), { x: 40, y: 780 - line * 20, size: 11, font, color: line % 2 ? rgb(0, 0.3, 0.8) : rgb(0.85, 0.85, 0.85) });
+  }
+  const elements = [
+    { id: 'a', type: 'blackout', pageIndex: 0, left: 5, top: 5, width: 40, height: 5 },
+    { id: 'b', type: 'whiteout', pageIndex: 0, left: 5, top: 15, width: 40, height: 5, color: '#ffffff' },
+    { id: 'c', type: 'blackout', pageIndex: 0, left: 8, top: 22, width: 40, height: 8, color: '#d81b1b' },
+    { id: 'd', type: 'whiteout', pageIndex: 0, left: 20, top: 25, width: 40, height: 8, color: '#ffffff' },
+    { id: 'e', type: 'whiteoutStroke', pageIndex: 0, left: 8, top: 40, width: 60, height: 3, color: '#ffffff', sizePt: 14, points: [[10, 41], [40, 42], [66, 41]] as [number, number][] },
+  ];
+  const { blob } = await redactPdf(new Blob([(await original.save()) as Uint8Array<ArrayBuffer>]), elements as never);
+  const [result] = await bothRoutes(new Uint8Array(await blob.arrayBuffer()), checkBoxesFromElements(elements));
+  expect(result).toMatchObject({ sizes: [0, 0], drawn: [true, true, true, true], decoded: [true, true, true, true] });
+  expect(result!.furthest[0]).toBe(0);
+  expect(result!.furthest[1]).toBeLessThanOrEqual(CLOSE);
+}
+
+/** Leaks down to a hair: both routes give the same verdict on each. */
+async function toAHair() {
+  const rect = { pageIndex: 0, left: 10, top: 10, width: 40, height: 10 };
+  const px = (percent: number, side: number) => (percent / 100) * side * 2.5;
+  const covered = (ctx: CanvasRenderingContext2D, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(px(10, WIDTH), px(10, HEIGHT), px(40, WIDTH), px(10, HEIGHT));
+  };
+  const speck = (colour: string, fill: string, w: number, h: number) => (ctx: CanvasRenderingContext2D) => {
+    covered(ctx, fill);
+    ctx.fillStyle = colour;
+    ctx.fillRect(px(25, WIDTH), px(15, HEIGHT), w, h);
+  };
+  const cases: [string, 'blackout' | 'whiteout', (ctx: CanvasRenderingContext2D) => void, boolean][] = [
+    ['a flat black box', 'blackout', (ctx) => covered(ctx, '#000000'), true],
+    ['a thin light line through black', 'blackout', speck('#ffffff', '#000000', 300, 1), false],
+    ['a small light speck in black', 'blackout', speck('#808080', '#000000', 3, 3), false],
+    ['light text under a whiteout', 'whiteout', (ctx) => { ctx.fillStyle = '#d8d8d8'; ctx.font = '20px serif'; ctx.fillText('0521234567', px(12, WIDTH), px(16, HEIGHT)); }, false],
+    // Both sides of the tolerance of 24, on a patch large enough for JPEG to keep its level.
+    ['a grey just past the tolerance', 'whiteout', speck('rgb(228,228,228)', '#ffffff', 40, 40), false],
+    ['a grey just inside the tolerance', 'whiteout', speck('rgb(234,234,234)', '#ffffff', 40, 40), true],
+    ['a coloured speck on a whiteout', 'whiteout', speck('#ffd0d0', '#ffffff', 4, 4), false],
+  ];
+  const boxes: CheckBox[] = cases.map(([, type], pageIndex) => ({ ...rect, pageIndex, type }));
+  const pages = await bothRoutes(await pictureFile(cases.map(([, , paint]) => paint)), boxes);
+  cases.forEach(([name, , , solid], i) => {
+    expect([name, pages[i]]).toMatchObject([name, { sizes: [0, 0], drawn: [solid], decoded: [solid] }]);
+    expect(pages[i]!.furthest[0]).toBe(0);
+    expect(pages[i]!.furthest[1]).toBeLessThanOrEqual(CLOSE);
+  });
+}
+
+/** The whole check of a page painted one colour: a pass draws nothing with pdf.js, a failure is pdf.js's to give. */
+async function wholeCheck(painted: string, unsolid: number[], renders: number) {
+  const savedBytes = await pictureFile([(ctx) => { ctx.fillStyle = painted; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }]);
+  const pdfjs = await getPdfjs();
+  const task = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
+  const originalDoc = await task.promise;
+  const render = vi.spyOn(Object.getPrototypeOf(await originalDoc.getPage(1)), 'render');
+  const out = await runSavedFileCheck({ originalDoc, originalBytes: savedBytes, savedBytes, boxes: [{ pageIndex: 0, type: 'blackout', left: 10, top: 10, width: 40, height: 10 }], extraTerms: [], picturePages: [0] });
+  expect(out.unsolidPages).toEqual(unsolid);
+  expect(render).toHaveBeenCalledTimes(renders);
+  render.mockRestore();
+  await task.destroy();
+}
+
 describe('a picture page read from its JPEG', () => {
-  it('has the very pixels pdf.js draws for it, on a real export', async () => {
-    const original = await PDFDocument.create();
-    const page = original.addPage([WIDTH, HEIGHT]);
-    const font = await original.embedFont(StandardFonts.Helvetica);
-    page.drawRectangle({ x: 30, y: 600, width: 400, height: 60, color: rgb(0.9, 0.1, 0.1) });
-    for (let line = 0; line < 30; line += 1) {
-      page.drawText('Dana Levi 0521234567 secret words '.repeat(2), { x: 40, y: 780 - line * 20, size: 11, font, color: line % 2 ? rgb(0, 0.3, 0.8) : rgb(0.85, 0.85, 0.85) });
-    }
-    const elements = [
-      { id: 'a', type: 'blackout', pageIndex: 0, left: 5, top: 5, width: 40, height: 5 },
-      { id: 'b', type: 'whiteout', pageIndex: 0, left: 5, top: 15, width: 40, height: 5, color: '#ffffff' },
-      { id: 'c', type: 'blackout', pageIndex: 0, left: 8, top: 22, width: 40, height: 8, color: '#d81b1b' },
-      { id: 'd', type: 'whiteout', pageIndex: 0, left: 20, top: 25, width: 40, height: 8, color: '#ffffff' },
-      { id: 'e', type: 'whiteoutStroke', pageIndex: 0, left: 8, top: 40, width: 60, height: 3, color: '#ffffff', sizePt: 14, points: [[10, 41], [40, 42], [66, 41]] as [number, number][] },
-    ];
-    const { blob } = await redactPdf(new Blob([(await original.save()) as Uint8Array<ArrayBuffer>]), elements as never);
-    const [result] = await bothRoutes(new Uint8Array(await blob.arrayBuffer()), checkBoxesFromElements(elements));
-    expect(result).toMatchObject({ sizes: [0, 0], drawn: [true, true, true, true], decoded: [true, true, true, true] });
-    expect(result!.furthest[0]).toBe(0);
-    expect(result!.furthest[1]).toBeLessThanOrEqual(CLOSE);
-  });
-
-  it('flags what pdf.js\'s drawing flags, down to a hair', async () => {
-    const rect = { pageIndex: 0, left: 10, top: 10, width: 40, height: 10 };
-    const px = (percent: number, side: number) => (percent / 100) * side * 2.5;
-    const covered = (ctx: CanvasRenderingContext2D, colour: string) => {
-      ctx.fillStyle = colour;
-      ctx.fillRect(px(10, WIDTH), px(10, HEIGHT), px(40, WIDTH), px(10, HEIGHT));
-    };
-    const speck = (colour: string, fill: string, w: number, h: number) => (ctx: CanvasRenderingContext2D) => {
-      covered(ctx, fill);
-      ctx.fillStyle = colour;
-      ctx.fillRect(px(25, WIDTH), px(15, HEIGHT), w, h);
-    };
-    const cases: [string, 'blackout' | 'whiteout', (ctx: CanvasRenderingContext2D) => void, boolean][] = [
-      ['a flat black box', 'blackout', (ctx) => covered(ctx, '#000000'), true],
-      ['a thin light line through black', 'blackout', speck('#ffffff', '#000000', 300, 1), false],
-      ['a small light speck in black', 'blackout', speck('#808080', '#000000', 3, 3), false],
-      ['light text under a whiteout', 'whiteout', (ctx) => { ctx.fillStyle = '#d8d8d8'; ctx.font = '20px serif'; ctx.fillText('0521234567', px(12, WIDTH), px(16, HEIGHT)); }, false],
-      // Both sides of the tolerance of 24, on a patch large enough for JPEG to keep its level.
-      ['a grey just past the tolerance', 'whiteout', speck('rgb(228,228,228)', '#ffffff', 40, 40), false],
-      ['a grey just inside the tolerance', 'whiteout', speck('rgb(234,234,234)', '#ffffff', 40, 40), true],
-      ['a coloured speck on a whiteout', 'whiteout', speck('#ffd0d0', '#ffffff', 4, 4), false],
-    ];
-    const boxes: CheckBox[] = cases.map(([, type], pageIndex) => ({ ...rect, pageIndex, type }));
-    const pages = await bothRoutes(await pictureFile(cases.map(([, , paint]) => paint)), boxes);
-    cases.forEach(([name, , , solid], i) => {
-      expect([name, pages[i]]).toMatchObject([name, { sizes: [0, 0], drawn: [solid], decoded: [solid] }]);
-      expect(pages[i]!.furthest[0]).toBe(0);
-      expect(pages[i]!.furthest[1]).toBeLessThanOrEqual(CLOSE);
-    });
-  });
-
-  it.each([
-    ['passes a covered page with no pdf.js drawing', '#000000', [], 0],
-    ['leaves a failing one to pdf.js', '#ffffff', [0], 1],
-  ])('%s', async (_name, painted, unsolid, renders) => {
-    const savedBytes = await pictureFile([(ctx) => { ctx.fillStyle = painted; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }]);
-    const pdfjs = await getPdfjs();
-    const task = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
-    const originalDoc = await task.promise;
-    const render = vi.spyOn(Object.getPrototypeOf(await originalDoc.getPage(1)), 'render');
-    const out = await runSavedFileCheck({ originalDoc, originalBytes: savedBytes, savedBytes, boxes: [{ pageIndex: 0, type: 'blackout', left: 10, top: 10, width: 40, height: 10 }], extraTerms: [], picturePages: [0] });
-    expect(out.unsolidPages).toEqual(unsolid);
-    expect(render).toHaveBeenCalledTimes(renders);
-    render.mockRestore();
-    await task.destroy();
+  // One test in four parts: the browser layer stays small (docs/landmines/no-test-doubles.md).
+  it('has the pixels pdf.js draws, flags what its drawing flags, and spares it only on a pass', async () => {
+    await realExport();
+    await toAHair();
+    await wholeCheck('#000000', [], 0);
+    await wholeCheck('#ffffff', [0], 1);
   });
 });
