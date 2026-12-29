@@ -290,8 +290,6 @@ async function checkCopy({
     step('end');
     const unread: UnreadParts = { structure: structure === null, unusedParts: saved.unusedPartsUnread === true, coveredWords: unreadCovered };
     const readAll = !unread.structure && !unread.unusedParts && unreadCovered.length === 0;
-    // Closed before the worker is handed back or freed, so pdf.js clears this copy's fonts from the page.
-    await loadingTask.destroy();
     return { context, results, unsolidPages, traces, structure: structure ?? NO_STRUCTURE_FINDING, unread: readAll ? null : unread };
-  } finally { void loadingTask.destroy(); /* reason: best effort for a check that failed; after one that finished it is done already */ }
+  } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

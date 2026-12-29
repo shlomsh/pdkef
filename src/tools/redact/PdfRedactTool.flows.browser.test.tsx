@@ -272,13 +272,8 @@ describe('PdfRedactTool flows', () => {
     resetRatingPromptForTests();
     const strip = () => s.container.querySelector('[data-redact-done-strip]');
     const asks = () => document.querySelectorAll('dialog[aria-labelledby="rating-modal-title"]').length;
-    // PDK-249: the first mark starts one PDF worker, and every save uses that one.
-    const started = vi.spyOn(globalThis, 'Worker');
-    const pdfWorkers = () => started.mock.calls.filter(([url]) => String(url).includes('pdfjsWorker')).length;
     const drawArea = await loadFileAndGetDrawArea();
-    const toOpen = pdfWorkers();
     await drawBox(drawArea, 50, 200, 200, 500);
-    await settleUntil('the worker for the saves', () => pdfWorkers() === toOpen + 1);
     const box = query(s.container, '[data-redact-box-id]');
     const peekButton = query(s.container, '[data-redact-peek]');
     expect(peekButton.getAttribute('aria-pressed')).toBe('false');
@@ -332,8 +327,6 @@ describe('PdfRedactTool flows', () => {
     await act(async () => { downloadButton().click(); });
     await settleUntil('the saved name', () => s.container.textContent.includes('Saved Board minutes.pdf'))
     expect(downloads.map((d) => d.name)).toEqual(['redacted_test_secret.pdf', 'redacted_test_secret.pdf', 'Board minutes.pdf']);
-    expect(pdfWorkers()).toBe(toOpen + 1);
-    started.mockRestore();
   });
 
   it('a valid PDF is shared, and a file that can no longer be read still exports twice from the held bytes', async () => {

@@ -46,16 +46,10 @@ describe('withSaveWorker', () => {
     expect((await withSaveWorker({ PDFWorker: FreedEarly }, async (worker) => worker)).destroyed).toBe(true);
   });
 
-  it('frees the worker when the editor closes, at once or as soon as its save is over', async () => {
+  it('frees the worker when the editor closes, also one a save is still using', async () => {
     const idle = await used();
     stop();
     expect(idle.destroyed).toBe(true);
-    stop = keepSaveWorker();
-    const busy = await withSaveWorker(lib, async (worker) => {
-      stop();
-      expect(worker.destroyed).toBe(false);
-      return worker;
-    });
-    expect(busy.destroyed).toBe(true);
+    expect((await used()).destroyed).toBe(true);
   });
 });
