@@ -27,6 +27,7 @@ import { finishCleanedText, finishStatusText, notFullyCheckedText } from '../lib
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
+import { reportSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
@@ -55,9 +56,9 @@ class RedactExportStalled extends DocumentError {
 function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
-  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean, pages: number) => {
+  const arm = (source: ArrayBuffer | File, elements: { type: string; pageIndex: number }[], pictures: boolean, pages: number) => {
     const has = (type: string) => elements.some((el) => el.type === type);
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, pictures, blur: has('blur') || has('blurStroke'), deleted: has('delete') });
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, marked: new Set(elements.map((el) => el.pageIndex)).size, pictures, blur: has('blur') || has('blurStroke'), deleted: has('delete') });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };
@@ -113,7 +114,9 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, chec
   const tookMs = performance.now() - checkStarted;
   if (!isCurrent()) return null;
   settle();
-  if (checkable) reportSlowSave(trace.timings(), tookMs);
+  const timings = trace.timings();
+  reportSave(timings, tookMs);
+  if (checkable) reportSlowSave(timings, tookMs);
   // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
   if (typeof verdict === 'string') {
     if (checkable) reportCheckResult('redact', verdict, { tookMs });

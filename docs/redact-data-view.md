@@ -81,7 +81,7 @@ WHERE day <= today() AND day >= toDate('2026-12-01') GROUP BY day ORDER BY day L
 - The wait runs from `tool_operation_started` to `tool_result_ready` of one page load, less the time from a held check to `tool_hold_answer`, and is kept inside the
   `ms` band the page measured itself. Pages, size and memory come from the last `tool_file_size` before the save.
 - A `slow_save` report joins its save on `distinct_id` within 5 seconds. Its `tool` is the page's path (`/redact/`), so filter on `step`, never on `tool = 'redact'`.
-- Covered pages and elements are known only for slow saves: `tool_result_ready` does not carry them.
+- `tool_save` has one row per copy with its time, slowest step, document, pages with something hidden and elements (maintenance-telemetry.md), from the day it went live. Its `marked_pages` counts pages with any element; the reports' `covered_pages` counts pages turned into pictures, so a page with only a deletion is not in it.
 
 **Slow, or gave up**, by the clock. Documents opened over 7 days ago.
 

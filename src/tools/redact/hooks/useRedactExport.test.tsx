@@ -16,6 +16,7 @@ import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { reportSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
@@ -27,6 +28,7 @@ vi.mock('../lib/exportTrace.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 vi.mock('../lib/slowSave.ts', { spy: true });
+vi.mock('../lib/saveEvent.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 
@@ -494,6 +496,7 @@ describe('useRedactExport progress (PDK-171)', () => {
       return 'clean';
     };
     seen.length = 0;
+    vi.mocked(reportSave).mockClear();
     await act(async () => { await api.handleSavePdf('share'); });
     expect(seen.filter((a) => (a.type as string) === 'EXPORT_PROGRESS')).toEqual([]);
     // Start, saved, check started, delivered (and the colours read, when the build reports them): never one per page.
@@ -501,5 +504,7 @@ describe('useRedactExport progress (PDK-171)', () => {
     expect(api.progress.get().fraction).toBe(1);
     // PDK-249: the check's own parts reach the slow-save report.
     expect(vi.mocked(reportSlowSave).mock.lastCall?.[0].ms).toMatchObject({ check_saved: 5 });
+    // And every save, slow or not, is counted once with what there was to hide.
+    expect(vi.mocked(reportSave).mock.calls).toMatchObject([[{ boxes: 1, marked: 1 }, expect.any(Number)]]);
   });
 });
