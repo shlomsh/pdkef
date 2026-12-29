@@ -1,0 +1,43 @@
+import { useEffect } from 'preact/hooks';
+import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
+import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
+import { readSearchablePage } from '../lib/find/readSearchablePage.ts';
+import { isSaving } from '../lib/saveStep.ts';
+import type { RedactState } from '../state/redactState.ts';
+
+/** The longest a busy page may keep the next read waiting. */
+const IDLE_TIMEOUT_MS = 2000;
+/** Safari has no idle callback: a short pause between pages leaves the taps and scrolls their turn. */
+const PAUSE_MS = 50;
+
+const idleMoment = () => new Promise<unknown>((resolve) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(resolve, { timeout: IDLE_TIMEOUT_MS });
+  else setTimeout(resolve, PAUSE_MS);
+});
+
+/**
+ * Once a long file has a mark, reads its pages one by one in idle moments, so the check of the saved copy finds them
+ * read (PDK-249). A shorter file is read at once for the note under a box (`useReadForPlaces`). Nothing on screen waits
+ * for it or changes with it, and it stands still beside a save, which draws the same pages and needs the room.
+ */
+export default function useReadAhead({ document: { pdfDocument, numPages }, edits: { elements }, save }: Pick<RedactState, 'document' | 'edits' | 'save'>): void {
+  const enabled = numPages > MAX_PAGES && elements.length > 0 && !isSaving(save);
+  useEffect(() => {
+    if (!pdfDocument || !enabled) return undefined;
+    let current = true;
+    void (async () => { // reason: every step inside is caught, and what is not read here the check reads itself
+      try {
+        const pdfjs = await getPdfjs();
+        for (let pageIndex = 0; pageIndex < pdfDocument.numPages; pageIndex += 1) {
+          await idleMoment();
+          if (!current) return;
+          // expected: a page that fails is not kept; the check reads it again and reports it
+          await readSearchablePage(pdfjs, pdfDocument, pageIndex).catch(() => null);
+        }
+      } catch {
+        // expected: pdf.js itself did not load; the check loads it again and reports that
+      }
+    })();
+    return () => { current = false; };
+  }, [pdfDocument, enabled]);
+}

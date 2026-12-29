@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
+import useReadAhead from './useReadAhead.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
@@ -34,6 +35,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
+  useReadAhead(state);
   const lookup = usePlaceLookup(findKit);
   useOfferPlaces({ drawnId, state, dispatch, lookup });
   const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });
