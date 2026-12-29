@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { foldForSearch, PRESET_FINDERS, termFinder } from './finders.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { foldForSearch, foldForSearchGeneral, PRESET_FINDERS, termFinder } from './finders.ts';
 import type { TextRange } from './types.ts';
 
 /** The range of `needle`'s first occurrence in `text`, for asserting exact matches. */
@@ -58,6 +58,82 @@ describe('foldForSearch', () => {
     expect(toRaw[2]).toBe(3); // ' '
     expect(toRaw[3]).toBe(4); // 'c'
     expect(toRaw[4]).toBe(text.length);
+  });
+});
+
+describe('foldForSearch ASCII fast path', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const same = (text: string) => {
+    expect(foldForSearch(text), JSON.stringify(text)).toStrictEqual(foldForSearchGeneral(text));
+  };
+  const ascii = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
+
+  it('does not normalize pure-ASCII input character by character', () => {
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    const lower = vi.spyOn(String.prototype, 'toLocaleLowerCase');
+    foldForSearch(`Jane\t DOE\r\n ${ascii.join('')}`);
+    expect(normalize).not.toHaveBeenCalled();
+    expect(lower).not.toHaveBeenCalled();
+  });
+
+  it('matches the general path for every ASCII code point in context', () => {
+    for (const c of ascii) {
+      for (const text of [c, c + c, `A${c}B`, ` ${c}`, `${c} `, `\t${c}\n`, `a ${c} b`]) same(text);
+    }
+    same(ascii.join(''));
+  });
+
+  it('matches the general path for every pair of ASCII code points', () => {
+    for (const a of ascii) for (const b of ascii) same(a + b);
+  });
+
+  it.each(['', ' ', '\r\n', '\t \n\v\f\r', '  A  ', '\n\na\n\n', 'a \x1c b\x1f\x00 \x7f ', 'a\t \n\v\f\rB'])(
+    'matches the general path for %j',
+    same,
+  );
+
+  it('keeps the empty string mapped to its end', () => {
+    expect(foldForSearch('')).toStrictEqual({ folded: '', toRaw: [0] });
+  });
+
+  it('matches the general path for random ASCII strings', () => {
+    // mulberry32, fixed seed: the same strings on every run.
+    let seed = 0x5eed;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const space = ' \t\n\v\f\r\x00\x1c\x1f\x7f';
+    for (let n = 0; n < 3000; n += 1) {
+      let text = '';
+      const length = Math.floor(random() * 60);
+      for (let i = 0; i < length; i += 1) {
+        text += random() < 0.4 ? space[Math.floor(random() * space.length)] : ascii[Math.floor(random() * 128)];
+      }
+      same(text);
+    }
+  });
+
+  const neighbours = [
+    '\x80', '\x85', '\xa0', '\xad', '\u0130', '\u05b0', '\u064b', '\u1680', '\u200b', '\u2013', '\u2019', '\u2028',
+    '\u212a', '\ufb01', '\ufeff', '\uff21', '\u{1f600}', '\ud800',
+  ];
+
+  it.each(neighbours)('matches the general path with %j among ASCII text', (c) => {
+    const long = 'Ab  \t cD\n'.repeat(20);
+    for (const text of [c, c + long, long + c, long + c + long, `a ${c} b`, `a${c}${c}B`]) same(text);
+  });
+
+  it.each(['\x80', '\u212a', '\uff21', '\ufb01', '\u{1f600}'])('takes the general path when %j follows ASCII', (c) => {
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    foldForSearch(`abc ${c}`);
+    // Every non-space character of the whole string, the ASCII ones included.
+    expect(normalize.mock.calls.length).toBeGreaterThanOrEqual(4);
   });
 });
 

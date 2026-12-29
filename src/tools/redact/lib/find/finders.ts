@@ -51,13 +51,36 @@ function isSpaceChar(ch: string): boolean {
 }
 
 /**
+ * `foldForSearchGeneral`'s result for every input, without its per-character
+ * work on pure ASCII: there nothing is removed or replaced, only A-Z changes
+ * case, and whitespace is exactly tab to carriage return (9-13) and space.
+ * The first code above 0x7F hands the whole text to the general path.
+ */
+export function foldForSearch(text: string): FoldedText {
+  const toRaw: number[] = [];
+  const len = text.length;
+  let inSpace = false;
+
+  for (let i = 0; i < len; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code > 0x7f) return foldForSearchGeneral(text);
+    const space = code === 32 || (code >= 9 && code <= 13);
+    if (!space || !inSpace) toRaw.push(i);
+    inSpace = space;
+  }
+
+  toRaw.push(len);
+  return { folded: text.toLowerCase().replace(/[\t-\r ]+/g, ' '), toRaw };
+}
+
+/**
  * Case-folds, NFKC-normalizes per character, drops marks and zero-width
  * characters, collapses whitespace runs to one ' ', and unifies dashes and
  * curly quotes. `toRaw` has `folded.length + 1` entries: `toRaw[i]` is the
  * raw index where `folded[i]` started, and `toRaw[folded.length]` is
  * `text.length`, so any folded `[start, end)` maps back to a raw range.
  */
-export function foldForSearch(text: string): FoldedText {
+export function foldForSearchGeneral(text: string): FoldedText {
   let folded = '';
   const toRaw: number[] = [];
   const len = text.length;
