@@ -73,7 +73,7 @@ function buildBoxBlur(original, x, y, w, h, radius, trace) {
   const started = performance.now();
   trace?.pixelsRead(started - readStarted);
   blurPixels(pixels, radius);
-  trace?.blurred(performance.now() - started);
+  trace?.blurred(performance.now() - started, sw * sh);
   tctx.putImageData(pixels, 0, 0);
 
   return { canvas: temp, sx, sy };

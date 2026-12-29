@@ -10,7 +10,7 @@ import { WorkError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { deleteDraft, peekHandoff, type HandoffRecord } from '#lib/drafts/draftStore.ts';
 import { DRAFT_SCHEMA_VERSION, isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
-import { markHandoffArrival } from '#lib/handoff/useHandoffIntake.ts';
+import { markHandoffArrival, reportHandoffEmpty } from '#lib/handoff/useHandoffIntake.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { settleHandoff } from '#lib/handoff/settleHandoff.ts';
 import { clearHandoffPending, releaseHandoffPending, releaseHandoffPendingWhenLoaded } from '#lib/handoff/handoffPending.ts';
@@ -147,6 +147,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
     // the previous file keeps its work on its own recents entry).
     beforeRestore: async () => {
       const handoff = await peekHandoff(tool);
+      if (!handoff) reportHandoffEmpty(tool);
       if (!handoff || loadStartedRef.current) {
         clearHandoffPending(tool);
         releaseHandoffPending();

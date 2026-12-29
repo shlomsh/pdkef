@@ -123,6 +123,7 @@ describe('redactPdf library integration with real fixtures', () => {
           if (prop === 'getTransform') {
             return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, invertSelf() { return this; } });
           }
+          if (prop === 'getImageData') return (_x, _y, width, height) => ({ width, height });
           if (prop === 'fillRect') {
             return () => {
               fillRectStyles.push(target.fillStyle);
@@ -362,8 +363,11 @@ describe('redactPdf library integration with real fixtures', () => {
     ['a solid box', { type: 'blackout', left: 10, top: 10, width: 30, height: 20, color: '#000000' }, 0],
   ])('times the blur of %s, and nothing without one', async (_, element, blurred) => {
     const trace = exportTrace({ bytes: 1, pages: 1, elements: 1, pictures: false });
+    const counted = vi.spyOn(trace, 'blurred');
     await redactPdf(getFixtureFile('num-5.pdf'), [{ id: 'r1', pageIndex: 3, ...element }], undefined, { trace });
     expect(blurRadii()).toHaveLength(blurred);
+    // Every pixel the blur was handed, margins included.
+    expect(counted.mock.calls.map(([, pixels]) => pixels)).toEqual(vi.mocked(blurPixels).mock.calls.map(([{ width, height }]) => width * height));
     expect(Object.keys(trace.timings().ms).filter((step) => step === 'blur')).toHaveLength(blurred);
     expect(Object.keys(trace.timings().ms).filter((step) => step === 'pixels')).toHaveLength(blurred);
     expect(trace.timings().ms).toHaveProperty('render');

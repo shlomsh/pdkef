@@ -95,7 +95,7 @@ FROM events WHERE event = '$exception' AND properties.step = 'slow_save' AND tim
 GROUP BY 1, 2, 3, 4, 5 ORDER BY n DESC
 ```
 
-1. Take the slowest step from the report. Do not start from the code that looks slow.
+1. Take the slowest step from the report. A large `t_blur` with a large `blur_mp` is a lot of picture to blur; with a small one, a slow device. Do not start from the code that looks slow.
 2. Build a matching file and time that step **in a real browser**, then time the stages inside it until one of them holds the time.
 3. Look first for work repeated per mark, per word or per page that could be done once. It hides on small files and grows with both.
 4. Change it, time it again with the same file, and prove the result is the same. Guard the cause (how often the work is done), not the

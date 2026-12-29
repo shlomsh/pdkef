@@ -73,6 +73,8 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     pages: known(save.pages),
     covered_pages: save.covered,
     ...(save.canvasMp > 0 ? { canvas_mp: save.canvasMp } : {}),
+    // Whole megapixels. Left out when loading our code was the slowest: it says nothing there, and that report is at the cap on facts.
+    ...(save.blurMp > 0 && slowest !== 'load' ? { blur_mp: save.blurMp } : {}),
     elements: save.boxes,
     pictures: save.pictures,
     has_delete: save.deleted,

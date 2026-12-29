@@ -18,6 +18,8 @@ export type SaveTimings = {
   covered: number;
   /** The largest page picture drawn, in megapixels; 0 when none was. */
   canvasMp: number;
+  /** All the pixels the blur worked over, margins and overlaps included, in megapixels; 0 when nothing was blurred. */
+  blurMp: number;
   boxes: number;
   deleted: boolean;
   pictures: boolean;
@@ -43,8 +45,8 @@ export type ExportTrace = {
   pixelsRead(ms: number): void;
   /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
   encoded(ms: number): void;
-  /** One box's pixels were blurred, in this many milliseconds (part of the drawing). */
-  blurred(ms: number): void;
+  /** One box's or stroke's pixels were blurred, this many of them, in this many milliseconds (part of the drawing). */
+  blurred(ms: number, pixels: number): void;
   /** One part of the check of the copy took this many milliseconds. */
   checked(part: CheckPart, ms: number): void;
   /** The build returned: the last step ends here. */
@@ -61,6 +63,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
   let total = 0;
   let covered = 0;
   let canvasMp = 0;
+  let blurredPixels = 0;
   let done = 0;
   // A page drawn on the graphics card may be waited for at its first pixel read.
   let pixelsReadOnPage = false;
@@ -95,13 +98,13 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
       pixelsReadOnPage = true;
     },
     encoded(ms) { add('encode', ms); },
-    blurred(ms) { add('blur', ms); },
+    blurred(ms, pixels) { add('blur', ms); blurredPixels += pixels; },
     checked(part, ms) { add(part, ms); },
     built() { endStep(); building = false; },
     close,
     timings() {
       close();
-      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, deleted: !!start.deleted, pictures: start.pictures, hidden };
+      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, blurMp: Math.ceil(blurredPixels / 1e6), boxes: start.elements, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; current_drawing = {}; sign(); },
