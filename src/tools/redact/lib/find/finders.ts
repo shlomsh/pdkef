@@ -60,9 +60,8 @@ const DROPPED = 4;
 /** Dropped, but part of a whitespace run it stands in (U+FEFF, which `\s` matches too). */
 const DROPPED_SPACE = 5;
 const kinds = new Uint8Array(0x10000);
-/** For a CHANGED unit: what it folds to, and how many code points that is. */
+/** For a CHANGED unit: what it folds to. */
 const changedTo: string[] = [];
-const changedPoints: number[] = [];
 
 function classify(code: number): number {
   const ch = String.fromCharCode(code);
@@ -71,17 +70,15 @@ function classify(code: number): number {
   const mapped = isDashCode(code) ? '-' : STRAIGHT_QUOTES[ch] ?? ch.toLocaleLowerCase('und').normalize('NFKC');
   if (mapped === ch) return KEPT;
   changedTo[code] = mapped;
-  changedPoints[code] = [...mapped].length;
   return CHANGED;
 }
 
 /**
  * Case-folds, NFKC-normalizes per character, drops marks and zero-width
  * characters, collapses whitespace runs to one ' ', and unifies dashes and
- * curly quotes. `toRaw[i]` is the raw index where `folded[i]` started, and the
- * last entry is `text.length`, so a folded `[start, end)` maps back to a raw
- * range. A character that folds to one outside the BMP (a few CJK
- * compatibility ideographs) has one entry for its two code units.
+ * curly quotes. `toRaw` has `folded.length + 1` entries: `toRaw[i]` is the
+ * raw index where `folded[i]` started, and `toRaw[folded.length]` is
+ * `text.length`, so any folded `[start, end)` maps back to a raw range.
  */
 export function foldForSearch(text: string): FoldedText {
   let folded = '';
@@ -106,8 +103,10 @@ export function foldForSearch(text: string): FoldedText {
     from = i + 1;
 
     if (kind === CHANGED) {
-      folded += changedTo[code]!;
-      for (let point = changedPoints[code]!; point > 0; point -= 1) toRaw.push(i);
+      const mapped = changedTo[code]!;
+      folded += mapped;
+      // One entry per code unit: a few CJK compatibility ideographs fold to a character two units long.
+      for (let unit = 0; unit < mapped.length; unit += 1) toRaw.push(i);
       inSpace = false;
     } else if (kind === SPACE) {
       if (!inSpace) {

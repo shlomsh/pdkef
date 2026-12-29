@@ -149,8 +149,9 @@ function frozenFold(text: string): FoldedText {
     }
 
     const mapped = ch.toLocaleLowerCase('und').normalize('NFKC');
-    for (const mappedChar of mapped) {
-      folded += mappedChar;
+    // By code unit, where the original went by character: that lost one entry for each character two units long.
+    for (let unit = 0; unit < mapped.length; unit += 1) {
+      folded += mapped[unit];
       toRaw.push(i);
     }
     i += 1;
@@ -249,6 +250,22 @@ describe('foldForSearch against the reference folding', () => {
     fresh.foldForSearch(text);
     expect(normalize.mock.calls.length).toBeGreaterThan(0);
     expect(normalize.mock.calls.length).toBeLessThanOrEqual(new Set(text).size);
+  });
+});
+
+describe('a character that folds to one outside the BMP', () => {
+  it('gives every folded code unit a raw position, for every code unit there is', () => {
+    const wrong: string[] = [];
+    for (let code = 0; code < 0x10000; code += 1) {
+      const { folded, toRaw } = foldForSearch(`a${String.fromCharCode(code)}b`);
+      if (toRaw.length !== folded.length + 1) wrong.push(code.toString(16));
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('does not shift the matches after it', () => {
+    expect(termFinder('ab')('\ufa6cab')).toEqual([{ start: 1, end: 3 }]);
+    expect(termFinder('ab')('\ufa6cab and more')).toEqual([{ start: 1, end: 3 }]);
   });
 });
 
