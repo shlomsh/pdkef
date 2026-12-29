@@ -17,6 +17,11 @@ class HandoffArrivedEmpty extends WorkError {
   }
 }
 
+/** Reports a page that was held for a file and got none. Call it before the page is released. */
+export function reportHandoffEmpty(tool: string): void {
+  if (document.documentElement.hasAttribute('data-handoff-pending')) reportError('handoff', new HandoffArrivedEmpty(tool), 'handoff_intake');
+}
+
 type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
 type HandoffRecord = Partial<HandoffFile> & { files?: Partial<HandoffFile>[]; from?: string };
 
@@ -112,7 +117,7 @@ export function useHandoffFilesIntake(tool: string, onFiles: (files: File[], fro
       else {
         clearHandoffPending(tool);
         // Not for a key two pages share: the record may be waiting for the other one.
-        if (!kinds && document.documentElement.hasAttribute('data-handoff-pending')) reportError('handoff', new HandoffArrivedEmpty(tool), 'handoff_intake');
+        if (!kinds) reportHandoffEmpty(tool);
       }
       // A pending hand-off is a file picked one navigation ago, so it outranks the tile. The tile's entry is
       // already durable, so it has nothing to settle.
