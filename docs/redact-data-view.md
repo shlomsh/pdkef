@@ -10,9 +10,14 @@ already saved before this began. The per-visit numbers from before counted only 
 
 | Chart | Report |
 | --- | --- |
+| Where do people drop off?, and the same by device | Funnel steps, `tool_page_viewed` with `newtool` (redact), `tool_file_accepted` (not `practice` or `restore`), `tool_first_edit` and `tool_result_ready` (neither `practice`), 28 days |
 | Main number: finished within 7 days | Funnel, historical trend by week, `tool_document` `opened` (own file) then `finished`, window 7 days |
 | Which step loses them | Funnel steps, `opened` (own file), `used`, `pressed`, `finished`, window 7 days, breakdown `device` |
 | Do people come back with a file | Retention by week, first time, `tool_browser` `opened` (own file) to the same |
+
+"Where do people drop off?" counts people, though its events carry one id per page load: `newtool` is sent once per browser and tool, on its first opening, so each
+person is one page load. Reloads, reopened saved work and later visits are therefore out, and someone who finishes only on a later visit reads as a drop: 2 of the 88
+who finished in the first two and a half days of `tool_browser` (read December 29, 2026). It works for every tool by changing `tool`; one without edits skips that step.
 
 The first weeks of "Do people come back with a file" take people who knew Redact before for new ones: filter `since` to `first` and `day` for only new ones.
 It counts a return with the same file picked again; the exact count, with another document, needs `properties.document` in SQL.
@@ -162,6 +167,9 @@ FROM (SELECT device, system, people, sum(people) OVER (PARTITION BY device) AS i
     GROUP BY device, system))
 ORDER BY in_device DESC, device, system = 'Unknown', people DESC LIMIT 20
 ```
+
+**What had people done when they left without a file** (insight aRcDTqfX), from the last `tool_left` of each first visit (`visit` `new`) that chose its own file and got none.
+"Quick look" is `stay` up to 30 seconds and wins over what was marked; "Undid everything" is `reached` `marked` with `marks` `0`. Its SQL is in the insight.
 
 **Finished or abandoned**, people over 28 days. Finished is any own document finished; abandoned is none, and nothing for an hour.
 This and the next two replaced "On phones: who finished, and how much did the others do first" (saved, off the dashboard).
