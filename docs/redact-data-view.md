@@ -128,13 +128,20 @@ FROM (SELECT d, tupleElement(k, 1) AS kind, tupleElement(k, 2) AS repeated, done
 GROUP BY kind ORDER BY used_once + repeated_on_pages DESC
 ```
 
-**Phone people or desktop people**, each browser once a week, over 180 days. Someone who uses both counts on each side: a phone and a computer
-cannot be linked, so a person who starts on one and finishes on the other reads as an unfinished phone document and a new desktop one.
+**Desktop or phone people, and which system**, a pie of browsers over 30 days. Each label carries the device's share of everyone, then the system's
+share within it. "Unknown" is a person last seen before `os` was sent (PR 118, December 28, 2026). Someone who uses both devices counts on each side: a phone and a
+computer cannot be linked, so a person who starts on one and finishes on the other reads as an unfinished phone document and a new desktop one.
 
 ```sql
-SELECT toDate(toStartOfWeek(timestamp)) AS week, toString(properties.device) AS device, uniq(distinct_id) AS people
-FROM events WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters}
-GROUP BY week, device ORDER BY week, device
+SELECT concat(device, ': ', system) AS system_name, people, concat(device, ' ', toString(toInt(round(100 * in_device / everyone))), '% (', toString(in_device), '): ',
+  system, ' ', toString(toInt(round(100 * people / in_device))), '% (', toString(people), ')') AS label
+FROM (SELECT device, system, people, sum(people) OVER (PARTITION BY device) AS in_device, sum(people) OVER () AS everyone
+  FROM (SELECT concat(upper(substring(kind, 1, 1)), substring(kind, 2, 20)) AS device, transform(os, ['windows', 'mac', 'linux', 'android', 'ios', 'other', ''],
+      ['Windows', 'Mac', 'Linux', 'Android', 'iPhone', 'Other', 'Unknown'], os) AS system, count() AS people
+    FROM (SELECT distinct_id, toString(properties.device) AS kind, max(ifNull(toString(properties.os), '')) AS os FROM events
+      WHERE event = 'tool_browser' AND properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent') AND {filters} GROUP BY distinct_id, kind)
+    GROUP BY device, system))
+ORDER BY in_device DESC, device, system = 'Unknown', people DESC LIMIT 20
 ```
 
 **Finished or abandoned**, people over 28 days. Finished is any own document finished; abandoned is none, and nothing for an hour.
