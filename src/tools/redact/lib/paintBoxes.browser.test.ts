@@ -1,9 +1,14 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
+import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { blurPixels } from './blurPixels.ts';
+import { checkBoxesFromElements } from './check/checkBoxes.ts';
+import { runSavedFileCheck } from './check/runCheck.ts';
 import { paintBoxes, redactPdf } from './redact.js';
+import { redactImage } from './redactImage.ts';
 
 // What a blur saves: compared with each mark cut out of the page and blurred here, step by step. Blackout first, every blur from the same copy of the page, no canvas `filter`.
 
@@ -112,6 +117,22 @@ async function painted(seed: number, marks: Mark[], scale: number) {
   return ctx.getImageData(0, 0, W, H).data;
 }
 
+/** The canvases read, drawn from or encoded during `work` that the browser may keep on a graphics card. */
+async function waits(work: () => Promise<unknown>) {
+  const draws = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage');
+  const spies = [vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData'), vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL'), vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')];
+  try {
+    await work();
+    const readFrom = [...draws.mock.calls.map(([from]) => from), ...spies.flatMap((spy) => (spy.mock.contexts as (CanvasRenderingContext2D | HTMLCanvasElement)[]).map((it) => ('canvas' in it ? it.canvas : it)))]
+      .filter((from) => from instanceof HTMLCanvasElement);
+    expect(readFrom.length).toBeGreaterThan(0);
+    return readFrom.filter((canvas) => !canvas.getContext('2d')!.getContextAttributes().willReadFrequently);
+  } finally {
+    draws.mockRestore();
+    spies.forEach((spy) => spy.mockRestore());
+  }
+}
+
 describe('paintBoxes', () => {
   it('saves what blurring each mark alone would save, and never waits for a graphics card to hand a page over', async () => {
     let worst = 0;
@@ -123,28 +144,25 @@ describe('paintBoxes', () => {
     }
     expect(worst).toBe(0);
 
-    // On a graphics card every read of a canvas kept there waits for the card (PDK-249): a whole save has none.
-    const original = await PDFDocument.create();
-    original.addPage([W, H]).drawText('Dana Levi 0521234567', { x: 60, y: 700, size: 20 });
+    // On a graphics card every read of a canvas kept there waits for the card (PDK-249): a save and its check have none.
+    const drawn = await PDFDocument.create();
+    drawn.addPage([W, H]).drawText('Dana Levi 0521234567', { x: 60, y: 700, size: 20 });
+    const original = await drawn.save();
     const marks: Mark[] = [
       { id: 'solid', pageIndex: 0, type: 'blackout', left: 5, top: 5, width: 20, height: 4, color: '#000000' },
       { id: 'blur', pageIndex: 0, type: 'blur', left: 10, top: 10, width: 30, height: 4 },
       { id: 'stroke', pageIndex: 0, type: 'blurStroke', left: 10, top: 20, width: 30, height: 4, sizePt: 14, points: [[12, 21], [38, 23]] },
     ];
-    const draws = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage');
-    const reads = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
-    const encodes = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
-    try {
-      await redactPdf(new Blob([(await original.save()) as Uint8Array<ArrayBuffer>]), marks as never);
-      const handedOver = [
-        ...draws.mock.calls.map(([from]) => from).filter((from) => from instanceof HTMLCanvasElement),
-        ...reads.mock.contexts.map((context) => (context as CanvasRenderingContext2D).canvas),
-        ...encodes.mock.contexts as HTMLCanvasElement[],
-      ];
-      expect(handedOver.length).toBeGreaterThan(4);
-      expect(handedOver.filter((canvas) => !canvas.getContext('2d')!.getContextAttributes().willReadFrequently)).toEqual([]);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    const { blob } = await redactPdf(new Blob([original as Uint8Array<ArrayBuffer>]), marks as never);
+    expect(await waits(() => redactPdf(new Blob([original as Uint8Array<ArrayBuffer>]), marks as never)), 'a PDF').toEqual([]);
+    const png = await new Promise<Blob>((resolve) => { seededPage(1).canvas.toBlob((made) => resolve(made!)); });
+    const bytes = await png.arrayBuffer();
+    expect(await waits(() => redactImage({ bytes, type: 'image/png' }, marks as never)), 'a picture').toEqual([]);
+
+    const task = (await getPdfjs()).getDocument({ data: original.slice(), wasmUrl: PDFJS_WASM_URL });
+    const check = { originalDoc: await task.promise, originalBytes: original, savedBytes: new Uint8Array(await blob.arrayBuffer()), boxes: checkBoxesFromElements(marks.slice(0, 1)), extraTerms: [], picturePages: [0] };
+    expect(await waits(() => runSavedFileCheck(check)), 'the check, from the JPEG').toEqual([]);
+    expect(await waits(() => runSavedFileCheck({ ...check, decodePicture: async () => null })), 'the check, drawn by pdf.js').toEqual([]);
+    await task.destroy();
   });
 });

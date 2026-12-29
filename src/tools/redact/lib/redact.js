@@ -109,7 +109,6 @@ function buildBoxBlur(original, x, y, w, h, radius, trace) {
   const tctx = /** @type {CanvasRenderingContext2D} */ (temp.getContext('2d', { willReadFrequently: true }));
   tctx.fillStyle = '#ffffff';
   tctx.fillRect(0, 0, sw, sh);
-  // A browser that draws on the graphics card does the waiting here, for the page and for its pixels.
   const readStarted = performance.now();
   tctx.drawImage(original, sx, sy, sw, sh, 0, 0, sw, sh);
   // Never the context's own `filter`: Safari ignores it and the words are saved sharp (PDK-203).
@@ -286,9 +285,9 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
     // A blur box's radius is a fraction of its OWN height (blurStrength.ts),
     // so boxes can't share one page-wide blurred canvas. One snapshot, taken
     // after the solid boxes and before any blur, is every blur's source, so
-    // overlapping blurs don't blur each other twice. It is kept in memory: on
-    // a graphics card every blur's cut would wait for the card to hand it over,
-    // where this way the page is read back once.
+    // overlapping blurs don't blur each other twice. It is kept in memory,
+    // like the page: on a graphics card every blur's cut would wait for the
+    // card to hand it over.
     const source = document.createElement('canvas');
     source.width = canvas.width;
     source.height = canvas.height;

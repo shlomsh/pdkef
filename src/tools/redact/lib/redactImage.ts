@@ -32,7 +32,8 @@ export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; typ
   canvas.width = Math.max(1, Math.round(shownWidth * scale));
   canvas.height = Math.max(1, Math.round(shownHeight * scale));
   trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale });
-  const ctx = canvas.getContext('2d')!;
+  // In memory, as a PDF's page is (`renderPageToCanvas`): the blur and the encode read it back.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.scale(scale, scale);
   ctx.translate(shownWidth / 2, shownHeight / 2);
   ctx.rotate((angle * Math.PI) / 180);
