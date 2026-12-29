@@ -21,7 +21,6 @@ import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
-import { withSaveWorker } from './saveWorker.ts';
 import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
 import { createBreather } from './breather.ts';
 
@@ -366,31 +365,29 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_export', bytes: bytes.byteLength });
   options.trace?.phase('pdfjs_open');
+  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+  const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
+  });
+
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();
   const coveredCount = new Set(elements.map((el) => el.pageIndex).filter((i) => i >= 0 && i < pageCount)).size;
+  options.trace?.pages(pageCount, coveredCount);
+  options.trace?.phase('pages');
   const count = countDrawing(elements, { written: pageCount }, onProgress);
-  await withSaveWorker(pdfjs, async (worker) => {
-    const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL, worker });
-    const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
-      progress: pdfjsProgress(loadingTask),
-      facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
-    });
-
-    options.trace?.pages(pageCount, coveredCount);
-    options.trace?.phase('pages');
-    for (let i = 0; i < pageCount; i++) {
-      const pageElements = elements.filter((el) => el.pageIndex === i);
-      if (pageElements.length > 0) {
-        const counted = count.page(i + 1, pageElements.length);
-        const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace, counted.onPainted));
-        covered.set(i, picture);
-        counted.done();
-      }
-      options.trace?.page(i + 1);
+  for (let i = 0; i < pageCount; i++) {
+    const pageElements = elements.filter((el) => el.pageIndex === i);
+    if (pageElements.length > 0) {
+      const counted = count.page(i + 1, pageElements.length);
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace, counted.onPainted));
+      covered.set(i, picture);
+      counted.done();
     }
-    await loadingTask.destroy();
-  });
+    options.trace?.page(i + 1);
+  }
+  await loadingTask.destroy();
 
   options.trace?.phase('assemble');
   count.writing();
@@ -418,33 +415,31 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
   const bytes = await toBytes(file);
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_pictures', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');
-  return withSaveWorker(pdfjs, async (worker) => {
-    const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL, worker });
-    try {
-      const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
-        progress: pdfjsProgress(loadingTask),
-        facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
-      });
-      const newDoc = await PDFDocument.create({ updateMetadata: false });
-      const pageCount = pdfjsDoc.numPages;
-      trace?.pages(pageCount, pageCount);
-      trace?.phase('pages');
-      const count = countDrawing(elements, { drawn: pageCount, written: pageCount }, onProgress);
-      for (let i = 0; i < pageCount; i++) {
-        const pageElements = elements.filter((el) => el.pageIndex === i);
-        const counted = count.page(i + 1, pageElements.length);
-        const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
-        await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
-        counted.done();
-        trace?.page(i + 1);
-      }
-      trace?.phase('save');
-      count.writing();
-      const saved = await newDoc.save(savePace());
-      count.finished();
-      return { blob: new Blob([saved], { type: 'application/pdf' }) };
-    } finally {
-      await loadingTask.destroy();
+  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+  try {
+    const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
+      progress: pdfjsProgress(loadingTask),
+      facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
+    });
+    const newDoc = await PDFDocument.create({ updateMetadata: false });
+    const pageCount = pdfjsDoc.numPages;
+    trace?.pages(pageCount, pageCount);
+    trace?.phase('pages');
+    const count = countDrawing(elements, { drawn: pageCount, written: pageCount }, onProgress);
+    for (let i = 0; i < pageCount; i++) {
+      const pageElements = elements.filter((el) => el.pageIndex === i);
+      const counted = count.page(i + 1, pageElements.length);
+      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
+      await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
+      counted.done();
+      trace?.page(i + 1);
     }
-  });
+    trace?.phase('save');
+    count.writing();
+    const saved = await newDoc.save(savePace());
+    count.finished();
+    return { blob: new Blob([saved], { type: 'application/pdf' }) };
+  } finally {
+    await loadingTask.destroy();
+  }
 }

@@ -7,7 +7,7 @@
  * with the pure `checkSavedFile` alone, without reading the file again.
  */
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
-import type { PDFDocumentProxy, PDFWorker } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { readDocumentTraces } from '../documentTraces.js';
 import type { DocumentTraces } from '../documentTraces.js';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
@@ -30,7 +30,6 @@ import { coveredTerms } from './coveredTerms.ts';
 import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
 import { readSavedStructure } from './savedStructure.ts';
-import { withSaveWorker } from '../saveWorker.ts';
 import { withPage } from '../withPage.ts';
 import { checkBoxesOnPage, checkBoxesOnPicture, paintPage, readableFromPicture } from './renderBoxes.ts';
 import { browserDecodePicture, type DecodePicture } from './paintPicture.ts';
@@ -135,7 +134,33 @@ async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: 
   });
 }
 
-type CheckInput = {
+/** Runs the check under a time watch; a failure leaves here named, with the stage it was at. */
+export async function runSavedFileCheck(input: Parameters<typeof checkCopy>[0]): Promise<CheckOutcome> {
+  const { originalDoc, savedBytes, originalBytes, boxes } = input;
+  const at: CheckAt = { stage: 'load_pdfjs', done_pages: 0 };
+  const facts = () => ({ bytes: savedBytes.byteLength, pages: originalDoc.numPages, original_bytes: originalBytes.byteLength, boxes: boxes.length, ...at });
+  const watch = watchStep('redact', 'stall_check', new RedactCheckStalled(savedBytes.byteLength, originalDoc.numPages), undefined, facts);
+  try {
+    return await checkCopy(input, at);
+  } catch (error) {
+    throw documentFailed('RedactCheck', error, facts());
+  } finally {
+    watch.done();
+  }
+}
+
+async function checkCopy({
+  originalDoc,
+  savedBytes,
+  originalBytes,
+  boxes,
+  extraTerms,
+  picturePages,
+  measure,
+  onProgress,
+  onPart,
+  decodePicture = browserDecodePicture,
+}: {
   originalDoc: PDFDocumentProxy;
   savedBytes: Uint8Array;
   originalBytes: Uint8Array;
@@ -152,38 +177,8 @@ type CheckInput = {
   onPart?: (part: CheckPart, ms: number) => void;
   /** Decodes a picture page's JPEG; without one every covered page is drawn by pdf.js. */
   decodePicture?: DecodePicture;
-};
-
-/** Runs the check under a time watch; a failure leaves here named, with the stage it was at. */
-export async function runSavedFileCheck(input: CheckInput): Promise<CheckOutcome> {
-  const { originalDoc, savedBytes, originalBytes, boxes } = input;
-  const at: CheckAt = { stage: 'load_pdfjs', done_pages: 0 };
-  const facts = () => ({ bytes: savedBytes.byteLength, pages: originalDoc.numPages, original_bytes: originalBytes.byteLength, boxes: boxes.length, ...at });
-  const watch = watchStep('redact', 'stall_check', new RedactCheckStalled(savedBytes.byteLength, originalDoc.numPages), undefined, facts);
-  try {
-    const pdfjs = await getPdfjs();
-    return await withSaveWorker(pdfjs, (worker) => checkCopy({ ...input, pdfjs, worker }, at));
-  } catch (error) {
-    throw documentFailed('RedactCheck', error, facts());
-  } finally {
-    watch.done();
-  }
-}
-
-async function checkCopy({
-  pdfjs,
-  worker,
-  originalDoc,
-  savedBytes,
-  originalBytes,
-  boxes,
-  extraTerms,
-  picturePages,
-  measure,
-  onProgress,
-  onPart,
-  decodePicture = browserDecodePicture,
-}: CheckInput & { pdfjs: Awaited<ReturnType<typeof getPdfjs>>; worker: PDFWorker }, at: CheckAt): Promise<CheckOutcome> {
+}, at: CheckAt): Promise<CheckOutcome> {
+  const pdfjs = await getPdfjs();
   let partStarted = performance.now();
   const took = (part: CheckPart) => {
     const now = performance.now();
@@ -231,7 +226,7 @@ async function checkCopy({
   took('check_original');
   delete at.page;
   at.stage = 'open_saved';
-  const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL, worker });
+  const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
   try {
     const savedDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_check', limitMs: 60_000, bytes: savedBytes.byteLength }), 'pdf_render', 'deadline_redact_check_open', {
       progress: pdfjsProgress(loadingTask),
