@@ -10,7 +10,6 @@ import { redactImage } from '../lib/redactImage.ts';
 import { applyPageEdits } from '../lib/applyPageEdits.js';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
-import { exportTrace } from '../lib/exportTrace.ts';
 import RedactPicturesDialog from '../components/RedactPicturesDialog.tsx';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
@@ -23,7 +22,6 @@ import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 vi.mock('../lib/redactImage.ts', { spy: true });
 vi.mock('../lib/applyPageEdits.js', { spy: true });
 vi.mock('../lib/buildRedactedFile.ts', { spy: true });
-vi.mock('../lib/exportTrace.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 vi.mock('../lib/slowSave.ts', { spy: true });
@@ -394,16 +392,6 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     await act(async () => { api.handleDownloadPdf(); });
     await failed();
     expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
-  });
-
-  it('tells a slow save\'s report that a brushed blur is a blur, not only a boxed one', async () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: only what the trace is told matters here, so the build ends at once.
-    vi.mocked(buildRedactedFile).mockRejectedValueOnce(new Error('stop'));
-    vi.mocked(exportTrace).mockClear();
-    openPdf([{ id: 's1', type: 'blurStroke', pageIndex: 0, left: 10, top: 10, width: 20, height: 20, points: [[10, 10], [30, 30]], sizePt: 12 }]);
-    await act(async () => { api.handleDownloadPdf(); });
-    await failed();
-    expect(vi.mocked(exportTrace).mock.calls[0]![0]).toMatchObject({ blur: true });
   });
 
   it('a save that runs out of memory says so, with the file size (PDK-163)', async () => {

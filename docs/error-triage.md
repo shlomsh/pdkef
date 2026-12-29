@@ -86,7 +86,7 @@ A Redact save over 4 seconds is reported under its slowest step (`RedactDrawSlow
 `t_render` (pdf.js), `t_pixels` (the browser handing over the pixels to blur), `t_encode` and `t_blur` (all four part of `t_draw`), `t_other` (the rest of `t_draw`), `t_finish`
 and `t_check` (with its parts `t_check_original`, `t_check_saved`, `t_check_match` and `t_check_sight`) are time bands, so the report already says **where** the time went. A browser that draws on the graphics card may put off a page's
 drawing until its pixels are read, so a large `t_pixels` can hold
-drawing too; on a page with no blur that wait lands in `t_encode` instead.
+drawing too (`t_pixels_first`, each page's first read, is where that wait lands); on a page with no blur that wait lands in `t_encode` instead.
 
 ```sql
 SELECT properties.$exception_types[1] AS name, properties.build, properties.device, properties.memory_gb,

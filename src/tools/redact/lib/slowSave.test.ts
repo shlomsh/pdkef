@@ -7,7 +7,7 @@ import { reportSlowSave } from './slowSave.ts';
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const save = (ms: SaveTimings['ms'], rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 4, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 4, deleted: false, pictures: false, hidden: false, ...rest });
 const sent = () => vi.mocked(reportError).mock.calls.map(([area, error, step]) => ({ area, name: (error as Error).name, step, facts: diagnosisOf(error)?.facts }));
 
 describe('reportSlowSave', () => {
@@ -36,13 +36,13 @@ describe('reportSlowSave', () => {
     expect(Object.entries(sent()[0].facts ?? {})).toEqual([
       ['t_total', 'le30s'], ['t_load', 'le250ms'], ['t_open', 'le1s'], ['t_draw', 'le30s'], ['t_check', 'le1s'],
       ['bytes', 'under_10mb'], ['pages', '51_200'], ['covered_pages', '2_10'], ['canvas_mp', 3.1], ['elements', 4],
-      ['pictures', false], ['has_blur', true], ['has_delete', false],
+      ['pictures', false], ['has_delete', false],
     ]);
   });
 
   it('says how much of the drawing was the page, its pixels, the encode and the blur, and keeps the name of the step', () => {
-    reportSlowSave(save({ draw: 9000, render: 3000, pixels: 1500, encode: 900, blur: 2000 }), 100);
-    expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_render: 'le4s', t_pixels: 'le2.5s', t_encode: 'le1s', t_blur: 'le2.5s' } }]);
+    reportSlowSave(save({ draw: 9000, render: 3000, pixels: 1500, pixels_first: 1200, encode: 900, blur: 2000 }), 100);
+    expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_render: 'le4s', t_pixels: 'le2.5s', t_pixels_first: 'le2.5s', t_encode: 'le1s', t_blur: 'le2.5s' } }]);
   });
 
   it('says how much of the drawing none of its four parts counted, so their bands need not be added up', () => {
@@ -57,12 +57,12 @@ describe('reportSlowSave', () => {
   });
 
   it('keeps every fact of the fullest report, which is at the cap on facts', () => {
-    reportSlowSave(save({ load: 20_000, open: 500, draw: 9000, render: 3000, pixels: 1500, encode: 900, blur: 2000, finish: 500, check_original: 200, check_saved: 3000, check_match: 900, check_sight: 2000 }, { pictures: true, deleted: true }), 6100);
+    reportSlowSave(save({ load: 20_000, open: 500, draw: 9000, render: 3000, pixels: 1500, pixels_first: 1200, encode: 900, blur: 2000, finish: 500, check_original: 200, check_saved: 3000, check_match: 900, check_sight: 2000 }, { pictures: true, deleted: true }), 6100);
     expect(sent()[0].name).toBe('RedactCodeLoadSlow');
     expect(Object.keys(sent()[0].facts ?? {})).toEqual([
-      't_total', 't_load', 't_open', 't_draw', 't_render', 't_pixels', 't_encode', 't_blur', 't_finish', 't_check',
+      't_total', 't_load', 't_open', 't_draw', 't_render', 't_pixels', 't_pixels_first', 't_encode', 't_blur', 't_finish', 't_check',
       't_check_original', 't_check_saved', 't_check_match', 't_check_sight', 't_other',
-      'bytes', 'pages', 'covered_pages', 'canvas_mp', 'elements', 'pictures', 'has_blur', 'has_delete', 'asset',
+      'bytes', 'pages', 'covered_pages', 'canvas_mp', 'elements', 'pictures', 'has_delete', 'asset',
     ]);
   });
 

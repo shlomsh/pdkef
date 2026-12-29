@@ -6,8 +6,8 @@ type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'ass
 /** A part of the saved-file check: reading the original, reading the copy, parsing both files for their details and the copy's structure and matching words, looking at the pages. */
 export type CheckPart = 'check_original' | 'check_saved' | 'check_match' | 'check_sight';
 
-/** A step of the save that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw`, a `CheckPart` of the check. */
-export type SaveStage = 'load' | 'open' | 'draw' | 'render' | 'pixels' | 'encode' | 'blur' | 'finish' | CheckPart;
+/** A step of the save that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw` (`pixels_first` is the part of `pixels` spent on each page's first read), a `CheckPart` of the check. */
+export type SaveStage = 'load' | 'open' | 'draw' | 'render' | 'pixels' | 'pixels_first' | 'encode' | 'blur' | 'finish' | CheckPart;
 
 /** What one save measured about itself, in raw figures. */
 export type SaveTimings = {
@@ -19,7 +19,6 @@ export type SaveTimings = {
   /** The largest page picture drawn, in megapixels; 0 when none was. */
   canvasMp: number;
   boxes: number;
-  blur: boolean;
   deleted: boolean;
   pictures: boolean;
   hidden: boolean;
@@ -57,12 +56,14 @@ export type ExportTrace = {
 };
 
 /** A trace of one export. The watchdog owns hidden time (pdf.js renders on requestAnimationFrame, which a hidden tab pauses). */
-export function exportTrace(start: { bytes: number; pages: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
+export function exportTrace(start: { bytes: number; pages: number; elements: number; pictures: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
   let covered = 0;
   let canvasMp = 0;
   let done = 0;
+  // A page drawn on the graphics card may be waited for at its first pixel read.
+  let pixelsReadOnPage = false;
   let current_drawing: Facts = {};
   let lastSign = now();
   const sign = () => { lastSign = now(); };
@@ -83,11 +84,16 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
   return {
     phase(phase) { endStep(); current = phase; current_drawing = {}; sign(); },
     drawing(facts) {
+      if ('page' in facts) pixelsReadOnPage = false;
       Object.assign(current_drawing, facts);
       canvasMp = Math.max(canvasMp, Math.round((Number(facts.canvas_w ?? 0) * Number(facts.canvas_h ?? 0)) / 1e5) / 10);
     },
     rendered(ms) { add('render', ms); },
-    pixelsRead(ms) { add('pixels', ms); },
+    pixelsRead(ms) {
+      add('pixels', ms);
+      if (!pixelsReadOnPage) add('pixels_first', ms);
+      pixelsReadOnPage = true;
+    },
     encoded(ms) { add('encode', ms); },
     blurred(ms) { add('blur', ms); },
     checked(part, ms) { add(part, ms); },
@@ -95,7 +101,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
     close,
     timings() {
       close();
-      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
+      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; current_drawing = {}; sign(); },

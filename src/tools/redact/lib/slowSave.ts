@@ -66,7 +66,7 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     : ms.draw - ms.render - (ms.pixels ?? 0) - (ms.encode ?? 0) - (ms.blur ?? 0);
   reportError('redact', new Slow({
     t_total: stageBand(total),
-    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check', 'check_original', 'check_saved', 'check_match', 'check_sight'] as const)
+    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'pixels_first', 'encode', 'blur', 'finish', 'check', 'check_original', 'check_saved', 'check_match', 'check_sight'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     ...(other === undefined ? {} : { t_other: stageBand(other) }),
     bytes: save.bytes,
@@ -75,7 +75,6 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     ...(save.canvasMp > 0 ? { canvas_mp: save.canvasMp } : {}),
     elements: save.boxes,
     pictures: save.pictures,
-    has_blur: save.blur,
     has_delete: save.deleted,
   }), 'slow_save');
 }

@@ -22,7 +22,7 @@ describe('exportTrace', () => {
 
   it('adds up the time of each step, ending the last when the build returns', () => {
     let t = 0;
-    const trace = exportTrace({ ...START, blur: true }, () => t);
+    const trace = exportTrace(START, () => t);
     t = 100; trace.phase('parse');
     t = 120; trace.phase('delete');
     t = 150; trace.phase('parse');
@@ -35,7 +35,14 @@ describe('exportTrace', () => {
     t = 750; trace.phase('save');
     t = 900; trace.built();
     t = 5000; trace.built();
-    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, pixels_first: 70, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, deleted: false, pictures: false, hidden: false });
+  });
+
+  it('counts the first pixel read of each page apart, where a put-off page drawing is waited for', () => {
+    const trace = exportTrace(START);
+    trace.drawing({ page: 1 }); trace.drawing({ canvas_w: 10, canvas_h: 10 }); trace.pixelsRead(900); trace.pixelsRead(10);
+    trace.drawing({ page: 2 }); trace.pixelsRead(500); trace.pixelsRead(20);
+    expect(trace.timings().ms).toMatchObject({ pixels: 1430, pixels_first: 1400 });
   });
 
   it('leaves out a step that did not happen', () => {
