@@ -28,14 +28,20 @@ ones, so long times show up as days pass. `people` are browsers: one person with
 
 ```sql
 SELECT tupleElement(row, 2) AS time, tupleElement(row, 3) AS documents, tupleElement(row, 4) AS people FROM (SELECT arrayJoin([
-  tuple(1, 'Under 1 min', countIf(secs <= 60), uniqIf(person, secs <= 60)),
-  tuple(2, '1 to 5 min', countIf(secs > 60 AND secs <= 300), uniqIf(person, secs > 60 AND secs <= 300)),
-  tuple(3, '5 to 30 min', countIf(secs > 300 AND secs <= 1800), uniqIf(person, secs > 300 AND secs <= 1800)),
-  tuple(4, '30 min to 3 hours', countIf(secs > 1800 AND secs <= 10800), uniqIf(person, secs > 1800 AND secs <= 10800)),
-  tuple(5, '3 to 24 hours', countIf(secs > 10800 AND secs <= 86400), uniqIf(person, secs > 10800 AND secs <= 86400)),
-  tuple(6, '1 to 3 days', countIf(secs > 86400 AND secs <= 259200), uniqIf(person, secs > 86400 AND secs <= 259200)),
-  tuple(7, '3 to 7 days', countIf(secs > 259200 AND secs <= 604800), uniqIf(person, secs > 259200 AND secs <= 604800)),
-  tuple(8, 'Over 7 days', countIf(secs > 604800), uniqIf(person, secs > 604800))]) AS row
+  tuple(1, 'Under 30 sec', countIf(secs <= 30), uniqIf(person, secs <= 30)),
+  tuple(2, '30 to 60 sec', countIf(secs > 30 AND secs <= 60), uniqIf(person, secs > 30 AND secs <= 60)),
+  tuple(3, '1 to 2 min', countIf(secs > 60 AND secs <= 120), uniqIf(person, secs > 60 AND secs <= 120)),
+  tuple(4, '2 to 3 min', countIf(secs > 120 AND secs <= 180), uniqIf(person, secs > 120 AND secs <= 180)),
+  tuple(5, '3 to 4 min', countIf(secs > 180 AND secs <= 240), uniqIf(person, secs > 180 AND secs <= 240)),
+  tuple(6, '4 to 5 min', countIf(secs > 240 AND secs <= 300), uniqIf(person, secs > 240 AND secs <= 300)),
+  tuple(7, '5 to 10 min', countIf(secs > 300 AND secs <= 600), uniqIf(person, secs > 300 AND secs <= 600)),
+  tuple(8, '10 to 15 min', countIf(secs > 600 AND secs <= 900), uniqIf(person, secs > 600 AND secs <= 900)),
+  tuple(9, '15 to 60 min', countIf(secs > 900 AND secs <= 3600), uniqIf(person, secs > 900 AND secs <= 3600)),
+  tuple(10, '1 to 3 hours', countIf(secs > 3600 AND secs <= 10800), uniqIf(person, secs > 3600 AND secs <= 10800)),
+  tuple(11, '3 to 24 hours', countIf(secs > 10800 AND secs <= 86400), uniqIf(person, secs > 10800 AND secs <= 86400)),
+  tuple(12, '1 to 3 days', countIf(secs > 86400 AND secs <= 259200), uniqIf(person, secs > 86400 AND secs <= 259200)),
+  tuple(13, '3 to 7 days', countIf(secs > 259200 AND secs <= 604800), uniqIf(person, secs > 259200 AND secs <= 604800)),
+  tuple(14, 'Over 7 days', countIf(secs > 604800), uniqIf(person, secs > 604800))]) AS row
 FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, minIf(timestamp, properties.stage = 'opened' AND ifNull(properties.source, '') NOT IN ('practice', 'restore', 'recent')) AS started,
     minIf(timestamp, properties.stage = 'finished') AS done, dateDiff('second', started, done) AS secs
   FROM events WHERE event = 'tool_browser' AND {filters} GROUP BY person, doc
