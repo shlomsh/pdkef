@@ -2,23 +2,18 @@
  * PDK-281: what happened to one document, over every tab and visit it took, so the analytics host can work out how many
  * documents get done. Apart from the usage events, which stay one id per page load.
  *
- * Two ids go out, both hashes made here with a random secret that never leaves the browser: the document's (the secret and
- * the fingerprint of its contents) and the browser's (the secret alone). The same file gives another hash in another
- * browser, and nobody without the secret can test a guess at the file. The secret, and with it both ids, lasts
- * `TRAIL_DAYS` from the day it was made and is then replaced; clearing the site's data ends it sooner.
+ * Two ids go out, the document's and the browser's: one-way hashes of a secret that never leaves the browser, replaced
+ * after 90 days (browserTrail.ts, which also counts the people and the open documents of every tool).
  *
  * `tool_document` is sent as the document, `tool_browser` as the browser, so the host's own funnels count documents and its
  * own retention counts browsers. Never sent: the fingerprint, the secret, a file name, a word, a page or a place.
  */
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { browserId, documentId } from '#lib/telemetry/browserTrail.ts';
 import { FILE_SOURCES, MARK_BANDS, MARK_KINDS, SINCES, type FileSource, type MarkBand, type MarkKind, type Since } from '#lib/telemetry/usageEventSchema.ts';
 import { MARK_WAYS, type MarkWay } from './usedMarks.ts';
 import { WORDS_BANDS, type WordsBand } from './wordsBand.ts';
 
-const KEY = 'pdkef:trail';
-const DAY_MS = 864e5;
-/** @testSeam */
-export const TRAIL_DAYS = 90;
 /** Whole seconds in view on one report: a page left open all day says an hour. */
 const MAX_SEEN = 3600;
 /** @testSeam */
@@ -44,41 +39,16 @@ interface TrailContext {
 }
 
 let sent = 0;
-let pageSecret: string | undefined;
 
 /** @testSeam */
 export function resetTrailForTests(): void {
   sent = 0;
-  pageSecret = undefined;
 }
-
-const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-
-/** This browser's secret, made anew when there is none, it is too old or it is damaged. Without storage it lasts for the page load. */
-function secret(now: number): string {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (/^[0-9a-f]{32}$/.test(kept?.secret) && kept.made <= now && now - kept.made < TRAIL_DAYS * DAY_MS) return kept.secret;
-  } catch {
-    // expected: blocked storage or a damaged value is the same as none
-  }
-  const made = hex(crypto.getRandomValues(new Uint8Array(16)));
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ secret: made, made: now }));
-    return made;
-  } catch {
-    // expected: blocked or full storage, the ids last for this page load
-    return (pageSecret ??= made);
-  }
-}
-
-const hash = async (text: string): Promise<string> => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).slice(0, 32);
 
 /** The two ids for the document with this fingerprint, or null where the browser cannot make them. */
 export async function trailIds(fingerprint: string, now = Date.now()): Promise<TrailIds | null> {
   try {
-    const own = secret(now);
-    const [document, browser] = await Promise.all([hash(`document ${own} ${fingerprint}`), hash(`browser ${own}`)]);
+    const [document, browser] = await Promise.all([documentId(fingerprint, now), browserId(now)]);
     return { document, browser };
   } catch {
     // expected: a page without Web Crypto (plain http) counts nothing

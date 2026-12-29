@@ -3,10 +3,12 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { FILE_OPENED_EVENT, FILE_OPENED_KEY } from '#lib/appUpdate/engagement.ts';
+import { reportDocumentOpened } from '#lib/telemetry/browserTrail.ts';
 import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
 
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
+vi.mock('#lib/telemetry/browserTrail.ts', { spy: true });
 vi.mock('#lib/telemetry/environmentSteps.ts', { spy: true });
 
 type Props = Parameters<typeof useFileAccepted>[0];
@@ -77,6 +79,28 @@ describe('useFileAccepted', () => {
     expect(opened()).toBe(false);
     expect(announced).toBe(0);
     expect(reportToolLifecycleEvent).not.toHaveBeenCalled();
+  });
+
+  it('counts the document each acceptance is about: the file, or the first one a list tool names', () => {
+    const [a, b, first] = [pdf('a.pdf'), pdf('b.pdf'), pdf('first.pdf')];
+    const documents = () => vi.mocked(reportDocumentOpened).mock.calls.map(([tool, file]) => [tool, file]);
+    mount({ analyticsTool: 'split', hasFiles: true, file: a, multiple: false });
+    mount({ analyticsTool: 'split', hasFiles: true, file: b, multiple: false });
+    render(null, host);
+    mount({ analyticsTool: 'merge', hasFiles: true, file: null, multiple: true, document: first });
+    mount({ analyticsTool: 'merge', hasFiles: true, file: null, multiple: true, document: a }); // reordered: the same work
+    const calls = documents();
+    expect(calls.map(([tool]) => tool)).toEqual(['split', 'split', 'merge']);
+    expect([calls[0][1] === a, calls[1][1] === b, calls[2][1] === first]).toEqual([true, true, true]);
+  });
+
+  it('counts a document that is named only after the files were accepted, once', () => {
+    const late = pdf('late.pdf');
+    mount({ analyticsTool: 'compress', hasFiles: true, file: null, multiple: false });
+    expect(reportDocumentOpened).not.toHaveBeenCalled();
+    mount({ analyticsTool: 'compress', hasFiles: true, file: null, multiple: false, document: late });
+    mount({ analyticsTool: 'compress', hasFiles: true, file: pdf('cover.png'), multiple: false, document: late });
+    expect(vi.mocked(reportDocumentOpened).mock.calls.map(([, file]) => file === late)).toEqual([true]);
   });
 
   // PDK-168: what the device had reaches a report from every tool, not only the editors and Merge.

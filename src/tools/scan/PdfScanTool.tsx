@@ -140,7 +140,7 @@ export default withIslandBoundary(function PdfScanTool({ practice, quietPolicy, 
       empty={{ art: <ScanVerb />, action: <StartScanButton onFiles={addCameraFiles} onStart={openMany} />, actionLeads: true, pickLabel: t.choosePhotos, message: t.dropHere, practice }}
       draft={{ checking: pages.length === 0 && draft.checking }}
       clearAll={{ onClear: reset, summary: pagesLabel(pages.length, englishShellMessages) }}
-      analytics={{ tool: 'scan-to-pdf', status: prepared.status === 'error' ? 'error' : downloadFlow.tap }}
+      analytics={{ tool: 'scan-to-pdf', status: prepared.status === 'error' ? 'error' : downloadFlow.tap, document: pages[0]?.file }}
       owns={{ rating: true }}
     >
       <ScanSkippedNotice names={board.rejectedFiles} pageCount={pages.length} />

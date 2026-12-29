@@ -207,7 +207,7 @@ export function useMergeTool({
       // A file flagged by inspection (encrypted, unreadable) is the person's file,
       // not a failed operation; a failure of the merge run itself, which
       // usePreparedMerge reports, still counts.
-      analytics: { tool: 'merge', status: prepared.status === 'error' ? 'error' : tap, size: runSizeOf(entries, outputCount) },
+      analytics: { tool: 'merge', status: prepared.status === 'error' ? 'error' : tap, size: runSizeOf(entries, outputCount), document: entries[0]?.file },
       owns: { rating: true },
       // Direction A wave 2 (Shlomi): with the add bar gone, dropping
       // anywhere on the page is the only invitation left, so the
