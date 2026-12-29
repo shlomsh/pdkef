@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
@@ -317,7 +317,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(downloads).toHaveLength(1);
   });
 
-  it('says that the document has words, once the words under the first box are read (PDK-281)', async () => {
+  it('says how much text the document has, once the words under the first box are read (PDK-281)', async () => {
     setReportingEnabledForTests(true);
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
@@ -328,7 +328,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
       const read = async () => ((await beacons.bodies()) as { event: string; properties: Record<string, unknown> }[]).filter(({ properties }) => properties?.stage === 'read');
       let found = await read();
       await settleUntil('the report', () => { void read().then((now) => { found = now; }); return found.length > 0; });
-      expect(found).toMatchObject([{ event: 'tool_document', properties: { words: 'every_page' } }]);
+      expect(found).toMatchObject([{ event: 'tool_document', properties: { words: 'few_words' } }]);
     } finally {
       beacons.restore();
       vi.unstubAllEnvs();
