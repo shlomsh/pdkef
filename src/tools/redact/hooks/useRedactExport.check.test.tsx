@@ -68,11 +68,11 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await until(() => finishPhaseOf(state) === 'held');
   };
 
-  function open(name = 'secret.pdf', type = 'application/pdf') {
+  function open(name = 'secret.pdf', type = 'application/pdf', elements = [box]) {
     act(() => dispatchAction({
       type: 'FILE_INITIALIZED',
       file: new File(['%PDF-source'], name, { type }),
-      restored: false, elements: [box], past: [], carried: undefined,
+      restored: false, elements, past: [], carried: undefined,
       brush: { mode: 'box', size: 12 }, activeColor: '#ffffff', activeBlurStrength: 0.3,
     }));
   }
@@ -209,6 +209,22 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(createUrl.mock.calls[0]![0]).toBe(fixed.blob);
     createUrl.mockRestore();
+  });
+
+  it('each copy is counted once with what it hides, a picture too, and one the document moved on from never', async () => {
+    const beacons = installBeaconRecorder();
+    onTestFinished(() => { setReportingEnabledForTests(false); beacons.restore(); });
+    setReportingEnabledForTests(true);
+    const saves = () => vi.mocked(sendToSink).mock.calls.map(([event]) => event).filter(({ name }) => name === 'tool_save')
+      .map(({ properties }) => [properties.marked_pages, properties.elements]);
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    open('photo.png', 'image/png', [box, { ...box, id: 'b2' }]);
+    await act(async () => { verdict.resolve('clean'); await drainPromises(); });
+    expect(saves()).toEqual([]);
+    await act(async () => { api.handleDownloadPdf(); });
+    await until(() => clicks.length === 1);
+    expect(saves()).toEqual([['1', '2_10']]);
   });
 
   it('a Fix it that made nothing downloads nothing', async () => {

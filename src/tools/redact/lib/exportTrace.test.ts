@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exportTrace } from './exportTrace.ts';
 
-const START = { bytes: 5000, pages: 9, elements: 3, pictures: false };
+const START = { bytes: 5000, pages: 9, elements: 3, marked: 3, pictures: false };
 
 describe('exportTrace', () => {
   it('reports the phase, progress and silence in a fixed key order', () => {
@@ -35,7 +35,7 @@ describe('exportTrace', () => {
     t = 750; trace.phase('save');
     t = 900; trace.built();
     t = 5000; trace.built();
-    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, marked: 3, blur: true, deleted: false, pictures: false, hidden: false });
   });
 
   it('leaves out a step that did not happen', () => {
