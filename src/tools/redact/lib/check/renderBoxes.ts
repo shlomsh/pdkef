@@ -9,6 +9,8 @@ import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
 import { stepOnMacrotasks } from '#lib/pdf/renderPage.js';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { boxSolidity } from './boxSolidity.ts';
+import { drawsAsPdfjsDoes, paintPicture, type DecodePicture } from './paintPicture.ts';
+import type { PagePicture } from './picturePage.ts';
 import type { PdfPage, PdfRenderParameters } from '#lib/pdf/pdfTypes.ts';
 import type { BoxSolidity, CheckBox } from './types.ts';
 
@@ -52,3 +54,25 @@ export async function checkBoxesOnPage(page: PdfPage, boxes: CheckBox[], createC
   const { data, width, height } = await paintPage(page, createCanvas);
   return boxSolidity({ data, width, height, scale: RENDER_SCALE }, boxes);
 }
+
+/**
+ * How far from its colour a box may stray for the picture alone to pass it. Under `boxSolidity`'s own 24 by more than
+ * the two ways of getting a page's pixels differ (at most 6 levels, see `paintPicture.ts`), so whatever passes here
+ * passes pdf.js's drawing too. A flat box in a JPEG strays about 10 at the very most.
+ */
+const PICTURE_TOLERANCE = 16;
+
+/**
+ * `checkBoxesOnPage` for a page that is one picture, read from the picture itself. It only ever says every box is
+ * solid; anything less is null, and pdf.js draws the page and gives the verdict.
+ */
+export async function checkBoxesOnPicture(picture: PagePicture, boxes: CheckBox[], createCanvas: CreateCanvas, decode: DecodePicture): Promise<BoxSolidity[] | null> {
+  const solidBoxes = boxes.filter((box) => box.type !== 'blur');
+  const painted = await paintPicture(picture, solidBoxes, RENDER_SCALE, createCanvas, decode);
+  if (!painted) return null;
+  const solidity = boxSolidity({ ...painted, scale: RENDER_SCALE }, boxes, { tolerance: PICTURE_TOLERANCE });
+  return solidity.every((entry) => entry.solid) ? solidity : null;
+}
+
+/** Whether `checkBoxesOnPicture` can take this page, so its picture is worth decoding ahead. */
+export const readableFromPicture = (picture: PagePicture): boolean => drawsAsPdfjsDoes(picture, RENDER_SCALE);

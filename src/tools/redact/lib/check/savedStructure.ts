@@ -44,7 +44,7 @@ function streamText(stream: PDFStream): string | null {
 }
 
 /** The page's content streams joined, or null when one cannot be read. */
-function pageContent(doc: PDFDocument, contents: PDFObject | undefined): string | null {
+export function pageContent(doc: PDFDocument, contents: PDFObject | undefined): string | null {
   const value = contents === undefined ? undefined : doc.context.lookup(contents);
   const items = value instanceof PDFArray ? value.asArray().map((item) => doc.context.lookup(item)) : [value];
   const texts: string[] = [];
@@ -81,7 +81,7 @@ const isEmpty = (doc: PDFDocument, value: PDFObject | undefined): boolean => {
   return resolved === undefined || (resolved instanceof PDFDict && resolved.keys().length === 0) || (resolved instanceof PDFArray && resolved.size() === 0);
 };
 
-function isPictureOnly(doc: PDFDocument, pageIndex: number): boolean {
+export function isPictureOnly(doc: PDFDocument, pageIndex: number): boolean {
   const { node } = doc.getPage(pageIndex);
   for (const key of node.keys()) if (!PICTURE_PAGE_KEYS.has(key.decodeText())) return false;
   if (!isEmpty(doc, node.get(N('Annots')))) return false;

@@ -34,7 +34,9 @@ import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
 import { readSavedStructure } from './savedStructure.ts';
 import { withPage } from '../withPage.ts';
-import { checkBoxesOnPage, paintPage } from './renderBoxes.ts';
+import { checkBoxesOnPage, checkBoxesOnPicture, paintPage, readableFromPicture } from './renderBoxes.ts';
+import { browserDecodePicture, type DecodePicture } from './paintPicture.ts';
+import { wholePagePicture } from './picturePage.ts';
 import { markHolding, stillUndeleted, termInSight } from './inSight.ts';
 import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult, UnreadParts } from './types.ts';
 
@@ -97,6 +99,16 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
   }
 }
 
+/** A page's picture, its decode already under way. */
+function decodeAhead(savedLib: Parameters<typeof wholePagePicture>[0], pageIndex: number | undefined, decode: DecodePicture | undefined) {
+  if (!decode || pageIndex === undefined) return null;
+  const picture = wholePagePicture(savedLib, pageIndex);
+  if (!picture || !readableFromPicture(picture)) return null;
+  // expected: a picture the browser refuses is drawn by pdf.js instead, which names its own failure
+  const decoded = decode(picture.jpeg).catch(() => null);
+  return { picture, decoded };
+}
+
 /** Pages painted per word to see whether it is in sight. A word on more pages than this is running text, judged by these. */
 const SIGHT_PAGES = 20;
 
@@ -152,6 +164,7 @@ async function checkCopy({
   measure,
   onProgress,
   onPart,
+  decodePicture = browserDecodePicture,
 }: {
   originalDoc: PDFDocumentProxy;
   savedBytes: Uint8Array;
@@ -167,6 +180,8 @@ async function checkCopy({
   onProgress?: (fraction: number) => void;
   /** PDK-249: how long each part took, so a slow save says where in the check the time went. */
   onPart?: (part: CheckPart, ms: number) => void;
+  /** Decodes a picture page's JPEG; without one every covered page is drawn by pdf.js. */
+  decodePicture?: DecodePicture;
 }, at: CheckAt): Promise<CheckOutcome> {
   const pdfjs = await getPdfjs();
   let partStarted = performance.now();
@@ -225,16 +240,32 @@ async function checkCopy({
       facts: () => ({ original_bytes: originalBytes.byteLength, boxes: boxes.length, ...codeLoadFacts('pdfjs_worker') }),
     });
     savedPages = savedDoc.numPages;
+    // Opened once, for the picture pages, the unused parts, the traces and the shape. Our own output: it opens as it is.
+    at.stage = 'parse_saved';
+    const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
+    const savedLib = await openLib(savedBytes);
     at.stage = 'read_saved';
-    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes, onPage: step });
+    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, lib: savedLib, onPage: step });
 
     const unsolidPages: number[] = [];
     at.stage = 'box_solidity';
-    for (const pageIndex of solidBoxPages) {
-      at.page = pageIndex + 1;
-      const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas));
-      if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
-      step();
+    // The next page's picture decodes off the main thread while this one is read: two are held at most.
+    let ahead = decodeAhead(savedLib, solidBoxPages[0], decodePicture);
+    try {
+      for (const [order, pageIndex] of solidBoxPages.entries()) {
+        at.page = pageIndex + 1;
+        const now = ahead;
+        ahead = decodeAhead(savedLib, solidBoxPages[order + 1], decodePicture);
+        const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
+        // A page that is provably one picture can pass from the saved JPEG; any other, pdf.js draws and judges.
+        const solidity = (now && await checkBoxesOnPicture(now.picture, pageBoxes, createCanvas, () => now.decoded))
+          || await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, pageBoxes, createCanvas));
+        if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
+        step();
+      }
+    } finally {
+      // Left over only when a page above threw.
+      void ahead?.decoded.then((picture) => picture?.close?.());
     }
 
     took('check_saved');
@@ -243,8 +274,6 @@ async function checkCopy({
     const context = { original, boxes, saved, measure };
     const terms = uniqueTerms([...coveredTerms(coveredPages), ...extraTerms]);
     // The original may have lost its page list (DEBT-55): repair it, quietly, since its open already reported it.
-    // The saved file is our own output and opens as it is.
-    const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
     // A file pdf-lib cannot parse was saved as pictures only; it has no traces to read, so the check runs against the saved file alone.
     at.stage = 'original_traces';
     const originalTraces = await openLib(originalBytes, true).then(readDocumentTraces, (error: unknown) => {
@@ -252,7 +281,6 @@ async function checkCopy({
       throw error;
     });
     at.stage = 'saved_traces';
-    const savedLib = await openLib(savedBytes);
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages, savedBytes.byteLength);

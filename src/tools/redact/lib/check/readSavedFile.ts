@@ -21,6 +21,7 @@ import { unusedPartsText } from './unusedParts.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { PDFDocument } from '@cantoo/pdf-lib';
 import type { PdfDocument, PdfjsModule } from '#lib/pdf/pdfTypes.ts';
 
 interface ReadSavedFileOptions {
@@ -29,6 +30,8 @@ interface ReadSavedFileOptions {
   /** The saved file's bytes, to look for parts no page shows (RED-49). Read
    * back from `doc` when not given. */
   bytes?: Uint8Array;
+  /** The saved file already opened with pdf-lib, so it is not parsed again. */
+  lib?: PDFDocument;
   /** PDK-179: called once after each page is read, so a caller can show progress. */
   onPage?: () => void;
 }
@@ -131,10 +134,9 @@ async function attachmentPlaces(pdfDoc: PdfDocument): Promise<{ places: SavedPla
  * no page shows. pdf.js only follows what a page reaches, so this reads the
  * raw objects with pdf-lib, through the same `unusedPartsText` that Remove it's
  * locator uses. Null when they could not be read. */
-async function unusedPlaces(doc: PdfDocument, bytes: Uint8Array | undefined): Promise<SavedPlace[] | null> {
+async function unusedPlaces(doc: PdfDocument, { bytes, lib: opened }: ReadSavedFileOptions): Promise<SavedPlace[] | null> {
   try {
-    const data = bytes ?? (await doc.getData());
-    const { doc: lib } = await openPdfDoc(data, { updateMetadata: false, encryption: 'ignore', fast: true });
+    const lib = opened ?? (await openPdfDoc(bytes ?? (await doc.getData()), { updateMetadata: false, encryption: 'ignore', fast: true })).doc;
     const text = unusedPartsText(lib);
     return isNonBlank(text) ? [{ kind: 'unused', text, removable: true }] : [];
   } catch (err) {
@@ -157,6 +159,7 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
   const pages: SearchablePage[] = [];
   const places: SavedPlace[] = [];
   const detectedPicturePages: number[] = [];
+  const pictured = new Set(options.picturePages);
 
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
     const hasPicture = await withPage(doc, pageIndex + 1, async (page) => {
@@ -169,7 +172,8 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
 
       places.push(...(await readPlacesForPage(pdfjs, doc, pageIndex)));
 
-      return items.length === 0 && pageHasImagePaint(await page.getOperatorList(), imageOps);
+      // A page the export says it pictured counts already; asking pdf.js would decode its picture for nothing.
+      return !pictured.has(pageIndex) && items.length === 0 && pageHasImagePaint(await page.getOperatorList(), imageOps);
     });
     if (hasPicture) detectedPicturePages.push(pageIndex);
     options.onPage?.();
@@ -183,7 +187,7 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
 
   const { places: attachmentSavedPlaces, attachmentCount } = await attachmentPlaces(doc);
   places.push(...attachmentSavedPlaces);
-  const unused = await unusedPlaces(doc, options.bytes);
+  const unused = await unusedPlaces(doc, options);
   places.push(...(unused ?? []));
 
   const picturePages = [...new Set([...options.picturePages, ...detectedPicturePages])].sort((a, b) => a - b);
