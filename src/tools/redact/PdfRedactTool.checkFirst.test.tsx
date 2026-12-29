@@ -10,6 +10,7 @@ import PdfRedactTool from './PdfRedactTool.tsx';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { buildPdf, openOriginal } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
+import { resetTrailForTests } from './lib/documentTrail.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
 
@@ -318,6 +319,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   it('says how much text the document has, once the words under the first box are read (PDK-281)', async () => {
+    resetTrailForTests(); // the cap of a page load, which the tests before this one share
     setReportingEnabledForTests(true);
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
