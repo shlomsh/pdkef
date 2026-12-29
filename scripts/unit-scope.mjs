@@ -433,6 +433,12 @@ export const WIDEN_RULES = [
     tests: ['src/tools/highlight/lib/enhance/enhance.worker.browser.test.ts'],
   },
   {
+    id: 'redact-jpeg-worker-url',
+    reason: 'Redact\'s JPEG worker is started from its own URL in Chromium, not imported',
+    match: (f) => f === 'src/tools/redact/lib/jpeg.worker.ts',
+    tests: ['src/tools/redact/lib/paintBoxes.browser.test.ts'],
+  },
+  {
     id: 'scan-page-worker-url',
     reason: 'Scan\'s page worker is started from its own URL in Chromium, not imported',
     match: (f) => /^src\/tools\/scan\/lib\/pageWork\/(page\.worker|exifProbe|protocol)\.ts$/.test(f),

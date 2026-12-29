@@ -15,12 +15,13 @@ import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { dropUnreachable } from './reachability.js';
 import { copyKeptPages } from '#editor/adapters/pdf/keptPages.ts';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
-import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
+import { RASTER_JPEG_QUALITY, drawPage, encodeJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
+import { backgroundJpegs } from './backgroundJpegs.ts';
 import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
 import { createBreather } from './breather.ts';
 
@@ -195,26 +196,34 @@ function cutStroke({ canvas: blurred, sx, sy }, stroke) {
 }
 
 /**
- * Renders one covered page, paints its boxes, and returns the picture as JPEG
- * bytes with the page's geometry.
+ * Renders one covered page, paints its boxes, and returns the picture as a JPEG
+ * with the page's geometry.
  * @param {PDFPageProxy} pdfjsPage
  * @param {readonly PageElement[]} pageElements
  * @param {OnColours} [onColours]
  * @param {import('./exportTrace.ts').ExportTrace} [trace] told the page and canvas, for the report of a page that fails
  * @param {OnPainted} [onPainted]
+ * @param {import('./backgroundJpegs.ts').BackgroundJpegs | null} [background] makes the JPEG while the next page is drawn, when it has room
+ * @returns {Promise<{ jpeg: Uint8Array | Promise<Uint8Array | null>, width: number, height: number }>} the JPEG, or its promise from `background`: null when that failed
  */
-async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted) {
+async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted, background) {
   const size = pdfjsPage.getViewport({ scale: 1 });
   trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
-  const picture = await rasterizePageToJpeg(pdfjsPage, {
+  const { made, width, height, renderMs, makeMs } = await drawPage(pdfjsPage, {
     paint: (ctx, viewport, canvas) => {
       trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
       return paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace, onPainted);
     },
+    // Wrapped, so the promise of a JPEG still being made is not waited for here.
+    make: async (canvas) => {
+      if (!background || !await background.takes(canvas.width, canvas.height)) return { jpeg: encodeJpeg(canvas) };
+      const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+      return { jpeg: background.encode(ctx.getImageData(0, 0, canvas.width, canvas.height), RASTER_JPEG_QUALITY) };
+    },
   });
-  trace?.rendered(picture.renderMs);
-  trace?.encoded(picture.encodeMs);
-  return picture;
+  trace?.rendered(renderMs);
+  trace?.encoded(makeMs);
+  return { ...made, width, height };
 }
 
 /**
@@ -371,21 +380,36 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
     facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
   });
 
+  /** @type {Map<number, {jpeg: Uint8Array, width: number, height: number}>} */
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();
   const coveredCount = new Set(elements.map((el) => el.pageIndex).filter((i) => i >= 0 && i < pageCount)).size;
   options.trace?.pages(pageCount, coveredCount);
   options.trace?.phase('pages');
   const count = countDrawing(elements, { written: pageCount }, onProgress);
-  for (let i = 0; i < pageCount; i++) {
-    const pageElements = elements.filter((el) => el.pageIndex === i);
-    if (pageElements.length > 0) {
-      const counted = count.page(i + 1, pageElements.length);
-      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace, counted.onPainted));
-      covered.set(i, picture);
-      counted.done();
+  /** @type {(i: number, onPainted?: OnPainted, background?: import('./backgroundJpegs.ts').BackgroundJpegs | null) => ReturnType<typeof flattenPage>} */
+  const flatten = (i, onPainted, background) => withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, elements.filter((el) => el.pageIndex === i), options.onColours, options.trace, onPainted, background));
+  // One covered page has no next page to draw while its JPEG is made.
+  const background = coveredCount > 1 ? backgroundJpegs() : null;
+  try {
+    const pictures = new Map();
+    for (let i = 0; i < pageCount; i++) {
+      const boxesHere = elements.filter((el) => el.pageIndex === i).length;
+      if (boxesHere > 0) {
+        const counted = count.page(i + 1, boxesHere);
+        pictures.set(i, await flatten(i, counted.onPainted, background));
+        counted.done();
+      }
+      options.trace?.page(i + 1);
     }
-    options.trace?.page(i + 1);
+    const waited = performance.now();
+    for (const [i, { jpeg, width, height }] of pictures) {
+      // No JPEG came back: the page is drawn again and its JPEG made here, which throws if that fails too.
+      covered.set(i, { jpeg: (await jpeg) ?? (await flatten(i)).jpeg, width, height });
+    }
+    options.trace?.encoded(performance.now() - waited);
+  } finally {
+    background?.close();
   }
   await loadingTask.destroy();
 
@@ -430,7 +454,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
       const pageElements = elements.filter((el) => el.pageIndex === i);
       const counted = count.page(i + 1, pageElements.length);
       const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
-      await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
+      await buildImageOnlyPage(newDoc, /** @type {Uint8Array} */ (page.jpeg), page.width, page.height);
       counted.done();
       trace?.page(i + 1);
     }

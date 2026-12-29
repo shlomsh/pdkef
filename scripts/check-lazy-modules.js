@@ -89,6 +89,7 @@ const LAZY_ONLY = [
     why: 'Scan\'s warp, filters, edge guess (SCAN-01) and live camera (SCAN-08): nothing loads them until a photo is in or Start scanning (MEM-44)',
     reachableFrom: ['scan-to-pdf'],
   },
+  { chunk: /^jpeg\.worker-/, why: "Redact's JPEG worker (PDK-249): a save with two covered pages or more starts it", reachableFrom: ['redact'] },
   { chunk: /^page\.worker-/, why: "Scan's page worker (SCAN-21): the pipeline starts it once the first photo is in", reachableFrom: ['scan-to-pdf'] },
   { chunk: /^highlight-late\./, why: "Highlight's late code, the rough.js pencil outline loaded on the first open mark among it (READ-13, MEM-44)", reachableFrom: ['highlight-pdf'] },
   { chunk: /^editor-late\./, why: 'the editors\' late code: rough.js and its pencil hatch (READ-13, READ-14), the PDF writers (MEM-44)', reachableFrom: ['highlight-pdf', 'sign', 'redact'] },

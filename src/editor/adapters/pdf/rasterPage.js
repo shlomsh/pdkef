@@ -42,42 +42,60 @@ function bytesOfDataUrl(url) {
 }
 
 /**
- * Renders one pdf.js page to a canvas and encodes it as JPEG. `paint(ctx,
- * viewport)` runs after the page render and before encoding, so a caller can
- * draw over the picture.
- *
- * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
- * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void | Promise<void> }} [options]
- * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number, renderMs: number, encodeMs: number }>}
- *   width and height are the page's size in PDF points; renderMs is how long pdf.js took to draw it, encodeMs the JPEG encode.
+ * Whether the bytes are a JPEG: an over-limit or failed encode yields "data:,", never to be embedded as a page.
+ * @param {Uint8Array} bytes
  */
-export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
+export const isJpeg = (bytes) => bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8;
+
+/**
+ * A drawn page's JPEG, made here and now; throws when the browser gives none.
+ * toDataURL, not toBlob: Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s
+ * for some, so on a busy computer every page of a download waited that long.
+ * @param {HTMLCanvasElement} canvas
+ */
+export function encodeJpeg(canvas) {
+  const jpeg = bytesOfDataUrl(canvas.toDataURL('image/jpeg', RASTER_JPEG_QUALITY));
+  if (!isJpeg(jpeg)) throw new Error('The page picture came back empty.');
+  return jpeg;
+}
+
+/**
+ * Renders one pdf.js page to a canvas, over which `paint` may draw, and returns what `make` makes of it.
+ *
+ * @template T
+ * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
+ * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void | Promise<void>, make: (canvas: HTMLCanvasElement) => T }} options
+ * @returns {Promise<{ made: Awaited<T>, width: number, height: number, renderMs: number, makeMs: number }>}
+ *   width and height are the page's size in PDF points; renderMs is how long pdf.js took to draw it, makeMs how long `make` took.
+ */
+export async function drawPage(pdfjsPage, { paint, make }) {
   const unit = pdfjsPage.getViewport({ scale: 1 });
   const scale = rasterScaleFor(unit.width, unit.height);
   // Paper white behind the page: JPEG has no alpha, a transparent page would come out black.
   const renderStarted = performance.now();
   const canvas = await renderPageToCanvas(pdfjsPage, { scale, offscreen: true });
   const renderMs = performance.now() - renderStarted;
-  let jpeg;
-  let encodeMs;
   try {
     if (paint) await paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
-    // toDataURL, not toBlob: Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s
-    // for some, so on a busy computer every page of a download waited that long.
-    const encodeStarted = performance.now();
-    jpeg = bytesOfDataUrl(canvas.toDataURL('image/jpeg', RASTER_JPEG_QUALITY));
-    encodeMs = performance.now() - encodeStarted;
+    const makeStarted = performance.now();
+    const made = await make(canvas);
+    const makeMs = performance.now() - makeStarted;
+    const { width, height } = pageGeometryFromPdfJsPage(pdfjsPage);
+    return { made, width, height, renderMs, makeMs };
   } finally {
     // PDK-165: an export draws page after page; the full-size canvas is freed now, not at the next garbage collection.
     canvas.width = 0;
     canvas.height = 0;
   }
-  // An over-limit or failed encode yields "data:,"; never embed that as a page.
-  if (jpeg.length < 2 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
-    throw new Error('The page picture came back empty.');
-  }
-  const { width, height } = pageGeometryFromPdfJsPage(pdfjsPage);
-  return { jpeg, width, height, renderMs, encodeMs };
+}
+
+/**
+ * One pdf.js page as a JPEG, with the page's size in PDF points.
+ * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
+ */
+export async function rasterizePageToJpeg(pdfjsPage) {
+  const { made: jpeg, width, height } = await drawPage(pdfjsPage, { make: encodeJpeg });
+  return { jpeg, width, height };
 }
 
 /** Adds a page of the given size (points) holding only the JPEG, edge to edge.

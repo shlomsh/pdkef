@@ -10,6 +10,8 @@ import {
   MAX_CANVAS_AREA,
   MAX_CANVAS_SIDE,
   rasterScaleFor,
+  drawPage,
+  encodeJpeg,
   rasterizePageToJpeg,
 } from './rasterPage.js';
 
@@ -51,7 +53,7 @@ describe('rasterizePageToJpeg', () => {
     const render = vi.spyOn(page, 'render');
     const encode = observeEncode();
     const paint = vi.fn();
-    const out = await rasterizePageToJpeg(page, { paint });
+    const out = await drawPage(page, { paint, make: encodeJpeg });
     const at = (spy) => spy.mock.invocationCallOrder[0];
     expect(at(render)).toBeLessThan(at(paint));
     expect(at(paint)).toBeLessThan(at(encode));
@@ -59,7 +61,7 @@ describe('rasterizePageToJpeg', () => {
     // No options: Sign's picture rebuild keeps 2.5x / 0.95 (PDK-171).
     expect([RASTER_SCALE, RASTER_JPEG_QUALITY]).toEqual([2.5, 0.95]);
     expect(encode).toHaveBeenCalledWith('image/jpeg', RASTER_JPEG_QUALITY);
-    const bytes = Array.from(out.jpeg);
+    const bytes = Array.from(out.made);
     expect(bytes.slice(0, 3)).toEqual([0xff, 0xd8, 0xff]);
     expect(bytes.slice(-2)).toEqual([0xff, 0xd9]);
     expect([out.width, out.height]).toEqual([100, 200]);
@@ -90,7 +92,7 @@ describe('rasterizePageToJpeg', () => {
     const paint = (_ctx, viewport, canvas) => painted.push({ scale: viewport.scale, width: canvas.width, height: canvas.height });
     const page = await pageOf(10000, 10000);
     const getViewport = vi.spyOn(page, 'getViewport');
-    await rasterizePageToJpeg(page, { paint });
+    await drawPage(page, { paint, make: encodeJpeg });
     const [{ width, height, scale }] = painted;
     expect(width * height).toBeLessThanOrEqual(MAX_CANVAS_AREA);
     expect(Math.max(width, height)).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
@@ -111,7 +113,7 @@ describe('rasterizePageToJpeg', () => {
     const paint = () => {
       throw new Error('paint failed');
     };
-    await expect(rasterizePageToJpeg(await pageOf(100, 200), { paint })).rejects.toThrow('paint failed');
+    await expect(drawPage(await pageOf(100, 200), { paint, make: encodeJpeg })).rejects.toThrow('paint failed');
     const canvases = create.mock.results.map((r) => r.value).filter((el) => el.tagName === 'CANVAS');
     expect(canvases.map((c) => [c.width, c.height])).toEqual([[0, 0]]);
   });

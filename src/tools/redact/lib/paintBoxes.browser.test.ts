@@ -4,6 +4,7 @@ import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { backgroundJpegs } from './backgroundJpegs.ts';
 import { blurPixels } from './blurPixels.ts';
 import { checkBoxesFromElements } from './check/checkBoxes.ts';
 import { runSavedFileCheck } from './check/runCheck.ts';
@@ -164,5 +165,43 @@ describe('paintBoxes', () => {
     expect(await waits(() => runSavedFileCheck(check)), 'the check, from the JPEG').toEqual([]);
     expect(await waits(() => runSavedFileCheck({ ...check, decodePicture: async () => null })), 'the check, drawn by pdf.js').toEqual([]);
     await task.destroy();
+
+    // With several covered pages the JPEGs are made in a worker while the next page is drawn. The file is the one made without it.
+    const many = await PDFDocument.create();
+    for (let i = 0; i < 12; i += 1) many.addPage([W, H]).drawText(`Dana Levi ${i}`, { x: 60, y: 700, size: 20 });
+    const long = new Blob([await many.save() as Uint8Array<ArrayBuffer>]);
+    const longMarks = Array.from({ length: 12 }, (_, pageIndex) => ({ ...marks[1], id: `b${pageIndex}`, pageIndex }));
+    const save = async () => {
+      const here = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+      const saved = await redactPdf(long, longMarks as never);
+      const encodedHere = here.mock.calls.length;
+      here.mockRestore();
+      return { bytes: new Uint8Array(await saved.blob.arrayBuffer()), encodedHere };
+    };
+    const Offscreen = globalThis.OffscreenCanvas;
+    Reflect.deleteProperty(globalThis, 'OffscreenCanvas');
+    const without = await save();
+    globalThis.OffscreenCanvas = Offscreen;
+    expect(without.encodedHere).toBe(12);
+    // Loaded once here, so the save's own worker is ready within its first pages.
+    const warm = backgroundJpegs()!;
+    await vi.waitFor(async () => expect(await warm.takes(1, 1)).toBe(true));
+    warm.close();
+    const withWorker = await save();
+    expect(withWorker.encodedHere).toBeLessThan(12);
+    expect(withWorker.bytes).toEqual(without.bytes);
+
+    // A worker that gives a page back: the page is drawn again, and the file is still the same.
+    const post = Worker.prototype.postMessage;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real page makes the worker fail, so a real one is sent a size that does not fit its pixels
+    const broken = vi.spyOn(Worker.prototype, 'postMessage').mockImplementation(function broke(this: Worker, message: unknown, ...rest: unknown[]) {
+      return Reflect.apply(post, this, [message !== null && typeof message === 'object' && 'pixels' in message ? { ...message, width: 1 } : message, ...rest]);
+    });
+    const afterFailure = await save();
+    const handedOver = broken.mock.calls.filter(([message]) => message !== null && typeof message === 'object' && 'pixels' in message).length;
+    broken.mockRestore();
+    expect(handedOver).toBeGreaterThan(0);
+    expect(afterFailure.encodedHere).toBe(12);
+    expect(afterFailure.bytes).toEqual(without.bytes);
   });
 });
