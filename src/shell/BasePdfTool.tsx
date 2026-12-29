@@ -12,7 +12,7 @@ import { useOldBrowser } from './useOldBrowser.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { droppedFolderFailed } from './droppedFolderFailed.ts';
-import { useRunLifecycle } from './useRunLifecycle.ts';
+import { useRunLifecycle, type RunSize } from './useRunLifecycle.ts';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
@@ -126,6 +126,8 @@ interface BasePdfToolProps {
     /** The tool this page is, for its page view (DEBT-58), when `tool` is only known later
      * (Unlock/Protect learn theirs from the file). Defaults to `tool`. */
     pageTool?: AnalyticsTool;
+    /** How big the run is, for the report of one that stalls. Without it, the size of `identity.file`. */
+    size?: RunSize;
   };
   owns?: {
     shell?: boolean;
@@ -212,7 +214,7 @@ function BasePdfTool({
 
   useFileAccepted({ analyticsTool, hasFiles, file, multiple });
 
-  useRunLifecycle(analyticsTool, analyticsStatus, identity?.file?.size);
+  useRunLifecycle(analyticsTool, analyticsStatus, analytics?.size ?? (identity?.file ? { bytes: identity.file.size } : undefined));
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasFiles && fileInputRef.current) {

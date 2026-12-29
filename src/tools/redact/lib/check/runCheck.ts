@@ -27,6 +27,7 @@ import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
 import type { MeasureText } from '../find/matchBoxes.ts';
 import { buildPageText } from '../find/pageText.ts';
 import type { TextItemLike } from '../find/types.ts';
+import type { CheckPart } from '../exportTrace.ts';
 import { checkSavedFile } from './checkSavedFile.ts';
 import { coveredTerms } from './coveredTerms.ts';
 import { uniqueTerms } from './deletedTerms.ts';
@@ -150,6 +151,7 @@ async function checkCopy({
   picturePages,
   measure,
   onProgress,
+  onPart,
 }: {
   originalDoc: PDFDocumentProxy;
   savedBytes: Uint8Array;
@@ -163,8 +165,16 @@ async function checkCopy({
   measure?: MeasureText;
   /** PDK-179: the share of the check done, 0..1, so the wait before a download shows a percent. */
   onProgress?: (fraction: number) => void;
+  /** PDK-249: how long each part took, so a slow save says where in the check the time went. */
+  onPart?: (part: CheckPart, ms: number) => void;
 }, at: CheckAt): Promise<CheckOutcome> {
   const pdfjs = await getPdfjs();
+  let partStarted = performance.now();
+  const took = (part: CheckPart) => {
+    const now = performance.now();
+    onPart?.(part, now - partStarted);
+    partStarted = now;
+  };
 
   // One step per original page, per saved page, per page with a solid box, and one at the end.
   let done = 0;
@@ -205,6 +215,7 @@ async function checkCopy({
     else unreadCovered.push(pageIndex);
   }
 
+  took('check_original');
   delete at.page;
   at.stage = 'open_saved';
   const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
@@ -226,6 +237,7 @@ async function checkCopy({
       step();
     }
 
+    took('check_saved');
     delete at.page;
     at.stage = 'match_terms';
     const context = { original, boxes, saved, measure };
@@ -244,8 +256,12 @@ async function checkCopy({
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages, savedBytes.byteLength);
+    at.stage = 'match';
+    const found = checkSavedFile({ ...context, terms });
+    took('check_match');
     at.stage = 'sight';
-    const results = await withHolds(pdfjs, savedDoc, context, checkSavedFile({ ...context, terms }), savedBytes.byteLength);
+    const results = await withHolds(pdfjs, savedDoc, context, found, savedBytes.byteLength);
+    took('check_sight');
     step();
     const unread: UnreadParts = { structure: structure === null, unusedParts: saved.unusedPartsUnread === true, coveredWords: unreadCovered };
     const readAll = !unread.structure && !unread.unusedParts && unreadCovered.length === 0;

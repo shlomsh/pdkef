@@ -20,12 +20,12 @@ import { laterRevisionLostPages } from '../../../../test/support/pdfPageTreeFixt
 const blackout = (pageIndex: number, row: number, width?: number): CheckBox => ({ pageIndex, type: 'blackout', ...boxAroundLine(row, width) });
 
 /** Builds the original and the saved file, runs the real check, and closes the original again. */
-async function run(original: PageSpec[], saved: PageSpec[], rest: { onProgress?: (fraction: number) => void; boxes?: CheckBox[]; extraTerms?: CheckTerm[]; picturePages?: number[]; savedTitle?: string; originalTitle?: string; measure?: never } = {}) {
+async function run(original: PageSpec[], saved: PageSpec[], rest: { onProgress?: (fraction: number) => void; boxes?: CheckBox[]; extraTerms?: CheckTerm[]; picturePages?: number[]; savedTitle?: string; originalTitle?: string; measure?: never; onPart?: (part: string, ms: number) => void } = {}) {
   const originalBytes = await buildPdf(original, { title: rest.originalTitle });
   const savedBytes = await buildPdf(saved, { title: rest.savedTitle });
   const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);
   try {
-    return await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: rest.boxes ?? [], extraTerms: rest.extraTerms ?? [], picturePages: rest.picturePages ?? [], measure: rest.measure, onProgress: rest.onProgress });
+    return await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: rest.boxes ?? [], extraTerms: rest.extraTerms ?? [], picturePages: rest.picturePages ?? [], measure: rest.measure, onProgress: rest.onProgress, onPart: rest.onPart });
   } finally {
     await close();
   }
@@ -34,6 +34,12 @@ async function run(original: PageSpec[], saved: PageSpec[], rest: { onProgress?:
 const SECRET: PageSpec = { lines: ['Secret Alpha'] };
 
 describe('runSavedFileCheck', () => {
+  it('says how long each part of the check took, for the report of a slow save', async () => {
+    const parts: string[] = [];
+    await run([SECRET], [{}], { boxes: [blackout(0, 0)], onPart: (part, ms) => { expect(ms).toBeGreaterThanOrEqual(0); parts.push(part); } });
+    expect([...new Set(parts)]).toEqual(['check_original', 'check_saved', 'check_match', 'check_sight']);
+  });
+
   it('reports the share done as it goes: never backwards, within 0..1, ending at 1 (PDK-179)', async () => {
     const seen: number[] = [];
     await run([SECRET, SECRET], [{}, {}], { boxes: [blackout(0, 0), blackout(1, 0)], onProgress: (fraction) => seen.push(fraction) });
@@ -212,6 +218,12 @@ describe('runSavedFileCheck', () => {
     } finally {
       await close();
     }
+  });
+
+  it('names the matching as the stage when matching throws', async () => {
+    const finder = () => { throw new Error('matching failed'); };
+    await expect(run([SECRET], [SECRET], { extraTerms: [{ label: 'Secret', source: 'deleted', finder }] }))
+      .rejects.toMatchObject({ name: expect.stringMatching(/^RedactCheck/), facts: { stage: 'match' } });
   });
 
   it('still throws when the original fails for another reason, naming the stage', async () => {

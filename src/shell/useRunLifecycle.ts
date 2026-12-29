@@ -2,15 +2,17 @@ import { useEffect, useRef } from 'preact/hooks';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { reportSavedFileChecks } from '#lib/telemetry/swFileCheckReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
-import { known } from '#lib/telemetry/failed.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
+
+/** How big a run is, as far as its tool knows. */
+export type RunSize = { bytes?: number; pages?: number; files?: number };
 
 /** A run still processing after a minute. */
 class ToolRunStalled extends DocumentError {
   declare readonly limitMs: number;
 
-  constructor({ limitMs, bytes, tool, status }: { limitMs: number; bytes: number | 'unknown'; tool: string; status: string }) {
-    super('ToolRunStalled', 'a tool run is taking longer than expected', { bytes, pages: 'unknown', tool, status }, { limitMs });
+  constructor({ limitMs, size, tool, status }: { limitMs: number; size?: RunSize; tool: string; status: string }) {
+    super('ToolRunStalled', 'a tool run is taking longer than expected', { bytes: 'unknown', pages: 'unknown', ...size, tool, status }, { limitMs });
   }
 }
 
@@ -24,13 +26,13 @@ const isRunning = (status: string | undefined) => status === 'processing' || sta
  * 'done' is a result only when it ends a run. After a Download the tap stays 'done', so a failed rebuild that
  * is built again reads error, then 'done' with nothing delivered (PDK-232).
  */
-export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined, fileBytes?: number): void {
+export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined, size?: RunSize): void {
   const previousStatusRef = useRef<string | undefined>(undefined);
-  const runRef = useRef({ tool: '', status: '', bytes: fileBytes });
-  runRef.current = { tool: analyticsTool ?? '', status: analyticsStatus ?? '', bytes: fileBytes };
+  const runRef = useRef({ tool: '', status: '', size });
+  runRef.current = { tool: analyticsTool ?? '', status: analyticsStatus ?? '', size };
   const stall = useStallWatch('pdf_tool_run', 'stall_run', () => {
-    const { tool, status, bytes } = runRef.current;
-    return new ToolRunStalled({ limitMs: 60_000, tool, status, bytes: known(bytes) });
+    const { tool, status, size } = runRef.current;
+    return new ToolRunStalled({ limitMs: 60_000, tool, status, size });
   });
   useEffect(() => {
     void reportSavedFileChecks(); // reason: evidence only, it catches its own errors and never rejects

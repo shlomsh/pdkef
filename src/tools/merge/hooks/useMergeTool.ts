@@ -29,7 +29,7 @@ import { useLockedProbe } from './useLockedProbe.ts';
 import { useLazySurfaces, useRestoreSettling, type LazySurfaceOptions } from './useDraftSurface.ts';
 import { useMergeLifecycle } from './useMergeLifecycle.ts';
 import { useMergeHandlers } from './useMergeHandlers.ts';
-import { draftStatusLabelOf, failedFileOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
+import { draftStatusLabelOf, failedFileOf, runSizeOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
 import type MergeHints from '../components/MergeHints.tsx';
 import type { MergeWorkspaceProps } from '../components/MergeWorkspace.tsx';
 import type { MergeDraftPersistenceProps } from '../components/MergeDraftPersistence.tsx';
@@ -207,7 +207,7 @@ export function useMergeTool({
       // A file flagged by inspection (encrypted, unreadable) is the person's file,
       // not a failed operation; a failure of the merge run itself, which
       // usePreparedMerge reports, still counts.
-      analytics: { tool: 'merge', status: prepared.status === 'error' ? 'error' : tap },
+      analytics: { tool: 'merge', status: prepared.status === 'error' ? 'error' : tap, size: runSizeOf(entries, outputCount) },
       owns: { rating: true },
       // Direction A wave 2 (Shlomi): with the add bar gone, dropping
       // anywhere on the page is the only invitation left, so the
