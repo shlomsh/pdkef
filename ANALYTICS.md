@@ -64,7 +64,7 @@ built files, a scrubbed message); a dropped report is a count only.
 An error our own code raises (a time limit, a stall, a file a library cannot parse) also carries a few
 technical facts that say why: limits and elapsed times, counts, phases, whether the tab was hidden, and
 code-shaped labels. A file's size and its page count go only as bands, never exact: size under 1 MB,
-under 10 MB, under 25 MB, under 50 MB or over 50 MB, and pages 0, 1, 2-10, 11-50, 51-200 or over 200. They go on
+under 10 MB, under 25 MB, under 50 MB or over 50 MB, and pages 0, 1, 2-10, 11-20, 21-30, 31-40, 41-50, 51-200 or over 200. They go on
 error reports only, never on the lifecycle events. Facts never carry document content, a file name or
 anything a person typed.
 
@@ -224,3 +224,4 @@ additions if their question remains unanswered:
 | 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events, and no Vercel page views. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |
 | 2026-12-27 | Offline events are held for 7 days instead of 24 hours; one dated in the future or older is never sent. Each send carries its send time, so a wrong device clock is corrected on arrival. A star rating tapped offline is kept and sent too. | A day lost longer offline spells, and device clocks set ahead put events in the future. |
 | 2026-12-27 | Add `offline_dead_end` (PDK-287): an offline request for a page the device does not have, with what the person got, the page as a tool, `home` or `other`, and the build. | Offline, the worker answered with the home page or the browser's error and no page code ran, so we never learned that the offline copy fell short. No address or query is sent. |
+| 2026-12-29 | The 11-50 band for page counts and file counts splits into 11-20, 21-30, 31-40 and 41-50. | A 27-second Redact save on 11 to 50 covered pages could not say whether it was near 11 or 50, and that changes the cost several times over. Older builds keep sending `11_50`, so a comparison across this date adds the four new bands together and keeps `11_50` with them. |

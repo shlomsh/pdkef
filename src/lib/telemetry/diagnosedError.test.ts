@@ -23,7 +23,7 @@ describe('DiagnosedError', () => {
   it('names the error and puts the facts in its message, in the order given', () => {
     const error = new Sample('StepStalled', 'stall_run did not finish', { limit_ms: 60000, elapsed_ms: 63210, pages: 12 });
     expect(error.name).toBe('StepStalled');
-    expect(error.message).toBe('stall_run did not finish: limit_ms=60000 elapsed_ms=63210 pages=11_50');
+    expect(error.message).toBe('stall_run did not finish: limit_ms=60000 elapsed_ms=63210 pages=11_20');
     expect(error).toBeInstanceOf(Error);
   });
 
