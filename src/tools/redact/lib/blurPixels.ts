@@ -17,7 +17,7 @@
  * The picture is opaque going in and stays opaque.
  */
 export function blurPixels(picture: Picture, radius: number): void {
-  const cell = cellFor(radius);
+  const cell = Math.max(1, Math.floor(radius / CELLS_PER_RADIUS));
   if (cell === 1) { blurEveryPixel(picture, radius); return; }
   const small = shrink(picture, cell);
   blurEveryPixel(small, radius / cell);
@@ -31,49 +31,6 @@ type Picture = Pick<ImageData, 'data' | 'width' | 'height'>;
  * picture came back as a faint ripple (up to 9 levels of 255) that the full-size blur had removed.
  */
 const CELLS_PER_RADIUS = 8;
-
-/** How many pixels of the picture, each way, one pixel of the smaller picture stands for. */
-function cellFor(radius: number): number {
-  return Math.max(1, Math.floor(radius / CELLS_PER_RADIUS));
-}
-
-type Area = { x: number; y: number; w: number; h: number };
-
-/**
- * Which marks can have their blur worked out once, over one area holding them all. Only marks next to each other in
- * painting order, of one radius, and only where that is less to blur than each on its own and no larger than `limit`
- * pixels. A wide blur is never shared: its smaller picture's squares start at the area's corner, so a mark's pixels
- * would depend on its neighbours.
- */
-export function shareBlurs<Mark extends Area & { radius: number }>(marks: readonly Mark[], limit: number): { area: Area; radius: number; marks: Mark[] }[] {
-  const groups: { area: Area; radius: number; marks: Mark[] }[] = [];
-  for (const mark of marks) {
-    const group = groups.at(-1);
-    if (group && group.radius === mark.radius && cellFor(mark.radius) === 1) {
-      const area = around(group.area, mark);
-      const together = toBlur(area, mark.radius);
-      if (together <= limit && together <= toBlur(group.area, mark.radius) + toBlur(mark, mark.radius)) {
-        group.area = area;
-        group.marks.push(mark);
-        continue;
-      }
-    }
-    groups.push({ area: mark, radius: mark.radius, marks: [mark] });
-  }
-  return groups;
-}
-
-/** The smallest area holding both. */
-function around(a: Area, b: Area): Area {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-}
-
-/** About how many pixels blurring an area takes: the area and the margin a blur draws from. */
-function toBlur({ w, h }: Area, radius: number): number {
-  return (w + 6 * radius) * (h + 6 * radius);
-}
 
 function blurEveryPixel({ data, width, height }: Picture, radius: number): void {
   const other = new Uint8ClampedArray(data.length);

@@ -17,7 +17,7 @@ import { copyKeptPages } from '#editor/adapters/pdf/keptPages.ts';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
-import { blurPixels, shareBlurs } from './blurPixels.ts';
+import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
@@ -37,9 +37,8 @@ import { withPage } from './withPage.ts';
  * Builds a blurred copy of one box's source region, opaque even where the
  * blur reaches past the page edge.
  *
- * The radius depends on the box's own height (see blurStrength.ts), so a
- * blurred canvas serves only marks of one radius lying together (shareBlurs),
- * never a whole page. The
+ * The radius depends on the box's own height (see blurStrength.ts), so each
+ * box needs its own blurred canvas rather than one shared per-page blur. The
  * source rect is grown by a margin on every side because a blur needs
  * surrounding pixels to draw from; without the margin the box's edges would
  * ignore what lies beside them. The temp canvas is filled opaque white before
@@ -248,17 +247,14 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace
     const readStarted = performance.now();
     /** @type {CanvasRenderingContext2D} */ (source.getContext('2d', { willReadFrequently: true })).drawImage(canvas, 0, 0);
     trace?.pixelsRead(performance.now() - readStarted);
-    const marks = blurs.map((mark) => ({ ...mark, radius: blurRadiusPx(mark.instruction.element.strength, mark.stroke ? mark.stroke.diameter : mark.h, scale) }));
-    // A shared canvas is held beside the page and its copy, so it stays well under the page's size.
-    for (const { area, radius, marks: together } of shareBlurs(marks, (canvas.width * canvas.height) / 4)) {
-      const blur = buildBoxBlur(source, area.x, area.y, area.w, area.h, radius, trace);
-      for (const { instruction, stroke, x, y, w, h } of together) {
-        if (stroke) {
-          const piece = cutStroke(blur, stroke);
-          ctx.drawImage(piece, x, y);
-          releaseCanvas(piece);
-          continue;
-        }
+    for (const { instruction, stroke, x, y, w, h } of blurs) {
+      const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
+      const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
+      if (stroke) {
+        const piece = cutStroke(blur, stroke);
+        ctx.drawImage(piece, x, y);
+        releaseCanvas(piece);
+      } else {
         ctx.save();
         if (instruction.element.roundEnds) {
           traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);

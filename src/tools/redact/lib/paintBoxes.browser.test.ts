@@ -4,13 +4,10 @@ import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { blurPixels } from './blurPixels.ts';
 import { paintBoxes } from './redact.js';
 
-// What a blur saves: compared with each mark cut out and blurred on its own, which is how the save worked
-// before marks shared blur work. Blackout first, every blur from the same copy of the page, no canvas `filter`.
+// What a blur saves: compared with each mark cut out of the page and blurred here, step by step. Blackout first, every blur from the same copy of the page, no canvas `filter`.
 
 const W = 600;
 const H = 800;
-/** Levels of 255. Marks blurred on their own save the same bytes; a shared blur differs by rounding and sub-pixel sampling. */
-const MAX_DIFFERENCE = 2;
 
 type Mark = { id: string; pageIndex: 0; type: 'blackout' | 'blur' | 'blurStroke'; left: number; top: number; width: number; height: number; strength?: number; color?: string; sizePt?: number; points?: [number, number][] };
 
@@ -123,7 +120,7 @@ describe('paintBoxes', () => {
       const [want, got] = [eachAlone(seed, marks, scale), painted(seed, marks, scale)];
       for (let i = 0; i < want.length; i += 1) worst = Math.max(worst, Math.abs(want[i] - got[i]));
     }
-    expect(worst).toBeLessThanOrEqual(MAX_DIFFERENCE);
+    expect(worst).toBe(0);
   });
 
   // On a graphics card every read of a canvas kept there waits for the card.
