@@ -254,8 +254,7 @@ async function checkCopy({
         step();
       }
     } finally {
-      // Left over only when a page above threw.
-      void ahead?.decoded.then((picture) => picture?.close?.());
+      void ahead?.decoded.then((picture) => picture?.close?.()); // reason: left over only when a page above threw, and a failed decode is already null
     }
 
     took('check_saved');
