@@ -357,13 +357,23 @@ describe('useEditorDraftPersistence - HERO-02 hand-off marker', () => {
     expect(root.hasAttribute('data-handoff-pending')).toBe(false);
   });
 
-  it('releases at once when there is nothing to take', async () => {
+  it('releases at once when there is nothing to take, and reports the file that did not arrive', async () => {
+    vi.mocked(errorReport.reportError).mockClear();
     sessionStorage.setItem('pdkef:handoff-pending:sign', '1');
     const props = baseProps({ tool: 'sign' });
     mount(props);
     await waitUntil(() => !root.hasAttribute('data-handoff-pending'));
     expect(root.hasAttribute('data-handoff-pending')).toBe(false);
     expect(sessionStorage.getItem('pdkef:handoff-pending:sign')).toBeNull();
+    expect(vi.mocked(errorReport.reportError).mock.calls).toEqual([['handoff', expect.objectContaining({ name: 'HandoffArrivedEmpty', facts: { op: 'read', bytes: 'unknown', tool: 'sign' } }), 'handoff_intake']]);
+  });
+
+  it('reports nothing when no file was sent here', async () => {
+    vi.mocked(errorReport.reportError).mockClear();
+    root.removeAttribute('data-handoff-pending');
+    mount(baseProps({ tool: 'sign' }));
+    await restoreSettled();
+    expect(errorReport.reportError).not.toHaveBeenCalled();
   });
 
   it('keeps the record and the marker until the PDF is in recents (reload-safe, 2026-11-12)', async () => {
