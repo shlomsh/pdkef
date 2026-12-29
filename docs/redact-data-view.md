@@ -49,6 +49,25 @@ FROM (SELECT distinct_id AS person, toString(properties.document) AS doc, minIf(
 WHERE secs >= 0) ORDER BY tupleElement(row, 1)
 ```
 
+**How long do the slowest saves take?** The 90th percentile wait in seconds, from `tool_operation_started` to `tool_result_ready` of one page load, over 90 days:
+each day alone, and the last 7 days together. A day has about 60 saves, so a few heavy documents move it; read the 7-day line. Time in a background tab is
+inside the wait. Indonesia and Turkey are left out, as in PDK-249. The flat line is 7 to 21 December, before the slowdown. When a release that can change save times
+goes live, mark it with an annotation on this chart (insight 8689007). Old tabs keep old builds alive, so judge a release by `build` as well.
+It is drawn from December: a few very slow saves in November flattened the rest.
+
+```sql
+SELECT day, round(quantileIf(0.9)(wait, days_later = 0), 1) AS that_day, round(quantile(0.9)(wait), 1) AS last_7_days, countIf(days_later = 0) AS saves
+FROM (SELECT toDate(ready) + toIntervalDay(days_later) AS day, days_later, wait
+  FROM (SELECT timestamp AS ready, event, lagInFrame(event) OVER w AS previous, dateDiff('millisecond', lagInFrame(timestamp) OVER w, timestamp) / 1000 AS wait,
+      arrayJoin([0, 1, 2, 3, 4, 5, 6]) AS days_later
+    FROM events WHERE event IN ('tool_operation_started', 'tool_result_ready') AND {filters} AND properties.spike IS NULL
+      AND position(toString(properties.$current_url), 'https://pdkef.com/') = 1 AND position(toString(properties.$pathname), '/redact/') > 0
+      AND toString(properties.$geoip_country_code) NOT IN ('ID', 'TR')
+    WINDOW w AS (PARTITION BY distinct_id ORDER BY timestamp, event ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))
+  WHERE event = 'tool_result_ready' AND previous = 'tool_operation_started')
+WHERE day <= today() AND day >= toDate('2026-12-01') GROUP BY day ORDER BY day LIMIT 1000
+```
+
 **Slow, or gave up**, by the clock. Documents opened over 7 days ago.
 
 ```sql
