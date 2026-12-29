@@ -46,7 +46,11 @@ export default function useFinishStrip(finishPhase: FinishPhase, documentRevisio
     showStrip,
     downloadConfirmed,
     underToolbar: underToolbar || followingFixRef.current,
-    startedInToolbar: () => setUnderToolbar(true),
+    /** Said by every press that may start a save: its progress shows where the person pressed. */
+    startedIn: (place: 'toolbar' | 'page') => {
+      followingFixRef.current = false;
+      setUnderToolbar(place === 'toolbar');
+    },
     closeStrip: () => setStripOpen(false),
     /** Fix it was pressed on a hold: if the strip shows it, the strip comes back with the result. */
     followFix: () => { followingFixRef.current = stripOpen; },

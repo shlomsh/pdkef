@@ -49,7 +49,7 @@ function makeFinish(over: Record<string, unknown> = {}) {
   // forced: the finish hook owns a timer and Drive state; the toolbar reads only these fields
   return {
     drive: { available: false, state: 'idle', link: null, save: vi.fn() },
-    finishFacts: facts(), showStrip: false, showSaving: false, startedInToolbar: vi.fn(), downloadConfirmed: false,
+    finishFacts: facts(), showStrip: false, showSaving: false, startedIn: vi.fn(), downloadConfirmed: false,
     closeStrip: vi.fn(), handleToolbarDownload: vi.fn(), downloaded: false,
     ...over,
   } as unknown as RedactFinishState & { closeStrip: ReturnType<typeof vi.fn>; handleToolbarDownload: ReturnType<typeof vi.fn> };

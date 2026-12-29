@@ -57,14 +57,14 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{
         download: first({ action: 'download', at: 'toolbar' }, finish.handleToolbarDownload),
-        prepareShare: first({ action: 'share', at: 'toolbar' }, () => { finish.startedInToolbar(); void exp.handleSavePdf('share'); } /* reason: exportRedacted catches and reports its own failure */),
+        prepareShare: first({ action: 'share', at: 'toolbar' }, () => { finish.startedIn('toolbar'); void exp.handleSavePdf('share'); } /* reason: exportRedacted catches and reports its own failure */),
         share: exp.handleSharePdf,
         canShare: exp.canSharePdf,
         shareReady: exp.shareReady,
         exporting: isSaving(state.save),
         downloadConfirmed: finish.downloadConfirmed,
         // A new menu when the question comes: the open one would hang over it.
-        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, (...args: Parameters<typeof drive.save>) => { finish.startedInToolbar(); return drive.save(...args); }) }} />,
+        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, (...args: Parameters<typeof drive.save>) => { finish.startedIn('toolbar'); return drive.save(...args); }) }} />,
         left,
       }}
       history={{ entries: state.edits.history.past, undo: editing.undoLast, redo: editing.redoLast, canRedo: canRedoOf(state) }}
@@ -139,7 +139,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             facts={facts}
             handoffBusy={exp.handoffBusy}
             handoffFailed={state.handoffFailed}
-            onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
+            onHandoff={(tool) => { finish.startedIn('toolbar'); void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
             onClose={finish.closeStrip}
             picture={exp.picture}
           />

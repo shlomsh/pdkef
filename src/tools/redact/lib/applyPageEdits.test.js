@@ -118,8 +118,8 @@ describe('applyPageEdits', () => {
     await applyPageEdits(TWO_PAGES, [...twoPageDeletions, box], (p, detail) => seen.push([p, detail?.step]));
     const share = deleteWork(twoPageDeletions) / (deleteWork(twoPageDeletions) + drawWork([box]));
     // The real deletion pass reports each of its two pages.
-    expect(seen.slice(0, 2)).toEqual([[share / 2, 'delete'], [share, 'delete']]);
-    const rest = seen.slice(2).map(([p]) => p);
+    expect(seen.slice(0, 3)).toEqual([[0, 'delete'], [share / 2, 'delete'], [share, 'write']]);
+    const rest = seen.slice(3).map(([p]) => p);
     expect(rest).toEqual([...rest].sort((x, y) => x - y));
     expect(rest[0]).toBeGreaterThanOrEqual(share);
     expect(rest.at(-1)).toBe(1);
@@ -128,7 +128,7 @@ describe('applyPageEdits', () => {
   it('forwards progress unscaled when only one phase runs', async () => {
     const calls = [];
     await applyPageEdits(SOURCE, [deletion], (p) => calls.push(p));
-    expect(calls).toEqual([1]);
+    expect(calls).toEqual([0, 1]);
   });
 
   it('still delegates to redactPdf when there is nothing to apply', async () => {

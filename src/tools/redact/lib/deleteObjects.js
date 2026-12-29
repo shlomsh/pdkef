@@ -91,6 +91,7 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   let missed = 0;
   for (const [step, pageIndex] of pageIndexes.entries()) {
     const page = doc.getPage(pageIndex);
+    onProgress?.(step / pageIndexes.length, { step: 'delete', page: pageIndex + 1 });
 
     // Map each deletion to the object it removes, read before the rewrite
     // splices a stream and its byte offsets stop matching `start`/`end`. A
@@ -110,9 +111,9 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
 
     missed += rewritePageContent(doc, page, spans, replaced);
     removeLinksOverDeleted(doc, page, deletedBoxes);
-
-    onProgress?.((step + 1) / pageIndexes.length, { step: 'delete', page: pageIndex + 1 });
   }
+
+  onProgress?.(1, { step: 'write' });
 
   if (missed > 0) {
     const bytes = 'byteLength' in file ? file.byteLength : file.size;

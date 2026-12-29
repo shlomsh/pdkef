@@ -292,12 +292,12 @@ describe('deleteObjectsFromPdf', () => {
     expect(doc.getPageCount()).toBe(1);
   });
 
-  it('reports progress once per affected page', async () => {
+  it('reports each affected page as it starts, then the writing', async () => {
     const source = await buildSample();
     const { objects } = await objectsOf(source);
     const calls = [];
-    await deleteObjectsFromPdf(source, [objects[0]], (p) => calls.push(p));
-    expect(calls).toEqual([1]);
+    await deleteObjectsFromPdf(source, [objects[0]], (p, detail) => calls.push([p, detail]));
+    expect(calls).toEqual([[0, { step: 'delete', page: 1 }], [1, { step: 'write' }]]);
   });
 });
 

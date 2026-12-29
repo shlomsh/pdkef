@@ -30,6 +30,8 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
   const { rows } = details;
   const { save } = state;
   const facts = finish.finishFacts;
+  /** A save pressed here shows its bar here. */
+  const here = <A extends unknown[]>(save: (...args: A) => void) => (...args: A) => { finish.startedIn('page'); save(...args); };
   return (
     <>
       <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} unavailable={state.document.picturesOnly} />
@@ -41,10 +43,10 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         facts={facts}
         canShare={exp.canSharePdf}
         shareReady={exp.shareReady}
-        onDownload={first({ action: 'download', at: 'page' }, exp.handleDownloadPdf)}
-        onPrepareShare={first({ action: 'share', at: 'page' }, () => void exp.handleSavePdf('share') /* reason: exportRedacted catches and reports its own failure */)}
+        onDownload={first({ action: 'download', at: 'page' }, here(exp.handleDownloadPdf))}
+        onPrepareShare={first({ action: 'share', at: 'page' }, here(() => void exp.handleSavePdf('share') /* reason: exportRedacted catches and reports its own failure */))}
         onShare={exp.handleSharePdf}
-        onHandoff={first({ action: 'handoff', at: 'page' }, (tool: RedactHandoffTarget) => void exp.requestHandoff(tool) /* reason: requestHandoff catches its own failure and shows the hand-off error */)}
+        onHandoff={first({ action: 'handoff', at: 'page' }, here((tool: RedactHandoffTarget) => void exp.requestHandoff(tool) /* reason: requestHandoff catches its own failure and shows the hand-off error */))}
         handoffBusy={exp.handoffBusy}
         handoffFailed={state.handoffFailed}
         picture={exp.picture}

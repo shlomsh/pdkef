@@ -38,7 +38,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   };
 
   const finishStrip = useFinishStrip(finishPhase, state.edits.documentRevision);
-  const { showStrip, downloadConfirmed, closeStrip, startedInToolbar } = finishStrip;
+  const { showStrip, downloadConfirmed, closeStrip, startedIn } = finishStrip;
   const handleToolbarDownload = () => {
     finishStrip.startToolbarSave();
     handleDownloadPdf();
@@ -52,7 +52,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   // The save's bar hangs where its result will: under the toolbar, for a save started there.
   const showSaving = isBusy(finishFacts) && finishStrip.underToolbar;
 
-  return { drive, finishFacts, showSaving, startedInToolbar, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
+  return { drive, finishFacts, showSaving, startedIn, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
 }
 
 export type RedactFinishState = ReturnType<typeof useRedactFinish>;
