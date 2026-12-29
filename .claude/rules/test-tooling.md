@@ -177,7 +177,7 @@ when all is docs since the commit it is serving (`scripts/live-commit.mjs`).
 A flaky failure is released by re-running the failed jobs, but only on the newest commit: a re-run cancels a newer run.
 The emergency way out is Force Promote on the deployment's page in Vercel.
 A deploy by hand (`npm run deploy:prod`) carries no GitHub commit, so its `ci-green` stays "running" for good: once CI
-is green on that commit, promote it. A push with no Vercel status on its commit after a few minutes was never built.
+is green on that commit, promote it. A push that `vercel ls` does not list was never built; the next push carries it.
 
 ## Flakes: read CI, then fix the cause (`npm run flakes`)
 
