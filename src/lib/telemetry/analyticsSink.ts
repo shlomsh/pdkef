@@ -3,7 +3,7 @@
  * by build-time variables. With either unset nothing is sent. Since PDK-149 it is the only place error
  * reports go: each as a count (area, step, type name, build) and as its exception event (frames in our own built
  * files, the scrubbed message, the error's pillar and facts); a dropped report as a count only. Ratings never do. The capture carries the event, a random id made for this page
- * load, the page's origin and path, and four coarse buckets (device class, browser family,
+ * load, the page's origin and path (on a Google Translate copy also the two-letter language asked for), and four coarse buckets (device class, browser family,
  * operating system, kind of referrer): no query, fragment, referrer address or user agent string.
  * Redact's document events go under a one-way hash instead, with the device class and operating system alone (documentTrail.ts).
  * An event made offline waits on the device for up to a week (`unsentEvents.ts`) and goes out when the page is
@@ -63,6 +63,8 @@ export function toCapture(event: SinkEvent, ctx: SinkContext) {
       $process_person_profile: false,
       $current_url: ctx.origin + ctx.pathname,
       $pathname: ctx.pathname,
+      // Only with "goog" before it (the translated copy's origin) and only letters: no other query text travels.
+      tl: /goog.*_tr_tl=([a-z]+)/.exec(ctx.origin + globalThis.location?.search)?.[1],
     },
   };
 }

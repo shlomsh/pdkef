@@ -10,19 +10,23 @@ import { redactImage } from '../lib/redactImage.ts';
 import { applyPageEdits } from '../lib/applyPageEdits.js';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { exportTrace } from '../lib/exportTrace.ts';
 import RedactPicturesDialog from '../components/RedactPicturesDialog.tsx';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { reportSlowSave } from '../lib/slowSave.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 vi.mock('../lib/redactImage.ts', { spy: true });
 vi.mock('../lib/applyPageEdits.js', { spy: true });
 vi.mock('../lib/buildRedactedFile.ts', { spy: true });
+vi.mock('../lib/exportTrace.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('../lib/slowSave.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 
@@ -392,6 +396,16 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
+  it('tells a slow save\'s report that a brushed blur is a blur, not only a boxed one', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: only what the trace is told matters here, so the build ends at once.
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(new Error('stop'));
+    vi.mocked(exportTrace).mockClear();
+    openPdf([{ id: 's1', type: 'blurStroke', pageIndex: 0, left: 10, top: 10, width: 20, height: 20, points: [[10, 10], [30, 30]], sizePt: 12 }]);
+    await act(async () => { api.handleDownloadPdf(); });
+    await failed();
+    expect(vi.mocked(exportTrace).mock.calls[0]![0]).toMatchObject({ blur: true });
+  });
+
   it('a save that runs out of memory says so, with the file size (PDK-163)', async () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real shortage of memory cannot be provoked in jsdom.
     vi.mocked(buildRedactedFile).mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
@@ -474,7 +488,8 @@ describe('useRedactExport progress (PDK-171)', () => {
       return new Blob(['%PDF-redacted'], { type: 'application/pdf' });
     });
     // PDK-179: the check that follows reports on the same ticker, per page too.
-    api.checkGate.check = async (_blob, onProgress) => {
+    api.checkGate.check = async (_blob, onProgress, onPart) => {
+      onPart?.('check_saved', 5);
       for (let i = 1; i <= 300; i++) onProgress(i / 300);
       return 'clean';
     };
@@ -484,5 +499,7 @@ describe('useRedactExport progress (PDK-171)', () => {
     // Start, saved, check started, delivered (and the colours read, when the build reports them): never one per page.
     expect(seen.length).toBeLessThan(8);
     expect(api.progress.get()).toBe(1);
+    // PDK-249: the check's own parts reach the slow-save report.
+    expect(vi.mocked(reportSlowSave).mock.lastCall?.[0].ms).toMatchObject({ check_saved: 5 });
   });
 });

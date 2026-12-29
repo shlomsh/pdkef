@@ -3,8 +3,11 @@ import { known } from '#lib/telemetry/failed.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
 
-/** A step of the build that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw`. */
-export type SaveStage = 'load' | 'open' | 'draw' | 'render' | 'pixels' | 'encode' | 'blur' | 'finish';
+/** A part of the saved-file check: reading the original, reading the copy, parsing both files for their details and the copy's structure and matching words, looking at the pages. */
+export type CheckPart = 'check_original' | 'check_saved' | 'check_match' | 'check_sight';
+
+/** A step of the save that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw`, a `CheckPart` of the check. */
+export type SaveStage = 'load' | 'open' | 'draw' | 'render' | 'pixels' | 'encode' | 'blur' | 'finish' | CheckPart;
 
 /** What one save measured about itself, in raw figures. */
 export type SaveTimings = {
@@ -43,6 +46,8 @@ export type ExportTrace = {
   encoded(ms: number): void;
   /** One box's pixels were blurred, in this many milliseconds (part of the drawing). */
   blurred(ms: number): void;
+  /** One part of the check of the copy took this many milliseconds. */
+  checked(part: CheckPart, ms: number): void;
   /** The build returned: the last step ends here. */
   built(): void;
   /** How long each step took, and what was saved; stops watching the tab. */
@@ -85,6 +90,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
     pixelsRead(ms) { add('pixels', ms); },
     encoded(ms) { add('encode', ms); },
     blurred(ms) { add('blur', ms); },
+    checked(part, ms) { add(part, ms); },
     built() { endStep(); building = false; },
     close,
     timings() {

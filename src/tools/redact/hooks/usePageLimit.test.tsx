@@ -117,6 +117,18 @@ describe('usePageLimit', () => {
       for (const [key, value] of Object.entries(left)) sessionStorage.setItem(key, value as string);
     };
 
+    it('says how the page was loaded', () => {
+      show();
+      killed();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigation entry.
+      vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'back_forward' } as unknown as PerformanceEntry]);
+      const reported: Error[] = [];
+      const stop = onReportedError((error) => reported.push(error as Error));
+      show();
+      stop();
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ nav: 'back_forward' });
+    });
+
     it('counts once, on the next visit', () => {
       show();
       killed();

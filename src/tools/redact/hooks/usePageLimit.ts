@@ -11,6 +11,9 @@ const ONE_CAUSE_MS = 10_000;
 /** Kept in the tab while a file is open and on screen. Still there when the tab loads again: the browser killed it. */
 const WORKING_KEY = 'pdf-toolkit:redact-working:v1';
 
+/** How this page was loaded: a killed tab comes back as a `reload`, a tab copied with its note does not. */
+const loadedAs = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? 'unknown';
+
 /** The browser killed the tab with a file open; the name says whether a save was running. */
 class RedactTabKilled extends DocumentError {
   constructor(saving: boolean, facts: DocumentFacts) {
@@ -70,7 +73,7 @@ export default function usePageLimit({
   useEffect(() => {
     if (!killedRef.current) return;
     const { saving, bytes, pages } = readNote(killedRef.current);
-    reportError('redact', new RedactTabKilled(saving, { bytes, pages, limit_mb: Math.round(limitRef.current / 1024 ** 2) }), 'tab_killed');
+    reportError('redact', new RedactTabKilled(saving, { bytes, pages, limit_mb: Math.round(limitRef.current / 1024 ** 2), nav: loadedAs() }), 'tab_killed');
   }, []);
 
   useEffect(() => onReportedError((error) => {

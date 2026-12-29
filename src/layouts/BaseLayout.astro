@@ -4,6 +4,8 @@ import OrganizationSchema from '../components/OrganizationSchema.astro';
 import AppUpdateLine from '../components/AppUpdateLine.astro';
 import ogImageSrc from '../assets/og-image.jpg';
 import { markdownRoute } from '../site-lib/acceptNegotiation.js';
+import { cspSha256 } from '../site-lib/cspHash.js';
+import { translatedCopyScript } from '../site-lib/translatedCopy.ts';
 
 interface Props {
   title: string;
@@ -36,6 +38,7 @@ const markdownTwin = noindex ? null : markdownRoute(canonicalURL.pathname, new S
 // nothing on LinkedIn or Slack is a worse outcome than a slightly larger file.
 const ogImage = await getImage({ src: ogImageSrc, format: 'jpeg', quality: 80 });
 const ogImageURL = new URL(ogImage.src, Astro.site);
+Astro.csp?.insertScriptHash(cspSha256(translatedCopyScript));
 ---
 
 <!doctype html>
@@ -92,6 +95,8 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
   <body>
     <slot />
     <AppUpdateLine lang={lang} />
+    {/* PDK-290: inline, so it costs no request and no room in the shared script; hashed above. */}
+    <script is:inline set:html={translatedCopyScript} />
     <script>
       // WebMCP (document.modelContext): list the tools and open one for the
       // person. Discovery and navigation only, never file bytes.
