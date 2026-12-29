@@ -44,7 +44,7 @@ afterAll(() => sharedTask.destroy());
  *
  * @testSeam
  */
-export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = null, styles, render: draw = false, pdfDocument = sharedDocument }: {
+export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = null, styles, render: draw = false, pdfDocument = sharedDocument, onRead = () => {} }: {
   numPages?: number;
   elements?: RedactElement[];
   fileBytes?: ArrayBuffer | null;
@@ -52,6 +52,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
   render?: boolean;
   /** Another real file, for a test about what its pages say. */
   pdfDocument?: PDFDocumentProxy;
+  onRead?: Parameters<typeof useRedactEditor>[0]['onRead'];
 } = {}): MountedRedactEditor {
   if (numPages > pdfDocument.numPages) throw new Error(`the document has ${pdfDocument.numPages} pages, not ${numPages}`);
   const root = document.createElement('div');
@@ -62,7 +63,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
     const pages = useRedactPages({ state, dispatch });
-    const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes, pages });
+    const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes, pages, onRead });
     current = { state, editor, dispatch };
     if (!draw) return null;
     const { arming, editing, findKit, places } = editor;
