@@ -19,8 +19,8 @@ export interface GroupedWork {
  * list is drawn once for all of them. The same function asked for twice in a group runs once. A caller that knows the
  * burst is over calls `flush`, so the last result never waits.
  *
- * In a hidden tab nothing is drawn and timers are slow, so nothing waits there. Work still waiting when the component
- * goes is dropped.
+ * In a hidden tab nothing is drawn and timers are slow, so what arrives there runs at once. Work still waiting when
+ * the component goes is dropped.
  */
 export function useGroupedWork(): GroupedWork {
   const api = useRef<(GroupedWork & { drop: () => void }) | null>(null);
