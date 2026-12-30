@@ -329,6 +329,25 @@ describe('useEditorFileSession', () => {
     expect(session().fileBytesRef.current).not.toBeNull();
   });
 
+  // The Undo chip reverts a step by its id: one shared with a restored step took the deleted box's own placing back too (PDK-298).
+  it('seeds them from the restored steps too: the steps, what they captured and what they changed', async () => {
+    mount();
+    const options = mockedDraft.mock.calls[0][0];
+    const next = () => Number(uniqueId().slice(3));
+    const from = next() + 100;
+    const base = { type: 'X', description: '', pageIndex: 0, timestamp: 0 };
+    const box = (n: number, more = {}) => ({ id: `el-${n}`, pageIndex: 0, ...more });
+    for (const [i, entry] of [
+      { ...base, id: `el-${from}`, operation: 'add', elements: [{ element: box(1), index: 0 }] },
+      { ...base, id: 'el-1', operation: 'delete', elements: [{ element: box(from + 100), index: 0 }] },
+      { ...base, id: 'el-1', operation: 'update', updates: [{ id: 'el-1', before: {}, after: { repeatGroupId: `el-${from + 200}` } }] },
+      { ...base, id: 'el-1', operation: 'update', updates: [{ id: 'el-1', before: { repeatGroupId: `el-${from + 300}` }, after: {} }] },
+    ].entries()) {
+      await act(async () => { await options.loadPdf(pdf(), plainBytes.slice().buffer, { elements: [box(0)], actionHistory: [entry] } as any, true); });
+      expect(next()).toBe(from + i * 100 + 1);
+    }
+  });
+
   it('hands draft persistence the tool and the document state it saves', () => {
     const elements = [{ id: 'el-1' }];
     mount({
