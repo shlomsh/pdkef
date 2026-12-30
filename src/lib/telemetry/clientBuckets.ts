@@ -9,7 +9,6 @@ export type ClientBuckets = {
 
 /**
  * Width is the screen's shorter side, so a phone held sideways stays a phone.
- * @testSeam
  */
 export function deviceFor(width: number, coarse: boolean): ClientBuckets['device'] {
   return coarse ? (width < 768 ? 'phone' : 'tablet') : 'desktop';

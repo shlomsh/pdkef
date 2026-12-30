@@ -405,7 +405,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     openPdf([{ id: 's1', type: 'blurStroke', pageIndex: 0, left: 10, top: 10, width: 20, height: 20, points: [[10, 10], [30, 30]], sizePt: 12 }]);
     await act(async () => { api.handleDownloadPdf(); });
     await failed();
-    expect(vi.mocked(exportTrace).mock.calls[0]![0]).toMatchObject({ blur: true });
+    expect(vi.mocked(exportTrace).mock.calls[0]![0]).toMatchObject({ blurs: 1, solids: 0 });
   });
 
   it('a save that runs out of memory says so, with the file size (PDK-163)', async () => {

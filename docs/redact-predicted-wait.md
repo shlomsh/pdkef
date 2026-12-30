@@ -1,0 +1,58 @@
+# Redact's predicted wait (PDK-300)
+
+**The measure** (Shlomi, 2026-12-30): how long a save will take, predicted before it starts. It decides who gets pages drawn
+ahead of Download. Most people never wait, so most people must never pay for it in battery, memory or a slower page.
+
+Today it only predicts and reports. Nothing is drawn ahead.
+
+| Part | File |
+| --- | --- |
+| Every number | `src/tools/redact/lib/preWarmPolicy.ts` |
+| The functions, with no number of their own | `src/tools/redact/lib/predictedWait.ts` |
+| Saves seen in production, and how many the policy may get wrong | `src/tools/redact/lib/preWarmPolicy.test.ts` |
+| The report: `tool_save` | `src/tools/redact/lib/saveEvent.ts`, [maintenance-telemetry.md](./maintenance-telemetry.md) |
+
+The progress bar has weights of its own (`saveWork.ts`), so tuning this never moves the bar.
+
+## The two mistakes
+
+- **Missed:** a save on a computer took over 4 seconds and `pre_warm` was not `yes`. The person waited.
+- **Wasted:** `pre_warm` was `yes` and the save took 4 seconds or less, or the person marked and never saved.
+
+A wasted one costs somebody who had no problem, so it weighs more than a missed one.
+
+## Tuning
+
+1. Read at least two weeks, one policy version at a time. Leave out `hidden` saves, Indonesia and Turkey (many quick saves), and Linux from the United
+   States (our own release checks). Count page loads as well as saves: one person saving five times is one case.
+2. **Under 30 page loads with a slow save, change no number.** Add rows and say what is still unknown.
+3. Add a row to `SEEN_SAVES` for each kind of save the policy got wrong. Counts come as bands: take the fewest pages and marks of the band for a slow save and the most for a quick one, so the row cannot flatter the policy. Never write a real count, or anything that could tell a person or a file apart.
+4. Change the numbers in `preWarmPolicy.ts`, raise `version`, and say above them what they were fitted to.
+5. Set `WRONG` to what the new policy gets wrong. A number goes up only together with the rows that explain it. What counts as slow (4 seconds) and where is fixed in the test, so moving `startAboveMs` or `devices` never improves the score.
+6. `npx vitest run src/tools/redact/lib/preWarmPolicy.test.ts src/tools/redact/lib/predictedWait.test.ts`
+
+The first number to learn is `speed.typicalPageMs`: the middle `page_ms` of desktop saves that took what was predicted. Until it is set,
+a first save on a slow computer is always missed. If slow first saves do not show a higher `page_ms` than quick ones, drawing on screen does not
+tell a computer's speed: say so, and drop it.
+
+```sql
+SELECT properties.policy AS policy, properties.predicted_from AS speed_from, properties.pre_warm AS pre_warm, properties.predicted AS predicted,
+  properties.took AS took, properties.page_ms AS page_ms, properties.pages AS pages, properties.marked_pages AS marked, properties.elements AS elements,
+  properties.blur AS blur, count() AS saves, uniq(distinct_id) AS page_loads
+FROM events
+WHERE event = 'tool_save' AND properties.policy IS NOT NULL AND timestamp > now() - INTERVAL 14 DAY AND toString(properties.hidden) = 'false'
+  AND ifNull(toString(properties.$geoip_country_code), '') NOT IN ('ID', 'TR')
+  AND NOT (properties.os = 'linux' AND ifNull(toString(properties.$geoip_country_code), '') = 'US')
+GROUP BY policy, speed_from, pre_warm, predicted, took, page_ms, pages, marked, elements, blur ORDER BY saves DESC LIMIT 200
+```
+
+A copy made again without its file details is predicted from the first copy of the same press, and reads as `last_save`.
+
+Work that would have been drawn for nothing because the person never saved has no event of its own: join, by page load, `tool_left` with
+`reached` `marked` (its `marks`) to `tool_file_size` (its `pages`), and count the ones with many of both. It is an estimate.
+
+## Before pages are drawn ahead
+
+The predictions hold up on real long files, and the wasted share is known. Then the policy gains what the drawing needs: when to stop, how long to
+wait after a change, how much to keep in memory. The kept picture of a page is used only when its marks are exactly the same, a
+page with no marks is always copied from the original, and an undo stops the work at once.

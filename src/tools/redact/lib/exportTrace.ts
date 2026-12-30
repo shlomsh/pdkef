@@ -21,6 +21,11 @@ export type SaveTimings = {
   boxes: number;
   /** Pages with at least one box or deletion. */
   marked: number;
+  /** Blurs, boxes and strokes; and blackouts and whiteouts. The rest of `boxes` are deletions. */
+  blurs: number;
+  solids: number;
+  /** What a page on screen took to draw, as it stood when the save began (pageClock.ts). */
+  pageMs: number | null;
   blur: boolean;
   deleted: boolean;
   pictures: boolean;
@@ -59,7 +64,7 @@ export type ExportTrace = {
 };
 
 /** A trace of one export. The watchdog owns hidden time (a hidden tab is slowed and may be frozen). */
-export function exportTrace(start: { bytes: number; pages: number; elements: number; marked: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
+export function exportTrace(start: { bytes: number; pages: number; elements: number; marked: number; pictures: boolean; blurs?: number; solids?: number; pageMs?: number | null; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
   let covered = 0;
@@ -97,7 +102,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
     close,
     timings() {
       close();
-      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, marked: start.marked, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
+      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, marked: start.marked, blurs: start.blurs ?? 0, solids: start.solids ?? 0, pageMs: start.pageMs ?? null, blur: !!start.blurs, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; current_drawing = {}; sign(); },

@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { pageCanvas } from '../lib/pageCanvas.ts';
+import { drawnPageMs, resetPageClockForTests } from '../lib/pageClock.ts';
 import PagePaper from './PagePaper.tsx';
 
 const file = {} as PDFDocumentProxy;
@@ -33,6 +34,14 @@ describe('PagePaper (PDK-165)', () => {
     paint();
     show({ drawn: false });
     expect(copy()).not.toBeNull();
+  });
+
+  it('notes how long the page took to draw (PDK-300)', () => {
+    resetPageClockForTests();
+    show({ drawn: true });
+    const canvas = host.querySelector<HTMLCanvasElement>('[data-page-copy] ~ canvas')!;
+    act(() => { canvas.dispatchEvent(new CustomEvent('page-painted', { bubbles: true, detail: { pdfDocument: file, startedAt: 100, endedAt: 140 } })); });
+    expect(drawnPageMs()).toBe(40);
   });
 
   it('is read as the page itself, never as its copy, while the page is drawn again', () => {

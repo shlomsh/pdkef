@@ -4,10 +4,11 @@ import { resetSinkForTests } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import type { SaveTimings } from './exportTrace.ts';
+import { PRE_WARM_POLICY } from './preWarmPolicy.ts';
 import { MAX_SAVE_EVENTS, reportSave, resetSaveEventsForTests } from './saveEvent.ts';
 
 const save = (rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 
 describe('reportSave', () => {
   let recorder: BeaconRecorder;
@@ -34,7 +35,34 @@ describe('reportSave', () => {
     expect(Object.fromEntries(Object.entries(own).filter(([key]) => !key.startsWith('$')))).toEqual({
       tool: 'redact', took: 'le2.5s', slowest: 'draw', size: 'under_10mb', pages: '51_200', marked_pages: '11_20', elements: '51_200',
       memory: 'up_to_8gb', blur: true, deleted: false, hidden: false,
+      policy: PRE_WARM_POLICY.version, predicted: expect.stringMatching(/^[lg][et]/), predicted_from: 'typical', pre_warm: expect.stringMatching(/^(yes|short|device|nothing)$/),
     });
+  });
+
+  it('predicts the next save from how long this one took, and says so', async () => {
+    reportSave(save(), 60_000);
+    reportSave(save(), 0);
+    expect((await sent()).map(({ properties }) => [properties.predicted_from, properties.pre_warm])).toEqual([['typical', expect.anything()], ['last_save', 'yes']]);
+  });
+
+  it('learns nothing from a save the tab was hidden in', async () => {
+    reportSave(save({ hidden: true }), 60_000);
+    reportSave(save(), 0);
+    expect((await sent())[1].properties.predicted_from).toBe('typical');
+  });
+
+  it.each([
+    ['the export code that was still loading', { ms: { load: 60_000, draw: 1000 } }],
+    ['a save with deletions, which has work of its own', { deleted: true, ms: { draw: 60_000 } }],
+  ])('does not take %s for a slow computer', async (_, rest) => {
+    reportSave(save(rest), 0);
+    reportSave(save({ pages: 11, covered: 11, blurs: 30, solids: 0 }), 0);
+    expect((await sent())[1].properties.pre_warm).toBe('short');
+  });
+
+  it('says how fast the pages on screen were drawn, once one was', async () => {
+    reportSave(save({ pageMs: 40 }), 0);
+    expect((await sent())[0].properties.page_ms).toBe('le50ms');
   });
 
   it('splits the saves over 4 seconds, and leaves out a memory the browser does not tell', async () => {

@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import styles from '../PdfRedactTool.module.css';
+import { notePageDrawn } from '../lib/pageClock.ts';
+import type { DrawnPage } from '../lib/predictedWait.ts';
 
 /** A small copy of a drawn page. None when the device gives no canvas for it: the paper stays white then. */
 function softCopy(canvas: HTMLCanvasElement, pixels: number): HTMLCanvasElement | null {
@@ -63,7 +65,9 @@ export default function PagePaper({ index, shape, pdfDocument, look, drawn, copy
     const canvas = paper.querySelector<HTMLCanvasElement>(':scope > canvas');
     let paintedFrom: unknown = null;
     const handlePainted = (event: Event) => {
-      paintedFrom = (event as CustomEvent<{ pdfDocument?: unknown } | null>).detail?.pdfDocument;
+      const detail = (event as CustomEvent<({ pdfDocument?: unknown } & Partial<DrawnPage>) | null>).detail;
+      paintedFrom = detail?.pdfDocument;
+      if (detail?.startedAt !== undefined && detail.endedAt !== undefined) notePageDrawn({ startedAt: detail.startedAt, endedAt: detail.endedAt });
       showCopy(null);
       onPainted(index);
     };

@@ -27,6 +27,9 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   blur, the check) by the time it takes, so the bar moves steadily and never goes back (only a copy made again without its file details starts over, and says so); `SaveProgress.tsx` says the box and
   page it is on. Long work on the main thread pauses through `lib/breather.ts`, or the bar freezes. Measure again when a
   part gets much faster or slower.
+- **Predicted wait decides who gets pages drawn ahead** (Shlomi, 2026-12-30: most people never wait, so they never pay). Every
+  number is in `lib/preWarmPolicy.ts`, none in `lib/predictedWait.ts`; it is scored against saves seen in production. Tuning:
+  [docs/redact-predicted-wait.md](../../docs/redact-predicted-wait.md).
 - **Redact selects the box a one-shot tool just drew** (PDK-188), so its strength and colour are one press away. Not with a
   tool kept on or a brush: the selected box's handles and pill would take the next box's press, which is also why arming a
   tool lets go of a selection. Such a box is `byDrawing`: the toolbar's Delete is still the tool then. It happens on

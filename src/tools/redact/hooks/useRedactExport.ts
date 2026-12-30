@@ -27,6 +27,7 @@ import { finishCleanedText, finishStatusText, notFullyCheckedText } from '../lib
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
+import { drawnPageMs } from '../lib/pageClock.ts';
 import { reportSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
@@ -57,8 +58,9 @@ function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
   const arm = (source: ArrayBuffer | File, elements: { type: string; pageIndex: number }[], pictures: boolean, pages: number) => {
-    const has = (type: string) => elements.some((el) => el.type === type);
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, marked: new Set(elements.map((el) => el.pageIndex)).size, pictures, blur: has('blur') || has('blurStroke'), deleted: has('delete') });
+    const count = (...types: string[]) => elements.filter((el) => types.includes(el.type)).length;
+    const [blurs, deletions] = [count('blur', 'blurStroke'), count('delete')];
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, marked: new Set(elements.map((el) => el.pageIndex)).size, pictures, blurs, solids: elements.length - blurs - deletions, pageMs: drawnPageMs(), deleted: deletions > 0 });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };

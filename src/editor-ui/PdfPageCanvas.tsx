@@ -95,6 +95,7 @@ export default function PdfPageCanvas({
           return;
         }
         if (!active) return;
+        const startedAt = performance.now();
         try {
           renderTask = page.render({ canvasContext: context, canvas: renderTarget, viewport });
         } catch (renderErr) {
@@ -118,7 +119,7 @@ export default function PdfPageCanvas({
         paintedRef.current = true;
         // Lets anything laid over the page wait for the drawing it depends
         // on (Redact's delete lift waits for the page without the object).
-        canvas.dispatchEvent(new CustomEvent('page-painted', { bubbles: true, detail: { pdfDocument } }));
+        canvas.dispatchEvent(new CustomEvent('page-painted', { bubbles: true, detail: { pdfDocument, startedAt, endedAt: performance.now() } }));
       } catch (err) {
         // Cancellation is the normal teardown path when a document/page is
         // replaced or this canvas unmounts; only report real render failures.
