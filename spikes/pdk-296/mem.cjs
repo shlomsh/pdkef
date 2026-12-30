@@ -1,0 +1,11 @@
+const { chromium } = require('playwright'); const fs = require('fs'); const { execSync } = require('child_process');
+// Peak resident memory of the page's own process (pdf.js worker included), above what it held before the save.
+const kb = (pid, k) => Number(fs.readFileSync(`/proc/${pid}/status`, 'utf8').match(new RegExp(k + ':\\s+(\\d+)'))[1]);
+(async () => { const jobs = JSON.parse(fs.readFileSync(process.argv[2])); const res = [];
+  for (const j of jobs) for (const which of ['today', 'trial']) { const runs = [];
+    for (let k = 0; k < (j.reps ?? 3); k += 1) { const b = await chromium.launch({ args: ['--js-flags=--expose-gc'] }); const p = await b.newPage();
+      await p.goto('http://127.0.0.1:4296/spikes/pdk-296/bench.html'); await p.waitForFunction('window.ready'); const info = await p.evaluate((x) => window.prep(x), j); await p.evaluate(async () => { window.gc(); await new Promise((r) => setTimeout(r, 400)); window.gc(); });
+      const c = await b.newBrowserCDPSession(); const { processInfo } = await c.send('SystemInfo.getProcessInfo'); const pid = processInfo.filter((q) => q.type === 'renderer').sort((x, y) => kb(y.id, 'VmRSS') - kb(x.id, 'VmRSS'))[0].id;
+      const reset = () => fs.writeFileSync(`/proc/${pid}/clear_refs`, '5'); const base = kb(pid, 'VmRSS'); reset(); const s = await p.evaluate((w) => window.saveOnly(w), which); const peakSave = kb(pid, 'VmHWM'); reset(); const ms = await p.evaluate(() => window.checkOnly()); const peakCheck = kb(pid, 'VmHWM');
+      runs.push({ base: base / 1024, save: (peakSave - base) / 1024, check: (peakCheck - base) / 1024, size: s.size, ms: s.ms + ms, pics: s.pics, ...info }); await b.close(); }
+    const med = (k) => runs.map((r) => r[k]).sort((a, c) => a - c)[Math.floor(runs.length / 2)]; const o = { doc: j.url.split('/').pop(), marked: `${runs[0].marked}/${runs[0].n}`, which, base: Math.round(med('base')), save: Math.round(med('save')), check: Math.round(med('check')), peak: Math.round(runs.map((r) => Math.max(r.save, r.check)).sort((a, c) => a - c)[Math.floor(runs.length / 2)]), range: runs.map((r) => Math.round(Math.max(r.save, r.check))).join('/'), MB: +(runs[0].size / 1048576).toFixed(2), s: +(med('ms') / 1000).toFixed(2), pics: runs[0].pics }; res.push(o); console.log(JSON.stringify(o)); fs.writeFileSync(process.argv[3], JSON.stringify(res, null, 1)); } })();
