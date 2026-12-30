@@ -1,0 +1,7 @@
+// One save and its check per fresh page. jobs: [{url,pages,cpu,reps}]
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => { const jobs = JSON.parse(fs.readFileSync(process.argv[2])); const b = await chromium.launch(); const med = (l) => l.sort((x, y) => x - y)[Math.floor(l.length / 2)];
+  for (const j of jobs) { const T = { today: [], trial: [] }; let m; for (let k = 0; k < (j.reps ?? 5); k++) for (const w of k % 2 ? ['trial', 'today'] : ['today', 'trial']) { const p = await b.newPage(); await p.goto('http://127.0.0.1:4296/spikes/pdk-296/bench.html'); await p.waitForFunction('window.ready'); m = await p.evaluate((x) => window.prep(x), j); if (j.cpu) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: j.cpu }); }
+      const t = await p.evaluate(async (w) => { const s = performance.now(); const r = await window.saveOnly(w); await window.checkOnly(); return [performance.now() - s, r.size, r.pics]; }, w); T[w].push(t); await p.close(); }
+    const a = med(T.today.map((x) => x[0])), c = med(T.trial.map((x) => x[0])); console.log(`${j.url.split('/').pop().slice(0, 28).padEnd(28)} ${m.marked}/${m.n} cpu/${j.cpu ?? 1} today ${Math.round(a)} trial ${Math.round(c)} (${Math.round((c / a - 1) * 100)}%) KB ${Math.round(T.today[0][1] / 1024)} ${Math.round(T.trial[0][1] / 1024)} pictures ${T.trial[0][2]} | ${T.today.map((x) => Math.round(x[0])).join(' ')} | ${T.trial.map((x) => Math.round(x[0])).join(' ')}`); }
+  await b.close(); })();

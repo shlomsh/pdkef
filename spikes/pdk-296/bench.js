@@ -9,7 +9,14 @@ import { rasterizePageToJpeg, RASTER_JPEG_QUALITY } from '/src/editor/adapters/p
 import { renderPageToCanvas } from '/src/lib/pdf/renderPage.js';
 import { redactPageContent as loose, Fallback as LooseFallback } from './engine.js';
 import { redactPageContent, Fallback } from './strict.js';
-import { glyphsOn, hiddenText, judge } from './gates.js';
+import { draw, lettersIn, hiddenText, judge } from './gates.js';
+import { readTextItems } from '/src/lib/pdf/pdfTextItems.ts';
+import { buildPageText } from '/src/tools/redact/lib/find/pageText.ts';
+import { pageGeometryFromPdfJsPage } from '/src/editor/geometry/coords.ts';
+import { readSearchablePage } from '/src/tools/redact/lib/find/readSearchablePage.ts';
+import { runSavedFileCheck as checkShared } from './check2.ts';
+import { rasterScaleFor } from '/src/editor/adapters/pdf/rasterPage.js';
+import { getPdfRenderContext } from '/src/lib/pdf/pdfRender.js';
 import { strokeInPixels } from '/src/editor/model/strokeGeometry.ts';
 
 const open = async (bytes) => { const pdfjs = await getPdfjs(); return pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL }).promise; };
@@ -55,16 +62,39 @@ function boxesOf(e, vp) {
   return points.map((p, i) => { const q = points[i + 1] ?? p; return flat(Math.min(p[0], q[0]) - r, Math.min(p[1], q[1]) - r, Math.max(p[0], q[0]) + r, Math.max(p[1], q[1]) + r); });
 }
 
+/** rasterizePageToJpeg, with the list of what it drew, and the JPEG only when it is wanted. */
+/** The check reads every page of the original. It can do that while the save works; a marked page's letters come from its drawing. */
+function readAhead(doc, letters) {
+  const pages = []; let before = Promise.resolve(); const pdfjs = getPdfjs();
+  for (let i = 0; i < doc.numPages; i += 1) pages.push(before = before.then(async () => {
+    if (!letters.has(i)) return readSearchablePage(await pdfjs, doc, i, {});
+    const page = await doc.getPage(i + 1); const items = (await readTextItems(page)).filter((x) => typeof x.str === 'string'); return { text: buildPageText(i, items), geometry: pageGeometryFromPdfJsPage(page), glyphs: letters.get(i) };
+  }));
+  for (const p of pages) p.catch(() => {}); return pages.map((p, i) => p.then(async (page) => (letters.has(i) ? { ...page, glyphs: await page.glyphs } : page)));
+}
+async function startPage(page) {
+  const unit = page.getViewport({ scale: 1 }); const v = page.getViewport({ scale: rasterScaleFor(unit.width, unit.height) }); const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height;
+  const c = getPdfRenderContext(cv, { willReadFrequently: true }); c.fillStyle = '#ffffff'; c.fillRect(0, 0, cv.width, cv.height); return { unit, v, cv, c, list: await draw(page, c, v) };
+}
+async function drawPage(started, paint, wantsJpeg) {
+  const { unit, v, cv, c, list } = await started; await paint(c, v, cv, list); const jpeg = wantsJpeg() ? bytesOf(cv) : null; cv.width = 0; cv.height = 0; return { jpeg, width: unit.width, height: unit.height };
+}
+/** Runs `work` over the items, two at a time: while one is drawn, pdf.js's worker reads the next. */
+const pairs = async (items, work) => { const left = [...items]; await Promise.all([0, 1].map(async () => { while (left.length) await work(left.shift()); })); };
+
 /** opts: { loose: the first trial's engine, no gates; shapes: straight boxes and lines may be cut (default yes) } */
 async function trialSave(bytes, elements, t, opts = {}) {
   let at = performance.now(); const lap = (k) => { const n = performance.now(); t[k] = (t[k] ?? 0) + n - at; at = n; };
-  window.WHY = !!opts.why; const js = await open(bytes); const fallbacks = {}; const stats = {}; let jpegBytes = 0; const covered = new Map(); const before = new Map();
+  window.WHY = !!opts.why; const js = opts.originalDoc ?? await open(bytes); const fallbacks = {}; const stats = {}; let jpegBytes = 0; const covered = new Map(); const before = new Map();
   const wanted = [...new Set(elements.map((e) => e.pageIndex))].sort((a, b) => a - b);
+  const told = new Map(); const letters = new Map(wanted.map((i) => [i, new Promise((ok) => told.set(i, ok))])); const originals = opts.originalDoc && readAhead(js, letters);
   // A second round only when a gate turned a page down: that page is drawn whole, the rest is written again.
   for (let round = 0; ; round += 1) {
     const { doc } = await openPdfDoc(bytes.slice(0), { updateMetadata: false, repair: true, report: false }); lap('open'); const inPlace = new Map(); jpegBytes = 0;
-    for (const i of wanted) {
-      if (covered.has(i)) continue;
+    // The next page is drawn while this one is worked on: two are held at most.
+    const todo = wanted.filter((i) => !covered.has(i)); let ahead = null; const start = (i) => { if (i === undefined) return null; const p = js.getPage(i + 1).then(startPage); p.catch(() => {}); return p; };
+    for (const [k, i] of todo.entries()) {
+      const drawn = ahead ?? start(i); ahead = start(todo[k + 1]);
       const els = elements.filter((e) => e.pageIndex === i); const page = await js.getPage(i + 1); const lib = doc.getPage(i); const vp1 = page.getViewport({ scale: 1 }); at = performance.now();
       let plan = null; const refuse = (why) => { plan = null; fallbacks[i + 1] = why; };
       if (!fallbacks[i + 1]) {
@@ -72,10 +102,10 @@ async function trialSave(bytes, elements, t, opts = {}) {
         catch (e) { refuse(e instanceof Fallback || e instanceof LooseFallback ? e.message : `CRASH ${e.message}`); }
         lap('remove');
       }
-      if (plan && !opts.loose && !before.has(i)) { before.set(i, await glyphsOn(page, false).catch(() => null)); lap('letters'); }
       const cuts = [];
-      const picture = await rasterizePageToJpeg(page, { paint: async (c, v, cv) => {
+      const picture = await drawPage(drawn, async (c, v, cv, list) => {
         lap('draw');
+        if (!before.has(i)) { const read = await lettersIn(page, list, false).catch(() => null); before.set(i, read); told.get(i)(read); lap('letters'); }
         if (plan && !opts.loose) {
           const found = before.get(i) ? await hiddenText(page, before.get(i), v, cv, plan.marks) : 'page could not be read';
           if (typeof found === 'string') refuse(found);
@@ -93,8 +123,7 @@ async function trialSave(bytes, elements, t, opts = {}) {
           const o = v.convertToPdfPoint(x0, y1), r = v.convertToPdfPoint(x1, y1), u = v.convertToPdfPoint(x0, y0);
           cuts.push({ jpeg: bytesOf(piece), m: [r[0] - o[0], r[1] - o[1], u[0] - o[0], u[1] - o[1], o[0], o[1]] });
         }
-        cv.width = 8; cv.height = 8; // no use for the whole-page JPEG
-      } }); lap('cut');
+      }, () => !plan); lap('cut');
       if (!plan) { covered.set(i, picture); continue; }
       for (const [k, v] of Object.entries(plan.stats)) stats[k] = (stats[k] ?? 0) + v;
       plan.commit(); inPlace.set(i, { marks: plan.marks, n: cuts.length });
@@ -102,13 +131,15 @@ async function trialSave(bytes, elements, t, opts = {}) {
       lap('write');
     }
     const out = await assemble(doc, covered); lap('assemble');
-    let refused = 0;
+    let refused = 0; let savedTask, check; const looked = new Map();
     if (!opts.loose && !opts.nogate && inPlace.size) {
-      const saved = await open(out);
-      for (const [i, { marks, n }] of inPlace) { let why; try { why = await judge(await saved.getPage(i + 1), before.get(i), marks, n); } catch (e) { why = `CRASH gate ${e.message}`; } if (why) { fallbacks[i + 1] = `gate: ${why}`; refused += 1; } }
-      await saved.loadingTask.destroy(); lap('gates');
+      savedTask = (await getPdfjs()).getDocument({ data: out.slice(0), wasmUrl: PDFJS_WASM_URL }); const saved = await savedTask.promise;
+      const wait = new Map(); for (const i of inPlace.keys()) looked.set(i, new Promise((ok) => wait.set(i, ok)));
+      check = opts.check?.(out, [...covered.keys()], { savedTask, looked, originals }); check?.catch(() => {});
+      await pairs(inPlace, async ([i, { marks, n }]) => { let why, solid = false; try { const seen = await judge(await saved.getPage(i + 1), before.get(i), marks, n, elements.filter((e) => e.pageIndex === i)); why = seen.why; solid = seen.solid; } catch (e) { why = `CRASH gate ${e.message}`; } wait.get(i)(solid); if (why) { fallbacks[i + 1] = `gate: ${why}`; refused += 1; } });
+      if (refused) { await check?.catch(() => {}); check = undefined; await savedTask.destroy(); savedTask = undefined; } lap('gates');
     }
-    if (!refused) { await js.loadingTask.destroy(); return { out, picturePages: [...covered.keys()], fallbacks, stats, jpegBytes }; }
+    if (!refused) { if (!opts.originalDoc) await js.loadingTask.destroy(); return { out, savedTask, looked, check: check ?? opts.check?.(out, [...covered.keys()], { originals }), picturePages: [...covered.keys()], fallbacks, stats, jpegBytes }; }
   }
 }
 
@@ -141,13 +172,14 @@ window.bench = async ({ opts = {}, url, pages, perPage = 3, seed = 7, reps = 1, 
   const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer()); const js = await open(bytes); const n = js.numPages;
   const chosen = pages === 'all' ? [...Array(n).keys()] : [...Array(Math.min(n, pages)).keys()];
   const elements = await makeMarks(js, chosen, perPage, seed, only); const res = { bytes: bytes.length, pages: n, marked: chosen.length };
-  const check = async (out, picturePages) => { const s = performance.now(); let r; try { r = await runSavedFileCheck({ originalDoc: js, savedBytes: out, originalBytes: bytes, boxes: elements.map((e) => ({ ...e })), extraTerms: [], picturePages }); } catch (e) { return { ms: performance.now() - s, err: String(e).slice(0, 200) }; } return { ms: performance.now() - s, unsolid: r.unsolidPages.length, structure: { hidden: r.structure?.hiddenPages, notPic: r.structure?.notOnlyPicture?.length, undrawn: r.structure?.undrawnParts?.length, form: r.structure?.unshownFormParts?.length } }; };
+  let jsA, jsB; const check = async (out, picturePages, shared) => { const s = performance.now(); let r; try { r = await (shared ? checkShared : runSavedFileCheck)({ ...shared, originalDoc: shared ? jsB : jsA, savedBytes: out, originalBytes: bytes, boxes: elements.map((e) => ({ ...e })), extraTerms: [], picturePages }); } catch (e) { return { ms: performance.now() - s, err: String(e).slice(0, 200) }; } return { ms: performance.now() - s, unsolid: r.unsolidPages.length, structure: { hidden: r.structure?.hiddenPages, notPic: r.structure?.notOnlyPicture?.length, undrawn: r.structure?.undrawnParts?.length, form: r.structure?.unshownFormParts?.length } }; };
   const today = [], trial = []; let outA, outB, tr;
   for (let k = 0; k < reps; k += 1) {
     for (const which of k % 2 ? ['b', 'a'] : ['a', 'b']) {
+      if (which === 'a') jsA = await open(bytes); else jsB = await open(bytes);
       const s = performance.now();
       if (which === 'a') { const { blob } = await redactPdf(bytes.slice().buffer, elements); outA = new Uint8Array(await blob.arrayBuffer()); const save = performance.now() - s; today.push({ save, ...(await check(outA, chosen)) }); }
-      else { const t = {}; tr = await trialSave(bytes.slice().buffer, elements, t, opts); outB = tr.out; const save = performance.now() - s; trial.push({ save, t, ...(await check(outB, tr.picturePages)) }); }
+      else { const t = {}; tr = await trialSave(bytes.slice().buffer, elements, t, { ...opts, check, originalDoc: jsB }); outB = tr.out; const save = performance.now() - s; trial.push({ save, t, ...(await tr.check), ms: performance.now() - s - save }); }
     }
   }
   const med = (l, k) => l.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -166,9 +198,9 @@ window.evil = async (url, opts = {}, kinds = ['blackout', 'blur', 'whiteoutStrok
   for (const type of kinds) {
     const el = { id: 'm', type, pageIndex: 0, left, top, width, height, color: type === 'blackout' ? '#000000' : '#ffffff', strength: 'medium' };
     if (/Stroke/.test(type)) Object.assign(el, { sizePt: 25, points: [at(112.5, 702.5), at(200, 702.5), at(287.5, 702.5)] });
-    const r = await trialSave(bytes.slice(), [el], {}, opts); out.files[type] = b64(r.out); if (r.fallbacks[1]) out.fb[type] = r.fallbacks[1];
+    const r = await trialSave(bytes.slice(), [el], {}, opts); await r.savedTask?.destroy(); out.files[type] = b64(r.out); if (r.fallbacks[1]) out.fb[type] = r.fallbacks[1];
   } return out; };
 /** One save (and its check) alone, so its memory can be read from outside. */
 window.prep = async ({ url, pages, opts }) => { const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer()); const js = await open(bytes); const n = js.numPages; const chosen = pages === 'all' ? [...Array(n).keys()] : [...Array(Math.min(n, pages)).keys()]; window.job = { opts, bytes, js, chosen, elements: await makeMarks(js, chosen, 3, 7) }; return { n, marked: chosen.length }; };
-window.saveOnly = async (which) => { const { bytes, chosen, elements } = window.job; const s = performance.now(); let out, pics = chosen; if (which === 'today') out = new Uint8Array(await (await redactPdf(bytes.slice().buffer, elements)).blob.arrayBuffer()); else { const r = await trialSave(bytes.slice().buffer, elements, {}, window.job.opts); out = r.out; pics = r.picturePages; } window.job.out = out; window.job.pics = pics; return { size: out.length, ms: performance.now() - s, pics: pics.length }; };
-window.checkOnly = async () => { const { bytes, js, elements, out, pics } = window.job; const s = performance.now(); await runSavedFileCheck({ originalDoc: js, savedBytes: out, originalBytes: bytes, boxes: elements, extraTerms: [], picturePages: pics }); return performance.now() - s; };
+window.saveOnly = async (which) => { const { bytes, chosen, elements } = window.job; const s = performance.now(); let out, pics = chosen; if (which === 'today') out = new Uint8Array(await (await redactPdf(bytes.slice().buffer, elements)).blob.arrayBuffer()); else { const r = await trialSave(bytes.slice().buffer, elements, {}, { ...window.job.opts, originalDoc: window.job.js, check: (o, p, shared) => checkShared({ ...shared, originalDoc: window.job.js, savedBytes: o, originalBytes: bytes, boxes: elements, extraTerms: [], picturePages: p }) }); out = r.out; pics = r.picturePages; window.job.check = r.check; } window.job.out = out; window.job.pics = pics; return { size: out.length, ms: performance.now() - s, pics: pics.length }; };
+window.checkOnly = async () => { const { bytes, js, elements, out, pics } = window.job; const s = performance.now(); if (window.job.check) await window.job.check; else await runSavedFileCheck({ originalDoc: js, savedBytes: out, originalBytes: bytes, boxes: elements, extraTerms: [], picturePages: pics }); return performance.now() - s; };

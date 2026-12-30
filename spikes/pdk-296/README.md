@@ -19,6 +19,19 @@
 - `tall` and `hid-annot-bar-touch` show KEPT TEXT LOST: that text is covered on the original page.
 - Run node scripts from a folder outside the repo, so Playwright finds its browser.
 
+## Stage 2: speed
+
+- The saved file is opened and drawn once, for the gates and for the app's check (`check2.ts`, a copy of `runCheck.ts` with
+  doors for work already done). The original is read while the save works, and the next page is drawn ahead.
+- `cold.cjs <jobs.json>`: one save and its check per fresh page, against today. Run it with nothing else running.
+  `prof.cjs <url> <pages> trial|today`: where the time goes. `mem.cjs`: peak memory.
+- `gate.cjs`: feeds the gates the 127 hostile files with nothing removed. 124 must be refused; the other three hide their
+  secret outside the page's own text and drawings. Run it after any change to `gates.js`: a speed-up once made the gate read
+  no letters at all, and every other test still passed.
+- Result, 2026-12-30: 1 to 12 marked pages take 13% less to 4% more time than today; every page marked, 25 to 33% more. With
+  the processor slowed four times: 4% less to 13% more. Peak memory is higher in most cases.
+- Part of the gain (reading ahead, opening once) would speed up today's save too.
+
 ## The first trial
 
 Go/no-go evidence for true Redact, 2026-12-30. `engine.js` rewrites a marked page, `bench.js` saves the same marks with

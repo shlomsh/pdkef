@@ -110,6 +110,24 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true, un
     const shut = (p) => { if (p.first && p.last) p.hulls.push(box([p.last, p.first])); p.last = p.first; };
     const paintOp = () => { flush(); closeText(); painted += 1; };
 
+    /** Where the text ends when all of its letters stay, else null. The same boxes as below. */
+    const clear = (items, info, ux, uy, vx, vy, y0, y1) => {
+      const { ts } = g, { font } = ts, [cA, cB, cC, cD, cE, cF] = g.ctm, T = ts.tm; let e = T[4], h = T[5], n = 0; const two = font.twoByte ? 2 : 1; const rx = ts.rise * vx, ry = ts.rise * vy;
+      const yaMin = Math.min(y0 * vx, y1 * vx), yaMax = Math.max(y0 * vx, y1 * vx), ycMin = Math.min(y0 * vy, y1 * vy), ycMax = Math.max(y0 * vy, y1 * vy); const near = { x0: 0, y0: 0, x1: 0, y1: 0 };
+      for (const item of items) {
+        if (item.kern !== undefined) { const d = TS.kernShift(ts, item.kern); e += d * T[0]; h += d * T[1]; continue; }
+        const s = item.str;
+        for (let i = 0; i + two <= s.length; i += two) {
+          const code = two === 2 ? (s[i] << 8) | s[i + 1] : s[i]; if (!font.widths.has(code) && info.simple && !(font.defaultWidth > 0)) no('letter without a width');
+          const w = TS.glyphWidth(ts, code), a = Math.min(0.15 * ts.fontSize, 0.3 * w), z = w - a; const ox = e * cA + h * cC + cE, oy = e * cB + h * cD + cF;
+          near.x0 = ox + Math.min(a * ux, z * ux) + yaMin; near.x1 = ox + Math.max(a * ux, z * ux) + yaMax; near.y0 = oy + Math.min(a * uy, z * uy) + ycMin; near.y1 = oy + Math.max(a * uy, z * uy) + ycMax;
+          if (!hit(near, pageBox) || touched(near) || isUnseen(ox + rx, oy + ry, font.toUnicode.get(code))) return null;
+          const d = TS.glyphAdvance(ts, code); e += d * T[0]; h += d * T[1]; n += 1;
+        }
+      }
+      return { n, tm: [T[0], T[1], T[2], T[3], e, h] };
+    };
+
     const showCodes = (items, original, token) => {
       const { ts } = g;
       if (!ts.fontKey || !ts.font) no('font missing');
@@ -118,7 +136,10 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true, un
       if (g.tr >= 4) no('text used as a mask'); const ghost = g.tr === 3; // invisible text is dropped wherever it is, as today's picture drops it
       const [cA, cB, cC, cD, cE, cF] = g.ctm; const T = ts.tm; const ux = T[0] * cA + T[1] * cC, uy = T[0] * cB + T[1] * cD, vx = T[2] * cA + T[3] * cC, vy = T[2] * cB + T[3] * cD; const y0 = -0.15 * ts.fontSize + ts.rise, y1 = 0.7 * ts.fontSize + ts.rise;
       const runs = []; let cur = null; let dropped = 0; let any = false;
-      for (const item of items) {
+      // Most text is nowhere near a mark: when every letter stays, the original bytes are kept and nothing is taken apart.
+      const plain = original && !ghost && !openTags.length ? clear(items, info, ux, uy, vx, vy, y0, y1) : null;
+      if (plain) { any = plain.n > 0; if (any) runs.push({ tm: T, end: plain.tm }); g.ts = { ...ts, tm: plain.tm }; }
+      else for (const item of items) {
         if (item.kern !== undefined) { g.ts = TS.advanceText(g.ts, TS.kernShift(g.ts, item.kern)); if (cur) cur.items.push(item); continue; }
         const codes = decodeCodes(item.str, ts.font); const w2 = ts.font.twoByte ? 2 : 1;
         codes.forEach((code, i) => {
@@ -150,9 +171,11 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true, un
       if (!runs.length) return;
       flush();
       if (!btOpen) { put('BT'); btOpen = true; penEnd = null; }
+      if (sent.font !== ts.fontKey || sent.size !== ts.fontSize || sent.cs !== ts.charSpacing || sent.ws !== ts.wordSpacing || sent.hs !== ts.horizontalScale || sent.rise !== ts.rise || sent.tr !== g.tr) {
       const want = { Tf: `${ts.fontKey.replace(/[^!-~]|#/g, (c) => `#${c.charCodeAt(0).toString(16).padStart(2, '0')}`)} ${f(ts.fontSize)} Tf`, Tc: `${f(ts.charSpacing)} Tc`, Tw: `${f(ts.wordSpacing)} Tw`, Tz: `${f(ts.horizontalScale * 100)} Tz`, Ts: `${f(ts.rise)} Ts`, Tr: `${g.tr} Tr` };
       const zero = { Tc: '0 Tc', Tw: '0 Tw', Tz: '100 Tz', Ts: '0 Ts', Tr: '0 Tr' };
       for (const [k, v] of Object.entries(want)) if ((sent[k] ?? zero[k]) !== v) { put(v); sent[k] = v; }
+      Object.assign(sent, { font: ts.fontKey, size: ts.fontSize, cs: ts.charSpacing, ws: ts.wordSpacing, hs: ts.horizontalScale, rise: ts.rise, tr: g.tr }); }
       for (const r of runs) {
         const onLine = marks.some((k) => { const [px, py] = applyMatrix(g.ctm, r.tm[4], r.tm[5]); const e = Math.hypot(vx, vy) * ts.fontSize; return Math.abs(ux) >= Math.abs(uy) ? py < k.y1 + 0.3 * e && py > k.y0 - 0.9 * e : px < k.x1 + 0.9 * e && px > k.x0 - 0.9 * e; });
         const tm = (onLine ? snap(r.tm, g.ctm, Math.abs(ux) >= Math.abs(uy)) : r.tm).map(f).join(' '); if (onLine) penEnd = null;
