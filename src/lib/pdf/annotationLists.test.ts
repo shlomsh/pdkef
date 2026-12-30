@@ -31,8 +31,39 @@ describe('a page whose /Annots is not an array', () => {
     expect(second.node.Annots()?.size()).toBe(1);
   });
 
-  it('leaves an empty list alone', async () => {
-    const { doc } = await openPdfDoc(await build((d) => d.context.obj([])));
-    expect(doc.getPages()[0].node.Annots()?.size()).toBe(0);
+  /** The first page's list behind a reference, its raw text replaced after saving: `LIST` holds the place. */
+  const withRawList = async (list: string) => {
+    const doc = await PDFDocument.create();
+    const link = () => doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9] }));
+    const refs = [link(), link()].map(String);
+    doc.addPage().node.set(ANNOTS, doc.context.register(PDFName.of('LIST')));
+    const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    const bytes = new Uint8Array(Buffer.from(text.replace(/\/LIST\s+(?=endobj)/, () => `${list.replace('A', refs[0]).replace('B', refs[1])}\n`), 'latin1'));
+    return { bytes, refs };
+  };
+  const firstList = (doc: Doc) => doc.context.lookup(doc.getPages()[0].node.get(ANNOTS));
+
+  it.each([
+    ['a stray word', '[A foo B]', [0, 1]],
+    ['a stray bracket', '[A } B]', [0, 1]],
+    ['no end', '[A B', [0, 1]],
+    ['an entry that leads nowhere', '[A foo 999 0 R]', [0]],
+  ])('a list pdf-lib cannot parse keeps its readable entries: %s', async (_n, list, kept) => {
+    const { bytes, refs } = await withRawList(list);
+    expect(firstList(await PDFDocument.load(bytes))).toBeInstanceOf(lib.PDFInvalidObject);
+    const { doc } = await openPdfDoc(bytes);
+    expect(doc.getPages()[0].node.Annots()?.asArray().map(String)).toEqual(kept.map((i) => refs[i]));
+  });
+
+  it('leaves a list it cannot read either as it is, rather than lose it', async () => {
+    const { doc } = await openPdfDoc((await withRawList('[<< /Subtype /Link /P A >> foo]')).bytes);
+    expect(firstList(doc)).toBeInstanceOf(lib.PDFInvalidObject);
+  });
+
+  it('leaves a healthy list alone, in place or behind a reference', async () => {
+    const inPlace = await openPdfDoc(await build((d) => d.context.obj([])));
+    expect(inPlace.doc.getPages()[0].node.Annots()?.size()).toBe(0);
+    const { bytes, refs } = await withRawList('[A B]');
+    expect((await openPdfDoc(bytes)).doc.getPages()[0].node.Annots()?.asArray().map(String)).toEqual(refs);
   });
 });

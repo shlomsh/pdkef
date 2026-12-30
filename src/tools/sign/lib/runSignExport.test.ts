@@ -119,8 +119,8 @@ describe('runSignExport', () => {
     await runSignExport({ ...deps, fileBytes: garbageBytes() }, vi.fn());
     expect(lifecycleDispatch).toHaveBeenLastCalledWith({
       type: 'EXPORT_FAILED',
-      detail: t.exportGenericFailure,
-      announcement: `${t.signingStoppedLabel} ${t.exportGenericFailure}`,
+      detail: t.exportFileFailure,
+      announcement: `${t.signingStoppedLabel} ${t.exportFileFailure}`,
     });
 
     await runSignExport({ ...deps, fileBytes: encryptedBytes() }, vi.fn());
@@ -134,5 +134,12 @@ describe('describeSignFailure', () => {
     expect(describeSignFailure(font, t)).toContain('Rubik');
     expect(describeSignFailure(Object.assign(new Error('x'), { name: 'FontUnavailableError', family: 'Arimo' }), t)).toBe(t.defaultFontUnavailable);
     expect(describeSignFailure('nope', t)).toBe(t.exportGenericFailure);
+  });
+
+  // PDK-297: 19 tries at a file that could never be saved, each answered with "Try again".
+  it('says the file is the problem, and asks for no retry, when something inside it stopped the export', () => {
+    for (const name of ['UnexpectedObjectTypeError', 'FormFlattenError', 'PDFParsingError']) {
+      expect(describeSignFailure(Object.assign(new Error('x'), { name }), t)).toBe(t.exportFileFailure);
+    }
   });
 });

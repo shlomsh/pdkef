@@ -303,6 +303,8 @@ export interface SignMessages {
   fontNotReadyTemplate: string;
   defaultFontUnavailable: string;
   exportGenericFailure: string;
+  /** The file itself stops the export, so a second try ends the same way. */
+  exportFileFailure: string;
   editsChangedWhilePreparing: string;
   undidActionTemplate: string;
   redidActionTemplate: string;

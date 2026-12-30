@@ -216,6 +216,7 @@ export const indonesianSignMessages: SignMessages = {
   pieceInFontTemplate: '{text} dalam {family}',
   fontNotReadyTemplate: '{family} belum siap di perangkat ini. Sambungkan ke internet agar unduhannya selesai, lalu coba lagi.',
   defaultFontUnavailable: 'Font bawaan aplikasi tidak tersedia di perangkat ini. Sambungkan ke internet, muat ulang aplikasi, lalu coba lagi.',
+  exportFileFailure: 'Ada bagian di dalam PDF ini yang rusak, jadi mencoba lagi tidak akan membantu. Tanda Anda masih ada. Anda bisa membuka file di aplikasi lain, menyimpan salinan baru dengan Cetak ke PDF, lalu menandatangani salinan itu.',
   exportGenericFailure: 'Tidak dapat mengekspor PDF. Hasil edit Anda masih ada. Coba lagi.',
   editsChangedWhilePreparing: 'Hasil edit Anda berubah saat PDF sedang disiapkan. Unduh lagi untuk membuat file yang terbaru.',
   undidActionTemplate: 'Diurungkan: {description}',

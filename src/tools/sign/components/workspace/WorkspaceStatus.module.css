@@ -1,0 +1,13 @@
+/* PDK-297: Download sits in the sticky toolbar, and a failed one was explained under the last page, screens away. As
+   the workspace's last child this holds to the bottom of the screen until the person scrolls to its own place. */
+.pinned {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 90;
+  margin-top: var(--space-4);
+}
+
+.pinned > [role='alert'] {
+  margin-top: 0;
+  box-shadow: var(--shadow-lg);
+}
