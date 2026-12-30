@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import dialogStyles from '../Dialog.module.css';
+import OpeningLogo from '../OpeningLogo.tsx';
 import { useModalDialog } from '../useModalDialog.ts';
 import { feedbackWords } from './feedbackMessages.ts';
 import styles from './Feedback.module.css';
@@ -11,7 +12,14 @@ import styles from './Feedback.module.css';
  * The window both the invitation and the form are drawn in: a click outside, Escape and the X close it. Drawn at the end
  * of the page, since an error card is read out again by a screen reader whenever something inside it changes.
  */
-export default function FeedbackWindow({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+export default function FeedbackWindow({ title, lead, size = 'big', crest = 'folded', onClose, children }: {
+  title: string;
+  /** What stands under the title. */
+  lead: string;
+  size?: 'big' | 'small';
+  /** The bird listens with its crest folded, and opens it to say thank you. */
+  crest?: 'folded' | 'open';
+  onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
   useModalDialog(ref, true, onClose, { escape: 'cancel' });
@@ -24,9 +32,13 @@ export default function FeedbackWindow({ title, onClose, children }: { title: st
   return createPortal(
     <dialog ref={ref} class={`${dialogStyles.dialog} ${dialogStyles.narrow} ${styles.dialog}`} aria-labelledby="feedback-title"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div class={dialogStyles.header}>
-        <h3 ref={heading} id="feedback-title" class={styles.title} tabIndex={-1} autofocus>{title}</h3>
-        <button type="button" class={dialogStyles.close} aria-label={feedbackWords().close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      <button type="button" class={`${dialogStyles.close} ${styles.close}`} aria-label={feedbackWords().close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      <div class={styles.top} data-size={size} data-crest={crest}>
+        <div class={styles.stage} aria-hidden="true"><OpeningLogo size={size === 'big' ? 104 : 60} /></div>
+        <div class={styles.say} role={crest === 'open' ? 'status' : undefined}>
+          <h3 ref={heading} id="feedback-title" class={styles.title} tabIndex={-1} autofocus>{title}</h3>
+          <p class={styles.text}>{lead}</p>
+        </div>
       </div>
       {children}
     </dialog>,

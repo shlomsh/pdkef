@@ -20,13 +20,14 @@ function Ask({ moment, onClose, onYes }: InviteProps & { onYes: () => void }) {
   const { title, body } = t.invite[moment];
   const white = `${dialogStyles.button} ${styles.plain}`;
   return (
-    <FeedbackWindow title={title} onClose={onClose}>
+    <FeedbackWindow title={title} lead={body} onClose={onClose}>
       <div class={`${dialogStyles.body} ${styles.body}`}>
-        <p class={styles.text}>{body}</p>
         <div class={styles.answers}>
           <button type="button" class={`${dialogStyles.button} ${dialogStyles.primary}`} onClick={onYes}>{t.inviteOpen}</button>
-          <button type="button" class={white} onClick={onClose}>{t.inviteBrowsing}</button>
-          <button type="button" class={white} onClick={onClose}>{t.notNow}</button>
+          <div class={styles.outs}>
+            <button type="button" class={white} onClick={onClose}>{t.inviteBrowsing}</button>
+            <button type="button" class={white} onClick={onClose}>{t.notNow}</button>
+          </div>
         </div>
       </div>
     </FeedbackWindow>

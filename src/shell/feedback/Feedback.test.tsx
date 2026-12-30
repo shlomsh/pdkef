@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { noteEvent } from '#lib/telemetry/timeline.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import ErrorMessage from '../ErrorMessage.tsx';
 import { resetErrorsForTests } from './FeedbackInError.tsx';
@@ -37,6 +38,7 @@ describe('private feedback (PDK-299)', () => {
 
   describe('from an error', () => {
     const fail = (props: object = {}) => {
+      noteEvent('!TypeError@export');
       history.replaceState(null, '', '/sign/');
       act(() => render(<ErrorMessage {...props}>It stopped.</ErrorMessage>, container));
     };
@@ -45,7 +47,11 @@ describe('private feedback (PDK-299)', () => {
       fail();
       press('Tell the team what happened');
       expect(document.querySelector<HTMLDialogElement>('dialog')?.open).toBe(true);
-      expect(document.querySelector('dl')?.textContent).toContain('toolsign');
+      const log = document.querySelector<HTMLDetailsElement>('details')!;
+      expect(log.open).toBe(false);
+      expect(log.querySelector('summary')?.textContent).toBe('Error log');
+      expect(log.querySelector('pre')?.textContent).toMatch(/0:0\d {2}ERROR TypeError@export\n[^]*tool=sign moment=error\n.*screen=/);
+      expect(document.body.textContent).toContain('This log is sent with your message');
       press('Send to the team');
       expect(document.body.textContent).toContain('try again tomorrow');
       const [sent] = (await beacons.bodies()) as { name: string; properties: object }[];

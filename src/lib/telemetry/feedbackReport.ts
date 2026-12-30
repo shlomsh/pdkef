@@ -8,7 +8,7 @@ import { isFeedbackFact, parseFeedbackEvent, type FeedbackKind, type FeedbackMom
 import { pageFacts } from './pageFacts.ts';
 import { sendBeacon } from './reportBeacon.ts';
 
-interface FeedbackDetails {
+export interface FeedbackDetails {
   facts: Record<string, string>;
   steps: string[];
 }
