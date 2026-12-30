@@ -260,16 +260,18 @@ describe('RatingPrompt', () => {
     expect(click()).toBe(false);
   });
 
-  it('a low rating offers the issues link', async () => {
+  it('a low rating offers the private form, past the settle window', async () => {
     showAfterDelay();
     act(() => stars()[1].click());
     expect(await rec.bodies()).toContainEqual({ name: 'tool_rating', properties: { tool: 'compress', stars: 2, key: localStorage.getItem('pdkef:my-vote-key') } });
     expect(container.textContent).toContain("Thank you. If something went wrong, I'd love to hear about it.");
-    const a = container.querySelector('a') as HTMLAnchorElement;
-    expect(a.textContent).toBe('Tell me on GitHub');
-    expect(a.getAttribute('href')).toBe('https://github.com/shlomsh/pdkef/issues');
-    expect(a.rel).toBe('noopener noreferrer');
-    expect(buttons().map((b) => b.textContent)).toEqual(['Send']);
+    expect(container.querySelector('a')).toBeNull();
+    expect(buttons().map((b) => b.textContent)).toEqual(['Tell the team', 'Send']);
+    act(() => buttons()[0].click());
+    expect(document.querySelector('dialog')).toBeNull();
+    act(() => { vi.advanceTimersByTime(600); });
+    act(() => buttons()[0].click());
+    expect(document.querySelector('dialog [aria-pressed="true"]')?.textContent).toBe('A problem');
   });
 
   describe('comment form', () => {

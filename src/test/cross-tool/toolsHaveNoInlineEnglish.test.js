@@ -95,7 +95,6 @@ const TS_NOT_UI = {
   'scan/lib/edges/corpus.ts': 'names of edge-detection fixtures, shown only in test output',
   'scan/lib/edges/kpi.ts': 'column headers of the detection KPI table, printed only in test output',
   'sign/hooks/useFormFieldRegions.ts': 'developer diagnostics sent to the error report, not shown to a person',
-  'sign/lib/signFeedbackUrl.ts': 'the body of a GitHub issue, English in every locale because the repository\'s issues are',
 };
 const COPY_MODULES = new Set(['redact/lib/check/checkCopy.ts', 'redact/lib/details/describeDetails.ts']);
 const SENTENCE = /[A-Za-z]{2,} (?:\{\} )*[A-Za-z]{2,}/;

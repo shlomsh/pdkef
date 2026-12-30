@@ -12,6 +12,8 @@ const englishFeedbackMessages = {
   inviteBrowsing: "I'm just browsing",
   errorLead: 'We would like to get this working for you.',
   errorOpen: 'Tell the team what happened',
+  /** Under a copy Redact held back: the check itself may be wrong. */
+  held: 'Does this look like a mistake? Tell the team',
   titles: { problem: 'Help us make this right', idea: 'What would you like to see?', thought: 'What could be better?' },
   intro: {
     problem: "We're sorry, that's frustrating. We've filled in the technical details for you, so you can just press Send, or tell us how it felt.",
@@ -53,6 +55,7 @@ const hebrewFeedbackMessages: FeedbackMessages = {
   inviteBrowsing: 'רק מסתכלים',
   errorLead: 'נשמח לסדר את זה בשבילכם.',
   errorOpen: 'לספר לצוות מה קרה',
+  held: 'נראה לכם שזו טעות? ספרו לצוות',
   titles: { problem: 'עזרו לנו לתקן את זה', idea: 'מה הייתם רוצים לראות?', thought: 'מה יכול להיות טוב יותר?' },
   intro: {
     problem: 'אנחנו מצטערים, זה מתסכל. כבר מילאנו את הפרטים הטכניים, אז אפשר פשוט ללחוץ על שליחה, או לספר לנו איך זה הרגיש.',
@@ -88,6 +91,7 @@ const indonesianFeedbackMessages: FeedbackMessages = {
   inviteBrowsing: 'Hanya melihat-lihat',
   errorLead: 'Kami ingin ini berhasil untuk Anda.',
   errorOpen: 'Beri tahu tim apa yang terjadi',
+  held: 'Menurut Anda ini keliru? Beri tahu tim',
   titles: { problem: 'Bantu kami memperbaikinya', idea: 'Apa yang ingin Anda lihat?', thought: 'Apa yang bisa lebih baik?' },
   intro: {
     problem: 'Kami minta maaf, ini pasti menjengkelkan. Detail teknisnya sudah kami isi, jadi Anda cukup menekan Kirim, atau ceritakan bagaimana rasanya.',

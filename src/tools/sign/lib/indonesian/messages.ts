@@ -57,7 +57,7 @@ export const indonesianSignMessages: SignMessages = {
   fieldsCheckFailed: 'Tidak dapat memeriksa kolom formulir pada PDF ini.',
   fieldsCheckUnavailable: 'Tidak dapat memuat pemeriksaan kolom formulir. Membuka ulang halaman ini biasanya memperbaikinya.',
   fieldsCheckNotStarted: 'Pemeriksaan kolom formulir tidak berjalan pada file ini.',
-  fieldsCheckDetailsLink: 'Kirimkan detailnya',
+  fieldsCheckDetailsLink: 'Beri tahu tim',
   toolActive: 'Alat {button} aktif. {action}',
   signToolActive: 'Alat tanda tangan aktif. {action}',
   toolLocked: '{button} tetap aktif setelah setiap penempatan. Matikan, atau tekan Escape, bila sudah selesai.',

@@ -1,4 +1,3 @@
-import { signFeedbackUrl } from '../../lib/signFeedbackUrl.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import type { ElementType, SignToolType } from '#editor/model/editorModel.ts';
 import type { FieldNavigation } from '../../hooks/useFieldNavigation.ts';
@@ -6,7 +5,7 @@ import type { FormDetectionState } from '../../hooks/useFormFieldRegions.ts';
 
 /** Nothing claimed about the document yet - the toolbar's own tests and any
  * caller that does not run the detector get this and say nothing. */
-export const NO_FORM_DETECTION: FormDetection = { state: 'pending', count: 0, detail: null };
+export const NO_FORM_DETECTION: FormDetection = { state: 'pending', count: 0 };
 
 /** What the detector found, as the toolbar needs it: the state of the one walk
  * per file, and how many regions it came back with. Regions themselves never
@@ -15,13 +14,6 @@ export const NO_FORM_DETECTION: FormDetection = { state: 'pending', count: 0, de
 export interface FormDetection {
   state: FormDetectionState;
   count: number;
-  /**
-   * One sanitised line naming what the walk died of, when it died - the only
-   * automatic content of the report the status line links to. Null in every other state.
-   * `formDetectionDetail.ts` is what makes it safe to carry; nothing else may
-   * put an error into this field.
-   */
-  detail?: string | null;
 }
 
 // PdfSignTool.tsx builds the real one (it owns the state useFieldNavigation
@@ -59,9 +51,9 @@ export function fieldSummaryOf(formDetection: FormDetection, t: SignMessages) {
     problem: formDetection.state === 'failed'
       || formDetection.state === 'unavailable'
       || formDetection.state === 'not-started',
-    // A failed or unstarted check ends in a link to the prefilled report.
+    // A failed or unstarted check ends in a way to tell the team. What it threw is already in the error report.
     action: formDetection.state === 'failed' || formDetection.state === 'not-started'
-      ? { label: t.fieldsCheckDetailsLink, href: signFeedbackUrl(formDetection.detail ?? null) }
+      ? { label: t.fieldsCheckDetailsLink, tool: 'sign' as const }
       : undefined,
     text: (() => {
       if (formDetection.state === 'pending') return null;

@@ -8,7 +8,6 @@ import { useCommentActions } from '#editor-ui/comments/useCommentActions.ts';
 import { useSavedSignatures } from './SavedSignaturesContext.tsx';
 import SignToolbar from './SignToolbar.tsx';
 import { NOOP_FIELD_NAVIGATION } from './toolbar/toolbarStatus.ts';
-import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
 import useWorkspaceGestures from '../hooks/useWorkspaceGestures.ts';
 import { useAutoFontProvisioning } from '../hooks/useAutoFontProvisioning.js';
 import { getSignExportReadiness } from '../lib/signExportReadiness.ts';
@@ -39,17 +38,12 @@ import WorkspaceStatus from './workspace/WorkspaceStatus.tsx';
  * set the hint overlay outlines - combs, free-text cells and checkboxes - so what the toolbar line
  * says is exactly what a person can see and tap, rather than the smaller set Next/Previous walks.
  * The toolbar gets the count, never the regions: a field's own label is content out of somebody's
- * form. `detail` is the one line the status line's report may carry. `detectionIssue` is already
- * content-free (the hook writes it itself, and it outlives a later successful run on purpose); a
- * caught error is turned into text here and nowhere else, sanitised on the way out - see
- * formDetectionDetail.ts for what may survive that and why the raw error may not.
+ * form.
  */
 function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['document']['formRegions']>) {
   return {
     state: formRegions.detection,
     count: formRegions.combs.length + formRegions.cells.length + formRegions.checkboxes.length,
-    detail: formRegions.detectionIssue
-      ?? (formRegions.detectionError === undefined ? null : describeFormDetectionFailure(formRegions.detectionError)),
   };
 }
 

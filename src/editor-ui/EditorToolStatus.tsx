@@ -1,4 +1,6 @@
 import type { ComponentChildren } from 'preact';
+import type { ToolId } from '#lib/app/toolIds.ts';
+import FeedbackLink from '#shell/feedback/FeedbackLink.tsx';
 import styles from './SignToolbar.module.css';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
@@ -9,7 +11,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
  * whichever one this device actually shows. */
 export type ToolCopy = { action: string; actionTouch: string; button: string };
 
-type FieldSummary = { text: string | null; problem: boolean; action?: { label: string; href: string } };
+type FieldSummary = { text: string | null; problem: boolean; action?: { label: string; tool: ToolId } };
 
 /** The detector's row of the status stack; see the long comment where it is placed. */
 function FieldsRow({ summary, shown }: { summary: FieldSummary; shown: boolean }) {
@@ -27,9 +29,7 @@ function FieldsRow({ summary, shown }: { summary: FieldSummary; shown: boolean }
         {action && (
           <>
             {' '}
-            <a className={styles['help-fields-link']} href={action.href} target="_blank" rel="noopener noreferrer" tabIndex={shown ? undefined : -1}>
-              {action.label}
-            </a>
+            <FeedbackLink tool={action.tool} moment="error" className={styles['help-fields-link']} tabIndex={shown ? undefined : -1}>{action.label}</FeedbackLink>
           </>
         )}
       </span>
@@ -101,7 +101,7 @@ function FieldsRow({ summary, shown }: { summary: FieldSummary; shown: boolean }
  *   separate times (FORM-11). `problem` is not a colour - it is whether this is a result or a
  *   failure, which decides whether the phone's one shared row is worth spending on it and
  *   whether the slot counts as live (see `.help-fields` and the row itself).
- *   `action` is an optional link after the text ({ label, href }, opens in a new tab); it is
+ *   `action` is an optional way to the private feedback form after the text ({ label, tool }); it is
  *   not tabbable while the row is only holding space for the stack's height.
  * @param {object|null} [props.fieldNav] - Sign's Next/Previous across detected fields
  *   (MOBI-06), null for Redact. Unlike `override` it is not part of the stack at all: it sits

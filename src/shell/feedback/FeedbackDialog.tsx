@@ -21,9 +21,9 @@ let unsent = '';
  * The private form (PDK-299). The technical details are read once, when it opens, and shown before they go, so what a
  * person sees is what is sent. A problem may go without a word.
  */
-export default function FeedbackDialog({ tool, moment, onClose }: { tool: ToolId; moment: FeedbackMomentName; onClose: () => void }) {
+export default function FeedbackDialog({ tool, moment, kind: startsOn = moment === 'error' ? 'problem' : 'thought', onClose }: { tool: ToolId; moment: FeedbackMomentName; kind?: FeedbackKind; onClose: () => void }) {
   const t = feedbackWords();
-  const [kind, setKind] = useState<FeedbackKind>(moment === 'error' ? 'problem' : 'thought');
+  const [kind, setKind] = useState<FeedbackKind>(startsOn);
   const [details] = useState(feedbackDetails);
   const [words, setWords] = useState(unsent);
   const [phase, setPhase] = useState<'writing' | 'failed' | 'sent'>('writing');

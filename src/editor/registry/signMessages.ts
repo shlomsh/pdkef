@@ -71,9 +71,9 @@ export const englishSignMessages: SignMessages = {
   // the check did not finish rather than blaming the document - the detector
   // reaches ~85% recall on a real form, so "none" and "we could not look" are
   // genuinely different answers and the copy keeps them different.
-  // The failure line carries a "Send me the details" link on purpose (SIGN-49 moved
+  // The failure line carries a link to the feedback form on purpose (SIGN-49 moved
   // Feedback into More): the report that prompted this came from a device nobody
-  // here can reproduce, and the link is where the sanitised error waits to be relayed. No alarm,
+  // here can reproduce. No alarm,
   // no blame on the file, and nothing a person has to understand to help.
   // The unavailable line is the one a person can act on themselves (a shell
   // cached before a deploy, asking for chunks that deploy replaced), so it
@@ -82,7 +82,7 @@ export const englishSignMessages: SignMessages = {
   fieldsCheckFailed: 'Could not check this PDF for form fields.',
   fieldsCheckUnavailable: 'Could not load the form field check. Reopening this page usually fixes it.',
   fieldsCheckNotStarted: 'The form field check did not start on this file.',
-  fieldsCheckDetailsLink: 'Send me the details',
+  fieldsCheckDetailsLink: 'Tell the team',
   toolActive: '{button} tool active. {action}',
   signToolActive: 'Sign tool active. {action}',
   toolLocked: '{button} stays on after each one. Switch it off, or press Escape, when you are done.',
@@ -372,7 +372,7 @@ export const hebrewSignMessages: SignMessages = {
   fieldsCheckFailed: 'לא ניתן היה לבדוק שדות טופס בקובץ הזה.',
   fieldsCheckUnavailable: 'בדיקת שדות הטופס לא נטענה. פתיחה מחדש של הדף בדרך כלל פותרת את זה.',
   fieldsCheckNotStarted: 'בדיקת שדות הטופס לא התחילה בקובץ הזה.',
-  fieldsCheckDetailsLink: 'שלחו לי את הפרטים',
+  fieldsCheckDetailsLink: 'לספר לצוות',
   toolActive: 'הכלי {button} פעיל. {action}',
   signToolActive: 'כלי החתימה פעיל. {action}',
   toolLocked: '{button} יישאר פעיל אחרי כל שימוש. כבו אותו, או לחצו Escape, כשתסיימו.',

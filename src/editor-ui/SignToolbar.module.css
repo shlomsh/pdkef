@@ -155,7 +155,7 @@
    muted weight as the idle tip whose turn it takes - it is a fact about the
    document, not a notice, and a count that shouts is worse than no count. */
 .help-fields { color: var(--color-muted); }
-.help-fields-link { color: inherit; text-decoration: underline; }
+.help-fields-link { display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 /* The phone label of the keep-on switch, swapped in by width below; on a wider
    screen it is the long one that shows. Both are always in the DOM. */
 .keep-short { display: none; }
@@ -551,7 +551,7 @@
      trigger above, so a toolbar that never shows ten visible controls is not
      counted as ten and wrapped 4+4+1. */
   /* SIGN-49: Feedback is no longer a Sign control (the failed field check links
-     "Send me the details" from its own status line), so Sign has nothing to
+     to the form from its own status line), so Sign has nothing to
      stand down. Sign with Share is twelve and balances as 6+6 at every phone
      width (4+4+4 from 288px, 3+3+3+3 from 239px); without Share it is eleven
      and wraps 6+5. The 14-of and 15-of rules below, and the 337px rule after

@@ -79,23 +79,25 @@ describe('useFormFieldRegions detection state', () => {
   it('says detection never started, and which input was missing, when the effect bails', async () => {
     vi.resetModules();
     const regions = await detect([new ArrayBuffer(4_096), 3, null]);
+    const reason = warn.mock.calls[0][0];
 
     expect(regions.detection).toBe('not-started');
-    expect(regions.detectionIssue).toContain('no pdf.js document');
+    expect(reason).toContain('no pdf.js document');
     // A length is a number the file row already shows; the bytes themselves
     // never leave this module.
-    expect(regions.detectionIssue).toContain('bytes=4096');
-    expect(regions.detectionIssue).toContain('pages=3');
+    expect(reason).toContain('bytes=4096');
+    expect(reason).toContain('pages=3');
     expect(regions.detectionMissing).toBe('document');
   });
 
   it('names an empty or detached buffer as such, rather than letting it look like an empty form', async () => {
     vi.resetModules();
     const regions = await detect([new ArrayBuffer(0), 3, pdfDocument]);
+    const reason = warn.mock.calls[0][0];
 
     expect(regions.detection).toBe('not-started');
-    expect(regions.detectionIssue).toContain('0 bytes');
-    expect(regions.detectionIssue).toContain('empty or detached');
+    expect(reason).toContain('0 bytes');
+    expect(reason).toContain('empty or detached');
     expect(regions.detectionMissing).toBe('bytes');
   });
 

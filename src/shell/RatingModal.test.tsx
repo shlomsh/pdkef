@@ -321,14 +321,18 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(labels).toEqual(expect.arrayContaining(['לשלוח ולהציג', 'לשלוח רק אליי', 'סגירה בלי לשלוח']));
   });
 
-  it('a low rating points a bug to GitHub issues and an idea to Discussions, in a new tab', () => {
+  it('a low rating takes a bug to the private form over the rating, and an idea to Discussions in a new tab', () => {
     show();
     act(() => star(2).click());
-    const bug = container.querySelector<HTMLAnchorElement>('a[href="https://github.com/shlomsh/pdkef/issues/new?template=bug_report.md"]');
+    type('It lost my page');
+    act(() => button(/^Report a bug$/)!.click());
+    expect(document.querySelector('#feedback-title')?.textContent).toBe('Help us make this right');
+    act(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Not now' && b.closest('[aria-labelledby="feedback-title"]'))!.click());
+    expect(document.querySelector('#feedback-title')).toBeNull();
+    // Back where they were, with what they had written.
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('It lost my page');
     const idea = container.querySelector<HTMLAnchorElement>('a[href="https://github.com/shlomsh/pdkef/discussions/categories/ideas"]');
-    expect(bug?.textContent).toBe('Report a bug');
     expect(idea?.textContent).toBe('Suggest an idea');
-    expect(bug?.target).toBe('_blank');
     expect(idea?.target).toBe('_blank');
   });
 

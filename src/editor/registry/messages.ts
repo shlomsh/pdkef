@@ -134,7 +134,7 @@ export interface SignMessages {
   /** The check never started: its inputs were not all there when it ran.
    * Nothing throws on that path, so this line is the only thing that exists. */
   fieldsCheckNotStarted: string;
-  /** SIGN-49: the link a failed field check carries to the prefilled report. */
+  /** SIGN-49: the link a failed field check carries to the private feedback form (PDK-299). */
   fieldsCheckDetailsLink: string;
   /** Not yet wired into useToolbarArming.ts's setAnnouncement() calls - see this
    * catalogue's header comment. */

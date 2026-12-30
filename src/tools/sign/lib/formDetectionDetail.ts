@@ -1,6 +1,6 @@
 /**
- * The one sanitised line a person may relay about a form-field detection
- * failure (FORM-11).
+ * The one sanitised line the console gets about a form-field detection
+ * failure (FORM-11), safe for a person to copy to somebody.
  *
  * Why this exists: detection runs on open and fails silently by design, and
  * the failures that matter most are the ones we cannot reproduce. The report
@@ -29,8 +29,7 @@
  * 'x.getOrInsertComputed')` - and gives up the messages that could carry
  * somebody's form.
  *
- * Nothing here is sent anywhere on its own. It is shown to the person (in the
- * prefilled GitHub report they choose to open) and written to their own
+ * Nothing here is sent anywhere on its own. It is written to the person's own
  * console. The maintenance telemetry never sees it: that boundary
  * (`maintenanceTelemetry.ts`) emits a code off a closed list and cannot
  * express free text at all.
@@ -55,7 +54,7 @@ const ENGINE_ERROR_NAMES = new Set([
 ]);
 
 /**
- * One line, safe to show and safe to paste into a public issue: either
+ * One line, safe to show and safe to paste anywhere: either
  * `Name: message` for an engine error, or the bare `Name` for everything else.
  * Never a stack, never the error object.
  */
