@@ -28,7 +28,7 @@ const step = (...steps: RedactAction[]) => act(() => { for (const one of steps) 
 const facts = async () => sinkCaptures(await recorder.bodies()).filter(({ event }) => event === 'tool_action');
 /** What was done, without what every fact carries. */
 const done = async () => (await facts()).map(({ properties }) => {
-  const { tool: _t, document: _d, device: _v, os: _o, order: _n, ...rest } = properties as Record<string, unknown>;
+  const { tool: _t, document: _d, device: _v, os: _o, ios_version: _i, order: _n, ...rest } = properties as Record<string, unknown>;
   return Object.fromEntries(Object.entries(rest).filter(([key]) => !/^\$|^tl$/.test(key)));
 });
 const pass = () => act(() => { vi.advanceTimersByTime(2000); });
@@ -151,6 +151,7 @@ describe('how it is sent', () => {
     agent.mockRestore();
     expect(await done()).toEqual([{ action: 'see_old_browser_notice', browser: 'iOS', marks: 0 }]);
     expect((await facts())[0]!.properties).not.toHaveProperty('document');
+    expect((await facts())[0]!.properties).toHaveProperty('ios_version', '17.5');
   });
 
   it('waits in the page while offline, and leaves the kept list alone', async () => {

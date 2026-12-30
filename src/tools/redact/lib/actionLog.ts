@@ -5,6 +5,7 @@
 import { sendTogether, sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { browserId } from '#lib/telemetry/browserTrail.ts';
 import type { TrailIds } from './documentTrail.ts';
+import { iosVersion } from './iosVersion.ts';
 import type { PlainAction } from './plainActions.ts';
 
 /** How long a fact waits for the next ones, so a burst of edits is one request. */
@@ -29,6 +30,11 @@ export interface ActionLog {
 
 export function createActionLog(): ActionLog {
   const ids = new WeakMap<File, TrailIds>();
+  // Read when something is done, as this also runs where there is no browser. Only iPhones and iPads tell a true version.
+  const always = () => {
+    const ios = iosVersion(navigator);
+    return { tool: 'redact', ...(ios && { ios_version: ios }) };
+  };
   let waiting: Waiting[] = [];
   let noted = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,13 +65,13 @@ export function createActionLog(): ActionLog {
       if (noted >= MAX_ACTIONS) return;
       noted += 1;
       // `order` settles two facts of the same millisecond.
-      waiting.push({ file, at: new Date(), properties: { tool: 'redact', ...action, marks, order: noted } });
+      waiting.push({ file, at: new Date(), properties: { ...always(), ...action, marks, order: noted } });
       if (ids.has(file)) soon();
     },
     async noteWithoutFile(action) {
       if (noted >= MAX_ACTIONS) return;
       noted += 1;
-      const properties = { tool: 'redact', ...action, marks: 0, order: noted, $geoip_disable: true };
+      const properties = { ...always(), ...action, marks: 0, order: noted, $geoip_disable: true };
       const at = new Date();
       try {
         sendToSink({ name: 'tool_action', properties }, at, await browserId());
