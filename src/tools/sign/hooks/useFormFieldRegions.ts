@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { PdfDocument as PDFDocumentProxy, PdfPage as PDFPageProxy } from '#lib/pdf/pdfTypes.ts';
 import type { CombRegion, FieldRegion } from '../lib/combPlacement.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
@@ -110,14 +110,6 @@ export interface FormFieldRegions {
    * how often Sign opens an image-only page. **Never shown.**
    */
   pageKind?: PageKind;
-  /**
-   * One content-free line about the last thing that went wrong for this file,
-   * kept even once a later run has succeeded (see `issueRef`). It is already
-   * safe to show and to paste into a public issue - either
-   * `describeUnmetPreconditions`' own words or a sanitised error line - and
-   * it is what the Feedback report carries. The status line never reads it.
-   */
-  detectionIssue?: string;
   /** Which input was missing when detection never started; only on `not-started`. */
   detectionMissing?: FormDetectionMissing;
   combs: CombRegion[];
@@ -217,8 +209,7 @@ function nameDetectionFailure(
 }
 
 /**
- * Says in the console that detection threw: the sanitised line first, so what a person can relay from the Feedback
- * report and what an engineer reads in the console are the same string; the error object after it, because a console
+ * Says in the console that detection threw: the sanitised line first, then the error object, because a console
  * stays on the device and a stack is worth having there.
  */
 function warnDetectionFailure(error: unknown, detectorLoaded: boolean): void {
@@ -251,18 +242,7 @@ export default function useFormFieldRegions(
   pdfDocument: PDFDocumentProxy | null,
 ): FormFieldRegions {
   const [regions, setRegions] = useState<FormFieldRegions>(NONE);
-  /**
-   * The last thing that went wrong for *this* file, kept across the effect's
-   * later runs. Detection re-runs whenever its inputs change, so a run that
-   * eventually succeeds would otherwise erase the evidence that the first two
-   * never started - and "it works if you wait" is exactly the shape of the
-   * bug being hunted. The status line ignores this and reports the current
-   * state honestly; only the Feedback report reads it.
-   */
-  const issueRef = useRef<{ key: ArrayBuffer | null; issue: string | null }>({ key: null, issue: null });
-
   useEffect(() => {
-    if (issueRef.current.key !== bytes) issueRef.current = { key: bytes, issue: null };
     let current = true;
 
     // The silent early return this hook shipped with. It is not an error and
@@ -283,9 +263,8 @@ export default function useFormFieldRegions(
       const missing = whichPreconditionMissing(bytes, numPages, pdfDocument);
       const timer = setTimeout(() => {
         if (!current) return;
-        issueRef.current.issue = reason;
         warnNotStarted(reason, missing, { bytes: bytes ? bytes.byteLength : 0, pages: numPages, has_document: !!pdfDocument });
-        setRegions({ ...NOT_STARTED, detectionIssue: reason, detectionMissing: missing });
+        setRegions({ ...NOT_STARTED, detectionMissing: missing });
       }, PRECONDITION_GRACE_MS);
       return () => { current = false; clearTimeout(timer); };
     }
@@ -373,7 +352,7 @@ export default function useFormFieldRegions(
           pageTextRuns: textRuns,
           pageKind: firstPageKind(document, textRuns),
         };
-        if (current) setRegions({ ...found, detectionIssue: issueRef.current.issue ?? undefined });
+        if (current) setRegions(found);
       } catch (error) {
         // Quiet in the UI, loud in the console: the person gets the editor
         // they already had (neither state carries any regions), while anyone
@@ -384,8 +363,7 @@ export default function useFormFieldRegions(
         if (failure) reportError('sign_form_detection', failure.named, failure.step);
         warnDetectionFailure(error, detectorLoaded);
         const outcome = detectorLoaded ? FAILED : UNAVAILABLE;
-        issueRef.current.issue = describeFormDetectionFailure(error);
-        if (current) setRegions({ ...outcome, detectionError: error, detectionIssue: issueRef.current.issue });
+        if (current) setRegions({ ...outcome, detectionError: error });
       }
     })();
 

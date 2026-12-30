@@ -22,8 +22,13 @@ import { describeUnrepresentableText } from '../components/textMessages.ts';
 import type { SignLifecycleAction } from '../state/signState.ts';
 
 // Recoverable export failures keep the editor open. Name unsupported text
-// precisely; other failures explain that the user can retry without losing
-// their edits. Document-load errors use the workspace's separate default copy.
+// precisely; a failure the file causes says so; the rest explain that the user can
+// retry without losing their edits. Document-load errors use the workspace's own copy.
+// PDK-297: with these, something inside the file stops every try the same way. A file pdf-lib cannot parse at all is
+// not one of them: Sign offers it as pictures, and the next Download works.
+const FILE_FAILURES = new Set(['FormFlattenError', 'UnexpectedObjectTypeError']);
+const isFileFailure = (err: unknown) => err instanceof Error && FILE_FAILURES.has(err.name);
+
 /** @testSeam */
 export function describeSignFailure(err: unknown, t: SignMessages, bytes = 0, outOfMemory = englishShellMessages.outOfMemory): string {
   if (err instanceof Error && err.name === 'UnrepresentableTextError') {
@@ -40,7 +45,8 @@ export function describeSignFailure(err: unknown, t: SignMessages, bytes = 0, ou
       ? formatMessage(t.fontNotReadyTemplate, { family })
       : t.defaultFontUnavailable;
   }
-  return isOutOfMemory(err) ? outOfMemoryLine(outOfMemory, bytes) : t.exportGenericFailure;
+  if (isOutOfMemory(err)) return outOfMemoryLine(outOfMemory, bytes);
+  return isFileFailure(err) ? t.exportFileFailure : t.exportGenericFailure;
 }
 
 /** @testSeam */

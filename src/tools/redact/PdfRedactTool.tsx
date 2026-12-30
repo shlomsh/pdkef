@@ -9,6 +9,7 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
+import FeedbackMoment from './components/FeedbackMoment.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
@@ -150,6 +151,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} ask={ask?.at === 'page' ? note : null} first={first} />
         </div>
       )}
+
+      <FeedbackMoment file={file} marks={state.edits.elements.length} busy={saving || !!ask}
+        onTap={(button) => dispatch({ type: 'NOTED', did: { action: 'answer_feedback', button } })} />
 
       <DetailsSheet
         open={details.detailsOpen}

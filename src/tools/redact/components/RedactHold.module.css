@@ -69,3 +69,29 @@
   font-size: var(--type-ui);
   color: var(--color-muted);
 }
+
+/* PDK-299: small and muted, below the choices, so it never reads as one of them. */
+.tell {
+  display: block;
+  margin-block-start: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--type-ui);
+  color: var(--color-muted);
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tell:hover {
+  color: var(--color-text);
+}
+
+@media (pointer: coarse) {
+  .tell {
+    min-block-size: 2.75rem;
+    margin-block-start: 0;
+  }
+}

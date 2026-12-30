@@ -8,7 +8,6 @@ import {
   reportError,
   reportUncaught,
   resetErrorReportingForTests,
-  sendBeacon,
   setReportingEnabledForTests,
 } from './errorReport.ts';
 import { recordAction, resetActionTrailForTests } from './actionTrail.ts';
@@ -155,14 +154,6 @@ describe('reportError', () => {
     setReportingEnabledForTests(true);
     reportControl();
     expect((await exceptions()).map((body) => props(body).step)).toEqual([CONTROL]);
-  });
-  it('sendBeacon returns false and posts nothing when offline', async () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
-    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    expect(sendBeacon({ a: 1 })).toBe(false);
-    online.mockRestore();
-    expect(sendBeacon({ control: CONTROL })).toBe(true);
-    expect(await everything()).toEqual([{ control: CONTROL }]);
   });
   it('never throws', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a sendBeacon that throws cannot be produced on cue

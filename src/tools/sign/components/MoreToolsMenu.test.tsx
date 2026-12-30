@@ -6,7 +6,6 @@ import { englishSignMessages, hebrewSignMessages } from '../messages';
 import type { SignToolType } from '#editor/model/editorModel.ts';
 
 const t = englishSignMessages;
-const HREF = 'https://github.com/example/issues/new?title=x';
 
 describe('MoreToolsMenu helpers', () => {
   it('lists the five tools behind More and recognises only those', () => {
@@ -44,7 +43,7 @@ describe('MoreToolsMenu', () => {
     const selectedTool: SignToolType | null = null;
     act(() => {
       render(
-        <MoreToolsMenu t={t} selectedTool={selectedTool} toolLocked={false} onPick={onPick} onLock={onLock} feedbackHref={HREF} {...props} />,
+        <MoreToolsMenu t={t} selectedTool={selectedTool} toolLocked={false} onPick={onPick} onLock={onLock} {...props} />,
         container,
       );
     });
@@ -115,7 +114,7 @@ describe('MoreToolsMenu', () => {
     expect(onPick.mock.calls[0][0]).toBe('ellipse');
     act(() => {
       render(
-        <MoreToolsMenu t={t} selectedTool={null} toolLocked={false} onPick={onPick} onLock={onLock} feedbackHref={HREF} />,
+        <MoreToolsMenu t={t} selectedTool={null} toolLocked={false} onPick={onPick} onLock={onLock} />,
         container,
       );
     });
@@ -129,15 +128,15 @@ describe('MoreToolsMenu', () => {
     expect(onLock).not.toHaveBeenCalled();
   });
 
-  it('Feedback is a new-tab link to the prefilled issue', async () => {
-    const { open, items } = setup();
+  it('Feedback closes the menu and opens the private form, over the More button that gets the focus back', async () => {
+    const { open, items, trigger } = setup();
+    let focused = 0;
+    trigger().addEventListener('focus', () => { focused += 1; });
     await open();
-    const link = items()[5] as HTMLAnchorElement;
-    expect(link.tagName).toBe('A');
-    expect(link.getAttribute('href')).toBe(HREF);
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link.getAttribute('title')).toBe(t.feedbackTitle);
+    await act(async () => { items()[5].click(); });
+    expect(items()).toHaveLength(0);
+    expect(document.querySelector('dialog textarea')).not.toBeNull();
+    expect(focused).toBe(1);
   });
 
   it('the Hebrew catalogue gives the menu dir rtl', async () => {

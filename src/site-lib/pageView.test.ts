@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
-vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('#lib/telemetry/reportBeacon.ts', { spy: true });
 vi.mock('#lib/telemetry/visitRecency.ts', { spy: true });
 
 import { resetSinkForTests, sendToSink } from '#lib/telemetry/analyticsSink.ts';
-import { sendBeacon } from '#lib/telemetry/errorReport.ts';
+import { sendBeacon } from '#lib/telemetry/reportBeacon.ts';
 import { FIRST_VISIT_KEY } from '#lib/telemetry/visitRecency.ts';
 import { reportPageView } from './pageView.ts';
 

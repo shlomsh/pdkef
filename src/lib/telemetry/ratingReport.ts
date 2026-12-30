@@ -3,7 +3,7 @@
  * The markers are pure over an injected storage (`RatingPrompt.tsx` is the thin view); stars tapped offline wait in localStorage.
  * Payload is `{tool, stars}` and nothing else, plus an optional short `comment` sent as its own event (see ratingSchema.ts).
  */
-import { sendBeacon } from './errorReport.ts';
+import { sendBeacon } from './reportBeacon.ts';
 import { isVoteKey, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent, RATING_TOOLS, type RatingTool, type Stars, type VoteKey } from './ratingSchema.ts';
 import { isSendable } from './unsentEvents.ts';
 

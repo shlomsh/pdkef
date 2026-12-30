@@ -95,6 +95,15 @@ describe('sign.js signPdf', () => {
       expect(out.getPages().map((p) => p.getSize().width)).toEqual(ORIGINAL_WIDTHS);
     });
 
+    // PDK-297: pdf.js shows such a page, pdf-lib threw on it, so Download failed every time.
+    it('exports a file with a page whose /Annots is not a list', async () => {
+      const source = await PDFDocument.create();
+      source.addPage([200, 300]).node.set(PDFName.of('Annots'), source.context.obj({}));
+      const file = new File([await source.save()], 'annots.pdf', { type: 'application/pdf' });
+      const out = await PDFDocument.load(await (await signPdf(file, [])).arrayBuffer());
+      expect(out.getPages().map((p) => p.node.Annots())).toEqual([undefined]);
+    });
+
     it('leaves /Rotate untouched without turns', async () => {
       const file = await buildPages([0, 90]);
       expect(await rotationsOf(await signPdf(file, []))).toEqual([0, 90]);

@@ -49,7 +49,7 @@ The six tool lifecycle events (see the vocabulary below, each with `{tool}` and 
 properties listed there) go to the analytics address. Vercel Web Analytics is the
 transport for page views only. Sign's
 two maintenance events (`sign_form_detection`, `sign_export`) are separate events that also go to
-the analytics address. PDkef's own `/api/report` stores only star ratings and their comments. The
+the analytics address. PDkef's own `/api/report` stores only star ratings, their comments and private feedback a person chooses to send. The
 product does not depend on event delivery.
 
 Events sent to the analytics address (`analyticsSink`) also carry four coarse

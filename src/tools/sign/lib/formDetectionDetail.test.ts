@@ -3,7 +3,7 @@ import { describeFormDetectionFailure } from './formDetectionDetail.ts';
 
 /**
  * This is a privacy boundary before it is a formatter: whatever it returns is
- * shown to a person and pasted into a public GitHub issue (SignFeedbackButton).
+ * written where a person may copy it from and paste it anywhere.
  * The two halves of its contract are therefore tested as two separate promises
  * - that an engine error keeps enough detail to diagnose a device we cannot
  * reproduce, and that nothing a PDF library built out of a document can get
@@ -92,7 +92,7 @@ describe('describeFormDetectionFailure', () => {
   // Added after an adversarial pass on the landed sanitiser found three real
   // leaks: an engine message quotes the identifier it choked on, and
   // `obj[valueReadFromThePdf]` puts a field label in that exact position. All
-  // three of these reached the prefilled public issue body before the quoted-run
+  // three of these reached a public report before the quoted-run
   // rule was added, which is why they are pinned individually.
   it('keeps a quoted run only when it looks like code, not like somebody form', () => {
     expect(describeFormDetectionFailure(

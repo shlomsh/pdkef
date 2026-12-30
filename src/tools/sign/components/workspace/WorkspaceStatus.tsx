@@ -3,13 +3,15 @@ import ErrorMessage from '#shell/ErrorMessage.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import { FileActions } from '#shell/ToolShell.tsx';
 import type { OpeningLines, PdfWorkspaceProps } from '../pdfWorkspaceProps.ts';
+import styles from './WorkspaceStatus.module.css';
 
 /**
  * MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. A failed open
- * has no toolbar, so the card carries Replace itself (PDK-144).
+ * has no toolbar, so the card carries Replace itself (PDK-144). A failed export leaves the pages up, so its card is pinned.
  */
 function ErrorCard({ t, errorDetail, opening }: { t: SignMessages; errorDetail: string | null; opening: OpeningLines | null }) {
-  if (errorDetail || !opening) return <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}{opening && <FileActions />}</ErrorMessage>;
+  if (!opening) return <div className={styles.pinned}><ErrorMessage title={t.signingStoppedLabel} fullWidth job>{errorDetail}</ErrorMessage></div>;
+  if (errorDetail) return <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}<FileActions /></ErrorMessage>;
   return (
     <ErrorMessage title={opening.failureLine ? '' : t.pdfDidntOpenTitle} fullWidth>
       {opening.failureLine ?? t.pdfDidntOpenBody} {opening.keptLine}

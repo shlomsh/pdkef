@@ -8,7 +8,6 @@ import { errorName, stackFrames } from './errorIdentity.ts';
 import { scrubMessage } from './errorMessage.ts';
 import {
   DROP_NAMES,
-  ERROR_REPORT_PATH,
   IGNORED_NAMES,
   dropRecordField,
   pageAge,
@@ -35,7 +34,7 @@ import { chunkFileName } from './chunkFileName.ts';
 import { failedChunk, readChunkTimings, type ChunkTiming } from './chunkTiming.ts';
 import { CodeError, diagnosisOf, type Reportable } from './diagnosedError.ts';
 import { pageFacts } from './pageFacts.ts';
-import { noteEvent, timeline } from './timeline.ts';
+import { noteEvent } from './timeline.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
 /** @testSeam */
@@ -405,7 +404,7 @@ function sendException(report: ErrorReport, error: unknown, island?: string): vo
   try {
     sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), {
       diagnosis: diagnosisOf(error),
-      facts: { ...pageFacts(), ...(island ? { island } : {}), stack_from: stackFrom(error as Error), timeline: timeline() },
+      facts: { ...pageFacts(), ...(island ? { island } : {}), stack_from: stackFrom(error as Error) },
       causes: causesOf(error as Error),
       own: stackFrames(error as Error, MAX_FRAMES),
     }));
@@ -437,25 +436,6 @@ function sendDrop(record: DropRecord | null): void {
 /** Whether this page reports at all: a production build in a browser that has `sendBeacon`. */
 export function reportingOn(): boolean {
   return enabled && typeof navigator.sendBeacon === 'function';
-}
-
-/**
- * Hands one JSON payload to `ERROR_REPORT_PATH` with `navigator.sendBeacon`:
- * production builds only, nothing when offline. Never throws. Returns whether
- * the browser accepted it; callers must not change their flow on the answer.
- * Only star ratings use it; everything else goes to the analytics sink.
- */
-export function sendBeacon(payload: object): boolean {
-  try {
-    if (!reportingOn() || navigator.onLine === false) return false;
-    return navigator.sendBeacon(
-      ERROR_REPORT_PATH,
-      new Blob([JSON.stringify(payload)], { type: 'application/json' }),
-    );
-  } catch {
-    // expected: reporting code must never throw, a failed beacon is simply not sent
-    return false;
-  }
 }
 
 /** @testSeam */

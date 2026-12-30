@@ -295,7 +295,7 @@ export default withIslandBoundary(function PdfSecurityTool({ practice, intent = 
             <PasswordForm t={t} mode={mode} status={status} inputRef={passwordRef} onEdit={handlePasswordEdit} announce={setAnnouncement} onSubmit={handleSubmit} />
           ))}
 
-          {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : t.failedTitle}>{errorText}</ErrorMessage>}
+          {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : t.failedTitle} ownFault={errorText === WRONG_PASSWORD} job>{errorText}</ErrorMessage>}
           </div>
 
           <SecurityActions t={t} mode={mode} finished={finished} prepared={prepared} flow={downloadFlow} detail={finished ? isolateLtr(formatFileSize(outputBlob.size), t.dir) : ''} fileName={fileName} returnTool={returnTool} renaming={output.renaming} />

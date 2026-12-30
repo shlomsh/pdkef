@@ -1,4 +1,5 @@
-// Vercel Function: stores anonymous star ratings in Upstash Redis, and nothing else. A permanent count
+// Vercel Function: stores anonymous star ratings and private feedback in Upstash Redis, and nothing else. Feedback
+// (PDK-299) goes in a list of its own, under its own caps, with no country or region. For ratings, a permanent count
 // per tool and star under rating:<tool> (SEO-46), a record of each with the country and region Vercel
 // reports and an optional comment (SEO-48), changes of a vote (PDK-143), all under one daily cap and a
 // smaller one per sender (PDK-197). Any other body, including usage and maintenance events or error reports
@@ -18,11 +19,12 @@ import {
   parseRatingCommentEvent,
   parseRatingEvent,
 } from '../src/lib/telemetry/ratingSchema.js';
+import { parseFeedbackEvent, type FeedbackEvent } from '../src/lib/telemetry/feedbackSchema.js';
+import { FEEDBACK_DAILY_CAP, feedbackEntryCommands, feedbackTotalKey } from '../src/site-lib/feedbackStore.js';
 import {
   RATING_DAILY_CAP,
   RATING_ENTRIES_KEY,
   dayKey,
-  ratingCapCommands,
   ratingChangeCommands,
   ratingCommands,
   ratingEntryCommands,
@@ -53,13 +55,34 @@ async function pipeline(
   return (await res.json()) as { result?: unknown }[];
 }
 
-// The day the cap was last reached, per warm instance: past it, a flood of
-// forged votes costs no store calls at all.
-let cappedDay = '';
-const senderMayFile = createSenderLimit();
+/**
+ * Counts one message against a cap, and answers the day's total so far or null when it may not be filed. The day the
+ * cap was last reached is kept per warm instance: past it, a flood of forged messages costs no store calls at all.
+ */
+function createDailyCap(cap: number, totalKey: (day: string) => string) {
+  let cappedDay = '';
+  const senderMayFile = createSenderLimit();
+  return async (request: Request, store: { url: string; token: string }, day: string): Promise<number | null> => {
+    if (day === cappedDay) return null;
+    // Before the day's total, so what a noisy sender sends past its limit takes nothing from everyone else's.
+    if (!senderMayFile(senderOf(request.headers), day)) return null;
+    const [total] = await pipeline(store, [['INCR', totalKey(day)]]);
+    if (typeof total?.result !== 'number') return null;
+    if (total.result <= cap) return total.result;
+    cappedDay = day;
+    return null;
+  };
+}
+const countRating = createDailyCap(RATING_DAILY_CAP, ratingTotalKey);
+const countFeedback = createDailyCap(FEEDBACK_DAILY_CAP, feedbackTotalKey);
 
-/** The body as one of the three rating shapes, or null for anything else (oversize and bad JSON included). */
-async function readRating(request: Request) {
+async function fileFeedback(event: FeedbackEvent, request: Request, store: { url: string; token: string }, day: string): Promise<void> {
+  const total = await countFeedback(request, store, day);
+  if (total !== null) await pipeline(store, withDayExpiry(feedbackTotalKey(day), total, feedbackEntryCommands(event, day)));
+}
+
+/** The body as feedback or one of the three rating shapes, or null for anything else (oversize and bad JSON included). */
+async function readEvent(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0) > REPORT_BYTE_LIMIT) return null;
   const body = await request.text();
   if (body.length > REPORT_BYTE_LIMIT) return null;
@@ -67,28 +90,25 @@ async function readRating(request: Request) {
   try {
     json = JSON.parse(body);
   } catch {
-    // expected: bad JSON is not a rating, and is ignored like any other body
+    // expected: bad JSON is neither, and is ignored like any other body
     return null;
   }
-  return parseRatingEvent(json) ?? parseRatingCommentEvent(json) ?? parseRatingChangeEvent(json);
+  return parseRatingEvent(json) ?? parseRatingCommentEvent(json) ?? parseRatingChangeEvent(json) ?? parseFeedbackEvent(json);
 }
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const event = await readRating(request);
+    const event = await readEvent(request);
     const store = readEnv(process.env);
     if (!event || !store) return NO_CONTENT();
 
     const day = dayKey(new Date());
-    if (day === cappedDay) return NO_CONTENT();
-    // Before the day's total, so what a noisy sender sends past its limit takes nothing from everyone else's.
-    if (!senderMayFile(senderOf(request.headers), day)) return NO_CONTENT();
-    const [total] = await pipeline(store, ratingCapCommands(day));
-    if (typeof total?.result !== 'number') return NO_CONTENT();
-    if (total.result > RATING_DAILY_CAP) {
-      cappedDay = day;
+    if (event.name === 'feedback') {
+      await fileFeedback(event, request, store, day);
       return NO_CONTENT();
     }
+    const total = await countRating(request, store, day);
+    if (total === null) return NO_CONTENT();
 
     let counting: Command[];
     if (event.name === 'tool_rating_change') {
@@ -101,10 +121,10 @@ export async function POST(request: Request): Promise<Response> {
       const entry = ratingEntryCommands(event, ratingGeo(request.headers), day, k);
       counting = event.name === 'tool_rating' ? [...ratingCommands(event), ...entry] : entry;
     }
-    await pipeline(store, withDayExpiry(ratingTotalKey(day), total.result, counting));
+    await pipeline(store, withDayExpiry(ratingTotalKey(day), total, counting));
   } catch {
     // expected: a beacon has nobody to answer to; the log line is the record and the client always gets 204
-    console.error('rating: dropped');
+    console.error('report: dropped');
   }
   return NO_CONTENT();
 }

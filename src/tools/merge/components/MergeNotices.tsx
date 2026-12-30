@@ -78,7 +78,7 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
       )}
 
       {!needsUnlock && probeSettled && failedEntry && failedReason === 'moved' && (
-        <ErrorMessage>
+        <ErrorMessage ownFault>
           {formatMessage(t.errorMoved, { name: isolateName(failedEntry.file.name, t.dir) })}
           {' '}
           <button type="button" class={pdfToolStyles['quiet-link']} onClick={() => onRemove(failedEntry.id)}>
@@ -101,7 +101,7 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
         </ErrorMessage>
       )}
 
-      {!needsUnlock && !shortage && otherError && <ErrorMessage>{t.errorNotMerged}</ErrorMessage>}
+      {!needsUnlock && !shortage && otherError && <ErrorMessage job>{t.errorNotMerged}</ErrorMessage>}
     </>
   );
 }

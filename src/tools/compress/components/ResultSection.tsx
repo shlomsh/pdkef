@@ -163,7 +163,7 @@ export default function ResultSection(props: ResultSectionProps) {
       {status === 'error' && (failureLine ? (
         <ErrorMessage title="">{failureLine}</ErrorMessage>
       ) : (
-        <ErrorMessage title={tooLarge?.title ?? t.compressionFailedTitle}>
+        <ErrorMessage title={tooLarge?.title ?? t.compressionFailedTitle} job>
           {tooLarge?.body ?? (kind === 'image' ? t.imageCompressionFailedBody : t.compressionFailedBody)}
         </ErrorMessage>
       ))}

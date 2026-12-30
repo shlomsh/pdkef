@@ -8,6 +8,7 @@ import type { ShellMessages } from './shellMessages';
 import { useModalDialog } from './useModalDialog.ts';
 import RatingWords, { type RatingWordsMessages } from './RatingWords.tsx';
 import dialogStyles from './Dialog.module.css';
+import FeedbackLink from './feedback/FeedbackLink.tsx';
 import styles from './RatingModal.module.css';
 
 export type RatingModalMessages = Pick<
@@ -94,13 +95,13 @@ function ExplainStep({ messages, stars, starLabel, onPick, words, longEnough, pr
   );
 }
 
-/** Beside the reason: a bug or an idea has a place where a person can be answered, which this anonymous box is not. */
-function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: RatingModalMessages }) {
+/** Beside the reason: a bug goes to the private form (PDK-299), which carries the technical details, and an idea to GitHub, where a person can be answered. */
+function ReasonHelp({ tool, githubUrl, messages }: { tool: RatingTool; githubUrl: string; messages: RatingModalMessages }) {
   return (
     <div class={styles.help}>
       <p class={styles.helpText}>{messages.ratingHelpPrompt}</p>
       <div class={styles.helpLinks}>
-        <a class={styles.helpLink} href={`${githubUrl}/issues/new?template=bug_report.md`} target="_blank" rel="noopener noreferrer">{messages.ratingReportBug}</a>
+        <FeedbackLink tool={tool} moment="button" kind="problem" className={styles.helpLink}>{messages.ratingReportBug}</FeedbackLink>
         <a class={styles.helpLink} href={`${githubUrl}/discussions/categories/ideas`} target="_blank" rel="noopener noreferrer">{messages.ratingSuggestIdea}</a>
       </div>
     </div>
@@ -252,7 +253,7 @@ export default function RatingModal({
                 onSubmit={send}
               />
             )}
-            {step === 'explain' && <ReasonHelp githubUrl={githubUrl} messages={messages} />}
+            {step === 'explain' && <ReasonHelp tool={tool} githubUrl={githubUrl} messages={messages} />}
             {step === 'thanks' && <p class={styles.text} role="status">{messages.ratingThanksLowModal}</p>}
           </div>
           <div class={dialogStyles.footer}>

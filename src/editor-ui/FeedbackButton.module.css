@@ -1,0 +1,22 @@
+/* The same quiet round button on Redact's and Highlight's file line: the tool rows below are full, and it is no part of
+   the work. The bug alone at every width, its word in the tooltip: the name and the hint need the line, and a hint that
+   wraps moves the page. 44 px to the pointer and the finger, up to the edge of a neighbour 8 px away. */
+.feedback {
+  composes: hit-target from '../shell/hitTarget.module.css';
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-block: -0.2rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.feedback.feedback::before { left: -8px; width: 44px; }
+.feedback:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+.feedback:focus-visible { outline: none; box-shadow: var(--shadow-focus); }

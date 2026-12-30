@@ -2,7 +2,7 @@
  * The last few things a person did in a tool (DEBT-31), kept in memory only for the life of the page
  * so an error report can say what led to it. A name off the closed list in `errorReportSchema.ts`,
  * nothing else: no file name, count, position or text. It never throws and never leaves the page
- * by itself; only `reportError` reads it, when something already broke.
+ * by itself; only `reportError` reads it, when something already broke. The names also go to `timeline.ts`.
  */
 import { ACTIONS, MAX_ACTIONS, type ActionName } from './errorReportSchema.ts';
 import { noteEvent } from './timeline.ts';

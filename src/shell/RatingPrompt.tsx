@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import FeedbackLink from './feedback/FeedbackLink.tsx';
 import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { hasRated, markAsked, markRated, reportRating, reportRatingComment, shouldAsk, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
@@ -261,7 +262,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
         <>
           <p class={styles.text} role="status">
             {messages.ratingThanksLow}{' '}
-            <a class={styles.link} href={`${GITHUB_REPO_URL}/issues`} onClick={settling} target="_blank" rel="noopener noreferrer">{messages.ratingTellMe}</a>
+            <FeedbackLink tool={tool} moment="button" kind="problem" className={styles.link} ignore={settling}>{messages.ratingTellMe}</FeedbackLink>
           </p>
           {commentForm}
         </>

@@ -7,13 +7,14 @@
  * the catalog at it, save, and hand back the repaired bytes so pdf.js (thumbnails) and export
  * read the same file. A page list we cannot rebuild throws `PdfPageListLost` over pdf-lib's own error,
  * or `EncryptedPDFError` when it is unreadable because the file is locked. Every open also repoints broken /Parent links (DEBT-82), which would
- * otherwise make `page.getSize()` throw, and gives a catalog that lost its /Type its type back.
+ * otherwise make `page.getSize()` throw, gives a catalog that lost its /Type its type back, and mends annotation lists
+ * that are not lists (PDK-297).
  */
 import { getPdfLib } from './pdfLib.js';
 import { PdfPageListLost, PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
 import { PDF_REPAIRS } from './pdfRepairs.ts';
 import { toBytes } from '../output/toBytes.js';
-import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
+import { diagnosePageTree, mendAnnotationLists, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
 import { codeFailed } from '../telemetry/failed';
@@ -152,7 +153,8 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
 
 /**
  * Repairs every open gets: a catalog without its /Type (pdf.js opens such a file, pdf-lib cannot use it), then broken
- * /Parent links. Both tolerate any damaged file, so a throw here is our bug: report it, the document stays as loaded.
+ * /Parent links, then annotation lists. All tolerate any damaged file, so a throw here is our bug:
+ * report it, the document stays as loaded.
  */
 function repairQuietly(doc: Doc, lib: PdfLib) {
   try {
@@ -164,6 +166,11 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
     repairPageParents(doc, lib);
   } catch (error) {
     reportError('pdf_tool_run', codeFailed('PdfRepairPageParents', error, { asset: 'pdf_lib' }), 'repair_page_parents');
+  }
+  try {
+    mendAnnotationLists(doc, lib);
+  } catch (error) {
+    reportError('pdf_tool_run', codeFailed('PdfMendAnnotationLists', error, { asset: 'pdf_lib' }), 'mend_annotation_lists');
   }
 }
 

@@ -135,4 +135,12 @@ describe('describeSignFailure', () => {
     expect(describeSignFailure(Object.assign(new Error('x'), { name: 'FontUnavailableError', family: 'Arimo' }), t)).toBe(t.defaultFontUnavailable);
     expect(describeSignFailure('nope', t)).toBe(t.exportGenericFailure);
   });
+
+  // PDK-297: 19 tries at a file that could never be saved, each answered with "Try again".
+  it('says the file is the problem, and asks for no retry, when something inside it stopped the export', () => {
+    const lineFor = (name: string) => describeSignFailure(Object.assign(new Error('x'), { name }), t);
+    for (const name of ['UnexpectedObjectTypeError', 'FormFlattenError']) expect(lineFor(name)).toBe(t.exportFileFailure);
+    // The offer to sign it as pictures makes the next try work.
+    for (const name of ['PdfParseFailed', 'MissingPDFHeaderError']) expect(lineFor(name)).toBe(t.exportGenericFailure);
+  });
 });

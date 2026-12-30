@@ -51,7 +51,7 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, wit
   return (
     <ToolShell
       editor statusBeside status={touch.armed && !mark && coarsePointer() ? <PenHint marker={marks.marker} text={t.armedAction} /> : null}
-      aside={<FullscreenChip onToggle={onToggleView} labels={t.fullscreen} />}
+      aside={<><span className={styles.feedback}><FeedbackButton tool="highlight-pdf" /></span><FullscreenChip onToggle={onToggleView} labels={t.fullscreen} /></>}
     >
       <div className={`${toolbarStyles.toolbar} ${styles.toolRow}`} role="toolbar" aria-label={t.toolbarLabel} data-editor-toolbar data-finish="tile">
         <MarkerButton marker={marks.marker} armed={touch.armed} onTap={touch.arm} onDisarm={touch.disarm} mark={mark} buttonClass={toolbarStyles.button} />
@@ -59,7 +59,6 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, wit
           onUndo={undo} onRedo={redo} canUndo={marks.canUndo} canRedo={marks.canRedo}
           labels={{ undoTitle: shortcuts.undo, undoButton: t.capsule.undo, redoTitle: shortcuts.redo, redoButton: t.capsule.redo }}
         />
-        <FeedbackButton tool={{ name: t.feedback.name, body: t.feedback.body }} className={toolbarStyles.button} labelClassName={toolbarStyles.label} label={t.feedback.label} title={t.feedback.title} lang={editorT.lang} dir={editorT.dir} />
         <button type="button" className={toolbarStyles.button} onClick={requestReplace} title={shellMessages.replaceTitle} aria-label={shellMessages.replaceLabel}>
           <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d={FILE_ACTIONS.replace.icon} />
@@ -74,7 +73,7 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, wit
           downloadMenu={drive && <DriveSaveMenu drive={drive} />}
         />
       </div>
-      {downloadFailed && <ErrorMessage title={t.downloadFailedTitle} fullWidth>{downloadFailure}</ErrorMessage>}
+      {downloadFailed && <ErrorMessage title={t.downloadFailedTitle} fullWidth job>{downloadFailure}</ErrorMessage>}
       {doneName && <DownloadDone name={doneName} onClose={() => onCloseDone?.()} />}
     </ToolShell>
   );

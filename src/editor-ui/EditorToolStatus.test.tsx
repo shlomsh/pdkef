@@ -142,14 +142,11 @@ describe('EditorToolStatus', () => {
     });
 
     describe('action link', () => {
-      const action = { label: 'Send me the details', href: 'https://example.test/issue' };
-      const link = () => summary()!.querySelector<HTMLAnchorElement>('a');
+      const action = { label: 'Tell the team', tool: 'sign' as const };
+      const link = () => summary()!.querySelector<HTMLButtonElement>('button');
 
-      it('renders a new-tab link after the text when the row is shown', () => {
+      it('offers it after the text when the row is shown', () => {
         mount({ fieldSummary: { text: 'Could not check this PDF.', problem: true, action } });
-        expect(link()!.getAttribute('href')).toBe(action.href);
-        expect(link()!.target).toBe('_blank');
-        expect(link()!.rel).toBe('noopener noreferrer');
         expect(link()!.textContent).toBe(action.label);
         expect(link()!.hasAttribute('tabindex')).toBe(false);
       });

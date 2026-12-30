@@ -25,14 +25,13 @@ export const englishSignMessages: SignMessages = {
   moreTitle: 'More tools: Highlight, Comment, Shapes and Feedback',
   highlightDescription: 'Color over a line of text',
   commentDescription: 'Leave a note on the page',
-  feedbackDescription: "Tell me what's not working, on GitHub",
+  feedbackDescription: "Tell the team what's not working, or what you'd like",
   whiteoutButton: 'Whiteout',
   signButton: 'Sign',
   newSignatureButton: 'New Signature',
   undoButton: 'Undo',
   undoTitle: 'Undo the last change',
   feedbackButton: 'Feedback',
-  feedbackTitle: 'Report a bug or share feedback about Sign & Fill PDF (opens GitHub)',
   shareButton: 'Share',
   downloadButton: 'Download',
   textAction: 'Click on a page to place a text box.',
@@ -72,9 +71,9 @@ export const englishSignMessages: SignMessages = {
   // the check did not finish rather than blaming the document - the detector
   // reaches ~85% recall on a real form, so "none" and "we could not look" are
   // genuinely different answers and the copy keeps them different.
-  // The failure line carries a "Send me the details" link on purpose (SIGN-49 moved
+  // The failure line carries a link to the feedback form on purpose (SIGN-49 moved
   // Feedback into More): the report that prompted this came from a device nobody
-  // here can reproduce, and the link is where the sanitised error waits to be relayed. No alarm,
+  // here can reproduce. No alarm,
   // no blame on the file, and nothing a person has to understand to help.
   // The unavailable line is the one a person can act on themselves (a shell
   // cached before a deploy, asking for chunks that deploy replaced), so it
@@ -83,7 +82,7 @@ export const englishSignMessages: SignMessages = {
   fieldsCheckFailed: 'Could not check this PDF for form fields.',
   fieldsCheckUnavailable: 'Could not load the form field check. Reopening this page usually fixes it.',
   fieldsCheckNotStarted: 'The form field check did not start on this file.',
-  fieldsCheckDetailsLink: 'Send me the details',
+  fieldsCheckDetailsLink: 'Tell the team',
   toolActive: '{button} tool active. {action}',
   signToolActive: 'Sign tool active. {action}',
   toolLocked: '{button} stays on after each one. Switch it off, or press Escape, when you are done.',
@@ -244,6 +243,7 @@ export const englishSignMessages: SignMessages = {
   pieceInFontTemplate: '{text} in {family}',
   fontNotReadyTemplate: '{family} is not ready on this device yet. Connect to the internet so it can finish downloading, then try again.',
   defaultFontUnavailable: 'The app’s default font is not available on this device. Connect to the internet, reload the app, and try again.',
+  exportFileFailure: "Something inside this PDF keeps it from being saved, so trying again won't help right now. Your marks are still here.",
   exportGenericFailure: 'Could not export the PDF. Your edits are still here. Try again.',
   editsChangedWhilePreparing: 'Your edits changed while the PDF was being prepared. Download again to create an up-to-date file.',
   undidActionTemplate: 'Undid: {description}',
@@ -329,14 +329,13 @@ export const hebrewSignMessages: SignMessages = {
   moreTitle: 'כלים נוספים: הדגשה, הערה, צורות ומשוב',
   highlightDescription: 'צביעה מעל שורת טקסט',
   commentDescription: 'השארת הערה על הדף',
-  feedbackDescription: 'לספר לי מה לא עובד, ב-GitHub',
+  feedbackDescription: 'לספר לצוות מה לא עובד, או מה תרצו לראות',
   whiteoutButton: 'טיפקס',
   signButton: 'חתימה',
   newSignatureButton: 'חתימה חדשה',
   undoButton: 'ביטול פעולה',
   undoTitle: 'ביטול השינוי האחרון',
   feedbackButton: 'משוב',
-  feedbackTitle: 'דיווח על באג או שיתוף משוב על כלי החתימה והמילוי של PDF (נפתח ב-GitHub)',
   shareButton: 'שיתוף',
   downloadButton: 'הורדה',
   textAction: 'לחצו על עמוד כדי למקם תיבת טקסט.',
@@ -373,7 +372,7 @@ export const hebrewSignMessages: SignMessages = {
   fieldsCheckFailed: 'לא ניתן היה לבדוק שדות טופס בקובץ הזה.',
   fieldsCheckUnavailable: 'בדיקת שדות הטופס לא נטענה. פתיחה מחדש של הדף בדרך כלל פותרת את זה.',
   fieldsCheckNotStarted: 'בדיקת שדות הטופס לא התחילה בקובץ הזה.',
-  fieldsCheckDetailsLink: 'שלחו לי את הפרטים',
+  fieldsCheckDetailsLink: 'לספר לצוות',
   toolActive: 'הכלי {button} פעיל. {action}',
   signToolActive: 'כלי החתימה פעיל. {action}',
   toolLocked: '{button} יישאר פעיל אחרי כל שימוש. כבו אותו, או לחצו Escape, כשתסיימו.',
@@ -534,6 +533,7 @@ export const hebrewSignMessages: SignMessages = {
   pieceInFontTemplate: '{text} ב-{family}',
   fontNotReadyTemplate: '{family} עדיין לא מוכן במכשיר הזה. התחברו לאינטרנט כדי לאפשר להורדה להסתיים, ואז נסו שוב.',
   defaultFontUnavailable: 'גופן ברירת המחדל של האפליקציה לא זמין במכשיר הזה. התחברו לאינטרנט, טענו מחדש את האפליקציה, ונסו שוב.',
+  exportFileFailure: 'משהו בתוך ה-PDF הזה מונע את השמירה שלו, ולכן ניסיון נוסף לא יעזור כרגע. הסימונים שלכם עדיין כאן.',
   exportGenericFailure: 'לא הצלחנו לייצא את ה-PDF. השינויים שלכם עדיין כאן. נסו שוב.',
   editsChangedWhilePreparing: 'השינויים שלכם השתנו בזמן שה-PDF הוכן. הורידו שוב כדי ליצור קובץ מעודכן.',
   undidActionTemplate: 'בוטל: {description}',

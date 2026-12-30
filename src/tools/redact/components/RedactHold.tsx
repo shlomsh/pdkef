@@ -1,4 +1,6 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import FeedbackLink from '#shell/feedback/FeedbackLink.tsx';
+import { feedbackWords } from '#shell/feedback/feedbackMessages.ts';
 import styles from './RedactHold.module.css';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { HeldAction } from '../lib/saveStep.ts';
@@ -20,6 +22,7 @@ interface RedactHoldProps {
 /**
  * PDK-179: the check found the copy wrong before it left the page. Says what, offers Fix it first, and
  * keeps the person's final say with the way on named for what they asked (Download, Share, Use it anyway).
+ * Last and quiet, a way to tell the team, since the check itself can be wrong (PDK-299).
  */
 function RedactHold({ action, lines, more, fix, onFix, onAnyway }: RedactHoldProps) {
   const t = useRedactMessages();
@@ -38,6 +41,7 @@ function RedactHold({ action, lines, more, fix, onFix, onAnyway }: RedactHoldPro
         <button type="button" class={styles.anyway} onClick={onAnyway} data-redact-hold-anyway>{t.hold.anyway[action]}</button>
       </div>
       {canFix && <p class={styles.after}>{t.hold.fixNote}</p>}
+      <FeedbackLink tool="redact" moment="error" className={styles.tell}>{feedbackWords().held}</FeedbackLink>
     </section>
   );
 }

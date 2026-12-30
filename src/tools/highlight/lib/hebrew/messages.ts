@@ -1,7 +1,6 @@
 // The Hebrew Highlight catalogue. Drafted by AI from the English catalogue, awaiting Shlomi's read-through.
 // Words shared with the editor's Hebrew table (signMessages.ts) stay the same here: הדגשה, הערה, שיתוף, הורדה.
 import type { HighlightMessages } from '../../messages.ts';
-import { feedbackIssue } from '../feedback/messages.ts';
 
 const unlockIt = 'הסרת נעילה';
 const unlockHandoffFailed = 'לא הצלחנו לפתוח את הקובץ בכלי הסרת הנעילה. פתחו את הכלי ובחרו אותו שם.';
@@ -74,11 +73,6 @@ export const hebrewHighlightMessages: HighlightMessages = {
     deleted: 'ההערה נמחקה',
     undo: 'ביטול פעולה',
     notSaved: 'ההערה לא נשמרה',
-  },
-  feedback: {
-    label: 'משוב',
-    title: 'דיווח על באג או הצעת רעיון לכלי ההדגשה (נפתח ב-GitHub)',
-    ...feedbackIssue,
   },
   downloadDone: 'נשמר בשם \u2068{name}\u2069.',
   downloadDoneLabel: 'ההורדה שלכם',

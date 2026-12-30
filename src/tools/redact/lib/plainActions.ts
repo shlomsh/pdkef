@@ -6,6 +6,7 @@
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { UnsupportedBrowser } from '#lib/app/browserSupport.ts';
 import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
+import type { InviteButton } from '#shell/feedback/FeedbackInvite.tsx';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactElement } from './redactElements.ts';
 import type { HeldAction } from './saveStep.ts';
@@ -43,7 +44,9 @@ export type PlainAction =
   | { action: 'press_download'; to: Exit; asked?: true }
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
-  | { action: 'hide_page' | 'show_page' };
+  | { action: 'hide_page' | 'show_page' }
+  /** The button tapped in the window that asks someone leaving for feedback; never what they write. */
+  | { action: 'answer_feedback'; button: InviteButton };
 
 function marksOf(elements: readonly RedactElement[]): Marks {
   const used = usedMarks(elements);

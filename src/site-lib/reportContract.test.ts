@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { answerNetwork, server } from '../test/support/network.ts';
 import { POST } from '../../api/report.ts';
 import { reportRating, reportRatingComment } from '#lib/telemetry/ratingReport.ts';
+import { sendFeedback } from '#lib/telemetry/feedbackReport.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 
 // DEBT-44: the browser's real output, through the real endpoint. Each side has its own tests against
@@ -51,6 +52,15 @@ describe('what the browser sends is what the endpoint stores (DEBT-44)', () => {
     expect(commands.map(([name, key]) => [name, key])).toEqual([['HINCRBY', 'rating:merge'], ['RPUSH', 'rating:entries']]);
     expect(commands[0]).toEqual(['HINCRBY', 'rating:merge', '5', 1]);
     expect(JSON.parse(String(commands[1][2]))).toMatchObject({ tool: 'merge', stars: 5 });
+  });
+
+  it('private feedback goes to its own list and touches no rating, count or cap of theirs (PDK-299)', async () => {
+    expect(sendFeedback('redact', 'leaving', 'thought', 'I could not find blur', { facts: { engine: 'webkit' }, steps: ['3s undo'] })).toBe(true);
+    const commands = await deliver();
+    expect(commands.map(([name, key]) => [name, key])).toEqual([
+      ['INCR', expect.stringMatching(/^feedback:total:/)], ['RPUSH', 'feedback:entries'], ['LTRIM', 'feedback:entries'],
+    ]);
+    expect(JSON.parse(String(commands[1]![2]))).toMatchObject({ tool: 'redact', moment: 'leaving', words: 'I could not find blur' });
   });
 
   it('a comment sent through the beacon is recorded and counts no star', async () => {

@@ -2,6 +2,7 @@ import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { Search, Eye } from 'lucide-preact';
 import VideoOffer, { type OfferedVideo } from '#shell/VideoOffer.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
+import FeedbackButton from '#editor-ui/FeedbackButton.tsx';
 import EditorToolStatus from '#editor-ui/EditorToolStatus.tsx';
 import ArmHint from '#editor-ui/ArmHint.tsx';
 import useBrushRowFade from '../hooks/useBrushRowFade.ts';
@@ -204,20 +205,13 @@ export default function RedactToolbar({
       }
     },
     lock: (tool: string) => {
-      if (isRedactToolType(tool, TOOL_COPY)) lockTool(tool);
+      if (isRedactToolType(tool, TOOL_COPY)) keepTool(tool, true);
     },
   }));
-  const lockTool = (tool: RedactToolType) => {
-    setTool(tool, true);
-    setAnnouncement(formatMessage(t.toolStaysOn, { tool: TOOL_COPY[tool].button }));
-  };
-
-  // The switch's other half, and deliberately not `setTool(null)`: switching off
-  // has to land back in the state switching on was entered from, which is armed
-  // for one. Disarming here is what made the old chip a one-way door.
-  const unlockTool = (tool: RedactToolType) => {
-    setTool(tool, false);
-    setAnnouncement(formatMessage(t.toolBackToOne, { tool: TOOL_COPY[tool].button }));
+  // Off lands back on armed for one, never on `setTool(null)`: that made the old chip a one-way door.
+  const keepTool = (tool: RedactToolType, on: boolean) => {
+    setTool(tool, on);
+    setAnnouncement(formatMessage(on ? t.toolStaysOn : t.toolBackToOne, { tool: TOOL_COPY[tool].button }));
   };
 
   // Absent when no tool is armed, which is also what a tool missing from
@@ -261,11 +255,12 @@ export default function RedactToolbar({
     <ToolShell
       editor
       inlineStatus
+      aside={<FeedbackButton tool="redact" />}
       status={
         <EditorToolStatus
           copy={activeToolCopy}
           locked={toolLocked}
-          onToggleKeepOn={() => activeStyle && (toolLocked ? unlockTool(activeStyle) : lockTool(activeStyle))}
+          onToggleKeepOn={() => activeStyle && keepTool(activeStyle, !toolLocked)}
           showKeepOn={!brushArmed}
           keepOnLabel={editorText.keepOn} keepOnShort={editorText.keepOnShort} keepOnTitleOn={editorText.keepOnTitleOn} keepOnTitleOff={editorText.keepOnTitleOff}
           hintEsc={editorText.hintEsc} hintDoubleClick={editorText.hintDoubleClick} lang={editorText.lang} dir={editorText.dir}

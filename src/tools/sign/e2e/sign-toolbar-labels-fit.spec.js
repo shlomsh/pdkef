@@ -36,7 +36,7 @@ function measureToolbar() {
     const cs = getComputedStyle(child);
     const box = child.getBoundingClientRect();
     if (cs.display === 'none' || box.width === 0 || box.height === 0) continue;
-    // Feedback is a bare <a class=button>; reading only <button> reported it as wordless.
+    // A control can be a bare link; reading only <button> would report it as wordless.
     const button = child.matches('button, a') ? child : child.querySelector('button, a');
     const labelEl = button && (button.querySelector('[class*="label"]'));
     let label = null;

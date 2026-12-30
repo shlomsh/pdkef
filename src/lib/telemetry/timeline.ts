@@ -2,7 +2,8 @@
  * The chain of events an error report carries: what the person did, what the page did and what failed before,
  * in one ordered line with the second each happened, counted from page load. Every entry is a name our own code wrote
  * (a closed action or step name, a tool event, or `Name@step` of an earlier failure): never a file name, a value
- * or text. Kept in memory for the life of the page; only `reportError` reads it.
+ * or text. Kept in memory for the life of the page; only an error report and the private feedback
+ * form, which shows it first, read it.
  */
 const MAX_EVENTS = 40;
 const NAME = /^[A-Za-z!][\w@!:.-]{0,99}$/;

@@ -1,17 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fieldNavOf, fieldSummaryOf, NOOP_FIELD_NAVIGATION } from './toolbarStatus.ts';
-import { signFeedbackUrl } from '../SignFeedbackButton.tsx';
 import { englishSignMessages as t } from '../../messages';
 
 describe('fieldSummaryOf', () => {
-  const summary = (state: Parameters<typeof fieldSummaryOf>[0]['state']) => fieldSummaryOf({ state, count: 0, detail: 'boom' }, t);
-  const link = { label: t.fieldsCheckDetailsLink, href: signFeedbackUrl('boom') };
+  const summary = (state: Parameters<typeof fieldSummaryOf>[0]['state']) => fieldSummaryOf({ state, count: 0 }, t);
+  const link = { label: t.fieldsCheckDetailsLink, tool: 'sign' };
 
   it.each(['pending', 'done'] as const)('says nothing while %s', (state) => {
     expect(summary(state)).toEqual({ problem: false, action: undefined, text: null });
   });
 
-  it('reports a failed check with the prefilled report link', () => {
+  it('reports a failed check with a way to tell the team', () => {
     expect(summary('failed')).toEqual({ problem: true, action: link, text: t.fieldsCheckFailed });
   });
 
