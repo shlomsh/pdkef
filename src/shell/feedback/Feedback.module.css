@@ -60,6 +60,7 @@ dialog.dialog { width: calc(100% - 2rem); overflow-y: auto; font-size: var(--typ
 .log p { margin: 0; }
 
 /* Sending stays in reach when the form is taller than the screen. */
+@media (max-width: 22.5rem) { .foot button { padding-inline: 0.875rem; } }
 .foot { position: sticky; bottom: 0; background: var(--color-surface); }
 
 .promise { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 0.875rem; border-radius: var(--radius-sm); background: var(--color-paper); color: var(--color-muted); font-size: var(--type-ui); line-height: 1.5; }

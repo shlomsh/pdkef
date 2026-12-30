@@ -536,7 +536,7 @@ describe('PdfSecurityTool output name, order and empty password', () => {
     expect(heading()!.textContent).toContain('lease_unlocked.pdf');
     const name = heading()!.querySelector<HTMLElement>('[aria-label^="Output file name"]')!;
     await act(async () => { name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    await act(async () => { name.textContent = 'open copy'; name.dispatchEvent(new FocusEvent('blur')); });
+    await act(async () => { name.textContent = 'open copy'; name.blur(); });
     await s.submitPassword(UNLOCK_PASSWORD);
     expect(s.railDownload()!.getAttribute('download')).toBe('open copy.pdf');
   });

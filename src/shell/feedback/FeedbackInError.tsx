@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { toolIdForPath } from '#lib/app/toolPath.ts';
 import { mayInvite } from '#lib/telemetry/feedbackReport.ts';
 import FeedbackDialog from './FeedbackDialog.tsx';
@@ -10,6 +10,8 @@ import styles from './Feedback.module.css';
 let firstFailedAt: number | null = null;
 /** A card drawn again for the same failure comes at once; a second try takes longer. */
 const SECOND_TRY_MS = 2000;
+/** The same failure drawn elsewhere (Scan's phone and table layouts swap): one card goes and the other comes in one update. */
+let moved = false;
 /** @testSeam */
 export function resetErrorsForTests(): void {
   firstFailedAt = null;
@@ -19,10 +21,11 @@ export function resetErrorsForTests(): void {
 export default function FeedbackInError({ job }: { job: boolean }) {
   const [open, setOpen] = useState<'invite' | 'form' | null>(null);
   const tool = toolIdForPath(location.pathname);
-  useEffect(() => {
-    if (!tool || !job) return;
+  useLayoutEffect(() => {
+    if (!tool || !job) return undefined;
     firstFailedAt ??= Date.now();
-    if (Date.now() - firstFailedAt >= SECOND_TRY_MS && mayInvite()) setOpen('invite');
+    if (!moved && Date.now() - firstFailedAt >= SECOND_TRY_MS && mayInvite()) setOpen('invite');
+    return () => { moved = true; queueMicrotask(() => { moved = false; }); };
   }, []);
   if (!tool) return null;
   const t = feedbackWords();

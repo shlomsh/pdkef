@@ -45,7 +45,7 @@ export default function FeedbackDialog({ tool, moment, onClose }: { tool: ToolId
             </div>
             <label class={styles.field}>
               <span>{t.label[kind]}</span>
-              <textarea class={styles.words} rows={3} maxLength={MAX_FEEDBACK_WORDS} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+              <textarea dir="auto" class={styles.words} rows={3} maxLength={MAX_FEEDBACK_WORDS} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
             </label>
             <div class={styles.log}>
               <details>

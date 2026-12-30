@@ -16,6 +16,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
   afterEach(() => {
     render(null, container);
     container.remove();
+    document.querySelector('dialog')?.remove();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -23,7 +24,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     act(() => render(<FeedbackMoment file={of} marks={count} busy={busy} />, container));
   const wait = (seconds: number) => act(() => { vi.advanceTimersByTime(seconds * 1000); });
   const leaveByTheTop = () => act(() => { document.dispatchEvent(new MouseEvent('mouseout', { clientY: -1 })); });
-  const invited = () => document.querySelector('dialog') !== null;
+  const invited = () => document.querySelector('dialog[aria-labelledby]') !== null;
   /** Half a minute of work, then everything taken off. */
   const giveUp = () => { marks(1); wait(30); marks(0); wait(5); };
 
@@ -61,6 +62,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     ['they replaced the file with another and only started on it', () => { marks(3); wait(60); marks(1, { of: new File([], 'mine.pdf') }); wait(20); }],
     ['nothing was ever marked', () => { marks(0); wait(60); }],
     ['another file was chosen', () => { marks(1); wait(60); marks(0, { of: new File([], 'other.pdf') }); wait(60); }],
+    ['another window is up', () => { giveUp(); document.body.appendChild(document.createElement('dialog')).setAttribute('open', ''); }],
     ['a save is running', () => { giveUp(); marks(0, { busy: true }); }],
     ...(['download', 'share', 'save_to_drive'] as const).map((how): [string, () => void] => [`they took the file (${how})`, () => { marks(1); wait(60); act(() => recordAction(how)); marks(0); wait(60); }]),
   ])('stays away when %s', (_, before) => {
@@ -74,6 +76,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get');
     const away = (seconds: number) => {
       for (const now of [true, false]) {
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's page is always in view
         hidden.mockReturnValue(now);
         act(() => { document.dispatchEvent(new Event('visibilitychange')); });
         if (now) wait(seconds);

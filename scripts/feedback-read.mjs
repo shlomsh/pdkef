@@ -8,7 +8,8 @@ import { parseEntries, readStore } from './ratings-read.mjs';
  */
 export const feedbackBlock = ({ day, kind, tool, moment, words, facts = {}, steps = [] }) => [
   `${day}  ${tool}  ${kind}  (${moment})`,
-  `  ${words ?? '(no words)'}`,
+  // Anyone can write these: a control character could redraw the terminal, a new line could fake an entry.
+  `  ${words?.replace(/[\p{Cc}\p{Cf}]+/gu, ' ') ?? '(no words)'}`,
   `  ${Object.entries(facts).map(([name, value]) => `${name}=${value}`).join(' ')}`,
   `  ${steps.join(', ')}`,
 ].join('\n');

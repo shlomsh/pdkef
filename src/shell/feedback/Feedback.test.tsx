@@ -58,20 +58,27 @@ describe('private feedback (PDK-299)', () => {
       expect(sent).toMatchObject({ name: 'feedback', properties: { kind: 'problem', tool: 'sign', moment: 'error' } });
     });
 
-    it('invites by itself only when a later try fails too, and any of the ways out closes it', () => {
-      const again = (props: object) => {
+    it('invites by itself only when a later try fails too, and any of the ways out closes it', async () => {
+      const again = async (props: object) => {
         fail(props);
         expect(document.querySelector('dialog')).toBeNull();
         act(() => render(null, container));
-        act(() => { vi.advanceTimersByTime(2000); });
+        await act(async () => { vi.advanceTimersByTime(2000); });
       };
-      again({}); // a file that did not open says nothing of the job
-      again({ job: true });
+      await again({}); // a file that did not open says nothing of the job
+      await again({ job: true });
       fail({ job: true });
       expect(document.querySelector('dialog')?.textContent).toContain('this keeps going wrong');
       act(() => document.querySelector('dialog')!.click());
       expect(document.querySelector('dialog')).toBeNull();
       expect(beacons.calls).toHaveLength(0);
+    });
+
+    it('does not take one failure drawn in another place for a second one', () => {
+      fail({ job: true });
+      act(() => { vi.advanceTimersByTime(5000); });
+      act(() => render(<section><ErrorMessage job>It stopped.</ErrorMessage></section>, container));
+      expect(document.querySelector('dialog')).toBeNull();
     });
 
     it('keeps the words of a form closed by a stray click outside', () => {

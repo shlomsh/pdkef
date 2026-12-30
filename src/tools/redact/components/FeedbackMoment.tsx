@@ -19,7 +19,7 @@ const PRACTICE = /PDkef practice/;
  * nothing. Undo or an empty page is never enough: they had marks on the page for half a minute, took no file, and then
  * leave. Leaving is the mouse going out through the top of the window, where the tabs are. On a phone it is the tab left
  * for a minute and opened again, and only with every mark taken off, since marks still on may be work to go on with.
- * At most once in 14 days, never after the file was taken, where the rating asks, and never for the practice file:
+ * At most once in 14 days, never once a file was taken on this visit (the tool was useful, and the rating asks there), and never for the practice file:
  * leaving that one, or replacing it with their own, is not giving up.
  */
 export default function FeedbackMoment({ file, marks, busy }: {
@@ -46,6 +46,8 @@ export default function FeedbackMoment({ file, marks, busy }: {
   useEffect(() => {
     if (!watching) return undefined;
     const leaving = () => {
+      // Another window is up: never one on top of the other.
+      if (document.querySelector('dialog[open]')) return;
       const { markedMs, changedAt } = work.current;
       const settled = Date.now() - changedAt;
       if (settled >= SETTLED_MS && markedMs + (empty ? 0 : settled) >= TRIED_MS && mayInvite()) setOpen(true);
