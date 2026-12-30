@@ -16,11 +16,12 @@ interface AspectEntry {
    settled changes a span and refits every cell (DEBT-65, 0.05 of layout
    shift on a throttled run). Photos and unreadable files simply have none.
    `aspects` is keyed `${fileId}:${pageIndex}`; `reading()` is true while any
-   file has not reported yet; `forget` lets a removed file be read again. */
+   file has not reported yet; `forget` lets a removed file be read again.
+   `onAspects` hears of each file as it reports, and whether it was the last. */
 export function usePageAspects(
   entries: AspectEntry[],
   sourceFor: (entry: any) => HeldSource,
-  rerender: () => void,
+  onAspects: (last: boolean) => void,
 ) {
   const aspects = useRef(new Map<string, number>());
   const probed = useRef(new Set<number>());
@@ -42,7 +43,7 @@ export function usePageAspects(
           // expected: an unreadable file has no sizes; its thumbnail path reports the error
         } finally {
           probing.current -= 1;
-          rerender();
+          onAspects(probing.current === 0);
         }
       })();
     }

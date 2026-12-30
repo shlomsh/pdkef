@@ -15,6 +15,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
+import { useArrivals } from './useArrivals.ts';
 import { useMovedReporter } from './useMovedReporter.ts';
 import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { watchPageSignals } from '#lib/telemetry/stepDiary.ts';
@@ -126,6 +127,11 @@ function handleInspectFailure(
   }));
 }
 
+const withThumbnail = (snapshot: Model, id: number, thumbnail: FileEntry['thumbnail']): Model => ({
+  ...snapshot,
+  entries: snapshot.entries.map((e) => (e.id === id ? { ...e, thumbnail } : e)),
+});
+
 /**
  * Every way the file list changes: adding, inspecting, removing, reordering
  * and sorting. Document edits go through the history stack: a user edit is a
@@ -145,34 +151,34 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // One report per moved file, found by the read when it was added.
   const flagEntryMoved = useMovedReporter(entriesRef, amendModel);
 
+  const expectArrival = useArrivals();
   // Everything inspectEntry writes is a late arrival, not a user edit: it is
   // amended into the present and every undo/redo snapshot, so a count or a
   // thumbnail that lands after an edit survives undoing past that edit (and a
   // file removed before its count arrived still gets its pages on Undo).
   const inspectEntry = useCallback((entry: FileEntry) => {
+    const landCount = expectArrival('counts');
+    const landThumbnail = expectArrival('thumbnails');
     const inspection = inspectWatched(entry, entriesRef.current)
-      .then((result) => {
-        // Read once: the mapper below runs on every snapshot, and the bookkeeping
-        // for files dropped together must happen exactly once.
+      .then((result) => landCount(() => {
+        // Read once, as the pages land: the mapper runs on every snapshot, the bookkeeping must happen exactly once.
         const recorded = pendingPlanIndexRef.current.get(entry.id);
         amendModel((snapshot) => applyInspection(snapshot, entry.id, result, recorded));
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
-      })
+      }))
       // expected: handleInspectFailure reports it, or hands a stale build's chunk failure to the reload
-      .catch((err) => handleInspectFailure(err, entry, entriesRef, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, flagEntryMoved));
+      .catch((err) => {
+        handleInspectFailure(err, entry, entriesRef, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, flagEntryMoved);
+        return landCount(); // the report never waits for the group
+      });
     // Thumbnails are nice-to-have, not blocking: render as they resolve
     // instead of waiting before the file appears.
     const thumbnail = renderThumbnail(entry.file)
-      .then((thumbnail) => {
-        amendModel((snapshot) => ({
-          ...snapshot,
-          entries: snapshot.entries.map((e) => (e.id === entry.id ? { ...e, thumbnail } : e)),
-        }));
-      })
+      .then((image) => landThumbnail(() => amendModel((snapshot) => withThumbnail(snapshot, entry.id, image))))
       // expected: the thumbnail is decoration, encrypted or malformed user PDFs fail pdf.js by design
-      .catch(() => {});
+      .catch(() => landThumbnail());
     return Promise.all([inspection, thumbnail]).then(() => undefined);
-  }, [amendModel, isOnline, chunkFailureTarget, flagEntryMoved]);
+  }, [amendModel, isOnline, chunkFailureTarget, flagEntryMoved, expectArrival]);
 
   // Adding files is not an undo step (amend): Undo takes back edits, never a
   // file the person just brought in.

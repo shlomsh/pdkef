@@ -4,6 +4,7 @@ import type { RefObject } from 'preact';
 import type { PlanEntry } from '#lib/pages/pagePlan.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { thumbnailFailure, ThumbnailDrawStalled } from './thumbnailFailure.ts';
+import type { GroupedWork } from '#lib/hooks/useGroupedWork.ts';
 import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { toolJobName } from '../toolJobName.ts';
 import { CELL_RATIO, MIN_CELL } from './useStageFit.ts';
@@ -66,13 +67,15 @@ interface ThumbnailQueueOptions {
   desktopCell: number | null;
   fitPending: boolean;
   tool: AnalyticsTool;
-  rerender: () => void;
+  redraw: () => void;
+  /** The grid's own group: a thumbnail's redraw waits for the others that land with it. */
+  burst: GroupedWork;
   onRenderedCountChange?: (count: number) => void;
 }
 
 /* The thumbnail cache and the one-at-a-time render queue that fills it. */
 export function useThumbnailQueue({
-  entries, planRef, gridSources: { sources, sourceFor, forget }, aspects, desktopCell, fitPending, tool, rerender, onRenderedCountChange,
+  entries, planRef, gridSources: { sources, sourceFor, forget }, aspects, desktopCell, fitPending, tool, redraw, burst, onRenderedCountChange,
 }: ThumbnailQueueOptions) {
   const thumbnails = useRef(new Map<string, string>());
   // The raster width each cached thumbnail was rendered at, so a page re-renders
@@ -127,6 +130,12 @@ export function useThumbnailQueue({
     onRenderedCountChange(count);
   }, [onRenderedCountChange]);
 
+  // The page and the count of drawn pages change together.
+  const showDrawn = useCallback(() => {
+    redraw();
+    reportRenderedCount();
+  }, [redraw, reportRenderedCount]);
+
   const processQueue = useCallback(async () => {
     if (rendering.current) return;
     rendering.current = true;
@@ -152,8 +161,7 @@ export function useThumbnailQueue({
           if (held.controller.signal.aborted) continue;
           thumbnails.current.set(key, dataUrl);
           rasterWidths.current.set(key, options.width);
-          rerender();
-          reportRenderedCount();
+          void burst.run(showDrawn); // reason: it only sets state, it never throws
         } catch (err) {
           if (!held.controller.signal.aborted) reportError('pdf_render', thumbnailFailure(`${toolJobName(tool)}DrawThumbnail`, err, entry, pageIndex), 'render_thumbnail');
           // A page that will not render stays a placeholder; the merge reports a broken file through inspectPdf.
@@ -166,8 +174,9 @@ export function useThumbnailQueue({
       }
     } finally {
       rendering.current = false;
+      burst.flush();
     }
-  }, [reportRenderedCount, hasCurrent, optionsFor, sourceFor, tool]);
+  }, [showDrawn, hasCurrent, optionsFor, sourceFor, tool, burst]);
 
   const enqueue = useCallback((key: string) => {
     if (fitPendingRef.current || hasCurrent(key) || queued.current.has(key)) return;

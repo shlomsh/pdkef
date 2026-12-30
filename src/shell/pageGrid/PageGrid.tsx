@@ -12,6 +12,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { MIN_CELL, useGridFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
+import { useGridRedraw } from './useGridRedraw.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
 import { FIT_PATIENCE_MS, fitSettled, type FitItem } from './stageFit.ts';
@@ -148,10 +149,9 @@ export default function PageGrid({
   cellAction,
 }: PageGridProps) {
   const keyboardActiveRef = useKeyboardModality();
-  const [, bump] = useState(0);
-  const rerender = () => bump((n) => n + 1);
+  const { redraw, burst, onAspects } = useGridRedraw();
   const { sources, sourceFor, drawPage } = useThumbnailSources(readBytes);
-  const { aspects, reading, forget } = usePageAspects(entries, sourceFor, rerender);
+  const { aspects, reading, forget } = usePageAspects(entries, sourceFor, onAspects);
   const planRef = useRef(plan);
   planRef.current = plan;
   // Without source labels there are no runs to caption or tag.
@@ -171,7 +171,7 @@ export default function PageGrid({
   const { selectedKey, letGo, pressProps } = usePageLongPress(gridRef);
   const { previewIndex, setPreviewIndex, PreviewDialog, openPreview } = usePagePreview(tool);
   const { thumbnails, enqueue, fileById, rasterWidth } = useThumbnailQueue({
-    entries, planRef, gridSources: { sources, sourceFor, forget }, aspects, desktopCell, fitPending, tool, rerender, onRenderedCountChange,
+    entries, planRef, gridSources: { sources, sourceFor, forget }, aspects, desktopCell, fitPending, tool, redraw, burst, onRenderedCountChange,
   });
   useRenderNearViewport(gridRef, enqueue, { plan, width: rasterWidth, spanSignature, fitPending });
 
@@ -296,7 +296,7 @@ export default function PageGrid({
         onAspect={(aspect) => {
           if (aspects.current.has(entry.key)) return;
           aspects.current.set(entry.key, aspect);
-          rerender();
+          redraw(); // at once: the page is already on screen in the wrong shape
         }}
         span={spans[index]}
         gridBase={gridBase}

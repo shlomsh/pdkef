@@ -341,13 +341,35 @@ describe('PageGrid', () => {
     expect(vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_thumbnail').map(([area, error]) => [area, error.name, error.cause?.message])).toEqual([['pdf_render', 'MergeDrawThumbnailFailed', 'Invalid page request.']]);
   });
 
+  it('redraws the list a few times, not once a file, while the page sizes of many files arrive (PDK-292)', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    let redraws = 0;
+    mount({
+      entries: ids.map((id) => ({ id, file: new File([pdfBytes.get('one-page.pdf')], `${id}`, { type: 'application/pdf' }), pageCount: 1, error: null })),
+      plan: ids.flatMap((id) => planForFile(id, 1)),
+      props: {
+        // Each read ends in a turn of its own, as files of different sizes do.
+        readBytes: async (file) => {
+          for (let i = 0; i < Number(file.name) * 100; i += 1) await new Promise((resolve) => { setImmediate(resolve); });
+          return file.arrayBuffer();
+        },
+        // Asked for every cell in every redraw, so the first cell's calls are the redraws.
+        cellAction: (entry) => { if (entry.key === '1:0') redraws += 1; return null; },
+      },
+    });
+    await waitFor(() => container.querySelector('[data-fit-settled]') != null);
+    expect(redraws).toBeLessThan(6);
+  });
+
   it('reports the rendered count to the parent as thumbnails arrive', async () => {
     const counts = [];
     mount({ props: { onRenderedCountChange: (count) => counts.push(count) } });
     await waitFor(() => container.querySelector('[data-fit-settled]') != null);
     await act(async () => { observers.at(-1).intersect(['1:0', '1:1']); });
     await waitFor(() => container.querySelectorAll('[data-thumb-box] img').length === 2);
-    expect(counts.filter((count, i) => count !== counts[i - 1])).toEqual([0, 1, 2]);
+    // Pages drawn together are counted together, so 1 may be skipped, never 0 or 2.
+    expect([counts[0], counts.at(-1)]).toEqual([0, 2]);
+    expect(counts).toEqual([...counts].sort());
   });
 
   it('rescans when the document becomes visible and renders a cell now in view', async () => {

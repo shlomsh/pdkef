@@ -136,6 +136,44 @@ describe('mergePdfs library integration with real fixtures', () => {
     expect(creationDate).toBe(knownDate.getTime());
   });
 
+  it('merges many small files in one turn, and saves them without stopping every few objects (PDK-292)', async () => {
+    const files = await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+      const doc = await PDFDocument.create();
+      for (let page = 0; page < 10; page += 1) doc.addPage([100 + i, 100]);
+      return new File([await doc.save()], `${i}.pdf`, { type: 'application/pdf' });
+    }));
+    // The clock stands still, so the merge never works "for a while".
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: how much work counts as a while depends on the machine's speed
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const turns = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const merged = await mergePdfs(files);
+      expect(turns).toHaveBeenCalledTimes(1);
+      expect((await getPdfDocDetails(merged)).pageCount).toBe(120);
+    } finally {
+      turns.mockRestore();
+      now.mockRestore();
+    }
+  });
+
+  it('still gives up its turn once it has worked for a while', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([100, 100]);
+    const bytes = await doc.save();
+    const files = Array.from({ length: 3 }, (_, i) => new File([bytes], `${i}.pdf`, { type: 'application/pdf' }));
+    let clock = 0;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: how much work counts as a while depends on the machine's speed
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const turns = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      await mergePdfs(files, () => { clock += 60; });
+      expect(turns).toHaveBeenCalledTimes(3);
+    } finally {
+      turns.mockRestore();
+      now.mockRestore();
+    }
+  });
+
   describe('MERGE-09 plan support', () => {
     it('reorders across files, skips a page, and rotates a page - texts land in plan order, the skipped page is absent, and the rotation is additive', async () => {
       // num-5.pdf's five pages read '11'..'15'. Plan: file 1 (num-2.pdf, one

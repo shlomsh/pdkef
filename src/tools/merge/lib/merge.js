@@ -1,6 +1,7 @@
 import { applyRotation, embedPageNumberFont, stampPageNumber } from '#lib/pages/pageOps.js';
 import { mergedFileName } from './mergePlan.ts';
 import { addFileOutline } from './outline.js';
+import { savePace } from '#lib/pdf/pdfLibPace.ts';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
@@ -132,8 +133,18 @@ export async function inspectPdf(file, fileIndex = 0) {
   };
 }
 
-async function yieldToEventLoop() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+// How long the merge works before it lets the page draw. Each turn it gives up is spent behind whatever is waiting, a
+// redraw of the whole page list included, so many small files share one turn (PDK-292).
+const WORK_BEFORE_YIELD_MS = 50;
+
+/** Gives up a turn when enough work has passed since the last one. The first is given up at once, so a tapped Download shows it is preparing. */
+function turnTaker() {
+  let lastTurn = -Infinity;
+  return async () => {
+    if (performance.now() - lastTurn < WORK_BEFORE_YIELD_MS) return;
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    lastTurn = performance.now();
+  };
 }
 
 // Merges PDF files into a single PDF Blob, following `plan` (or, without
@@ -211,12 +222,12 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
   // `bookmarks` is on.
   const firstOutputPageIndexByFile = new Map();
 
-  // Always walk every position in `files`, in order, so
-  // onProgress((filesDone)/(files.length)) fires once per file exactly as
-  // it always has - a file the plan drops entirely still occupies a slot
-  // in that count, it is just never loaded.
+  // Always walk every position in `files`, in order, so onProgress((filesDone)/(files.length)) fires once per file
+  // exactly as it always has - a file the plan drops entirely still occupies a slot in that count, it is just never
+  // loaded.
+  const takeTurn = turnTaker();
   for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
-    await yieldToEventLoop();
+    await takeTurn();
     throwIfAborted(signal);
 
     if (hasExplicitPlan && !referencedFileIndices.has(fileIndex)) {
@@ -320,6 +331,6 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
     merged.setTitle(title);
   }
 
-  const mergedBytes = await merged.save();
+  const mergedBytes = await merged.save(savePace());
   return new Blob([mergedBytes], { type: 'application/pdf' });
 }

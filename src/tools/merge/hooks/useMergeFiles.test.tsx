@@ -1,9 +1,10 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetEnvironmentForTest } from '#lib/telemetry/environmentSteps.ts';
 import { recentSteps, resetStepsForTest } from '#lib/telemetry/stepDiary.ts';
-import { EMPTY_MODEL, toEntry } from '../lib/mergeModel.ts';
+import { EMPTY_MODEL, toEntry, type Model } from '../lib/mergeModel.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
@@ -70,6 +71,42 @@ describe('useMergeFiles', () => {
     expect(vi.mocked(reportError)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(reportError).mock.calls[0][2]).toBe('merge_source_gone');
     expect(props.amendModel).toHaveBeenCalled();
+  });
+
+  it('lands the counts of files added together in one update, not one redraw a file (PDK-292)', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([100, 100]);
+    const bytes = await doc.save();
+    // Each read ends in a turn of its own, as files of different sizes do.
+    const readAfter = (turns: number) => new (class extends File {
+      override async arrayBuffer(): Promise<ArrayBuffer> {
+        for (let i = 0; i < turns * 20; i += 1) await new Promise((resolve) => { setImmediate(resolve); });
+        return super.arrayBuffer();
+      }
+    })([bytes as BlobPart], `${turns}.pdf`, { type: 'application/pdf' });
+    const entries = Array.from({ length: 12 }, (_, i) => toEntry(readAfter(i)));
+    let model: Model = { ...EMPTY_MODEL, entries };
+    let api!: ReturnType<typeof useMergeFiles>;
+    // Updates made in one turn draw once, so the turns are the redraws.
+    let turns = 0;
+    let inTurn = false;
+    const amendModel = (update: (m: Model) => Model) => {
+      model = update(model);
+      if (inTurn) return;
+      inTurn = true;
+      turns += 1;
+      queueMicrotask(() => { inTurn = false; });
+    };
+    const props = { commitModel: vi.fn(), amendModel, dispatch: vi.fn(), announce: vi.fn(), takeDropPosition: () => ({ fileIndex: 0, planIndex: 0 }), t: {} as never };
+    function Host() {
+      api = useMergeFiles({ model, ...props });
+      return null;
+    }
+    host = document.createElement('div');
+    act(() => render(<Host />, host!));
+    await Promise.all(entries.map((entry) => api.inspectEntry(entry)));
+    expect(model.plan).toHaveLength(12); // the promise waits for the pages to land
+    expect(turns).toBeLessThan(6);
   });
 
   describe('what a report says about an added file', () => {
