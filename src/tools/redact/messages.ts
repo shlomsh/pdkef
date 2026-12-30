@@ -7,6 +7,7 @@
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.tsx';
 import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
+import { englishLeavingMessages, type LeavingMessages } from './lib/leaving/messages.ts';
 import { hebrewRedactMessages } from './lib/hebrew/messages.ts';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
 import { englishSavingMessages, type SavingMessages } from './lib/saving/messages.ts';
@@ -96,6 +97,8 @@ export interface RedactMessages {
   doneStripLabel: string;
   savingLabel: string;
   doneStripClose: string;
+  /* The question to someone about to leave, and the toolbar's Feedback. */
+  leaving: LeavingMessages;
   /* Island: commands, announcements, errors. */
   /** The word that fills `{type}` in the box sentences, by element type: `boxTypeName`. */
   boxTypes: Record<string, string>;
@@ -489,6 +492,7 @@ export const englishRedactMessages: RedactMessages = {
   doneStripLabel: 'Your download',
   savingLabel: 'Saving your file',
   doneStripClose: 'Close',
+  leaving: englishLeavingMessages,
   boxTypes: { blur: 'blur', blackout: 'blackout', whiteout: 'whiteout', blurStroke: 'blurStroke', whiteoutStroke: 'whiteoutStroke', delete: 'delete' },
   addedBox: 'Added {type} box',
   movedBox: 'Moved {type} box',

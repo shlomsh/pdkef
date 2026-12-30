@@ -20,6 +20,7 @@ import barStyles from './RedactToolbar.module.css';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import { placesLeftBadge } from '../lib/placesNote.ts';
 import BrushToolMenu from './BrushToolMenu.tsx';
+import FeedbackButton from './FeedbackButton.tsx';
 import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
 import { useRedactEditorMessages, useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
@@ -136,6 +137,8 @@ interface RedactToolbarProps {
     active?: boolean;
     onChange?: (on: boolean) => void;
   };
+  /** Opens the box for a few words. */
+  onFeedback?: () => void;
 }
 
 /** On a file saved only as pictures Delete has nothing to offer: the status line says so where it would say what to click. */
@@ -165,8 +168,7 @@ export default function RedactToolbar({
   picturesOnly = false,
   status = {},
   find = {},
-  slots = {},
-  peek = {},
+  slots = {}, peek = {}, onFeedback,
 }: RedactToolbarProps) {
   const [t, editorText, shellText] = [useRedactMessages(), useRedactEditorMessages(), useRedactShellMessages()];
   const { toolCopy: TOOL_COPY, brushCopy: BRUSH_COPY } = t; // brush copy: RED-32, no keep-on switch (RED-42)
@@ -353,6 +355,7 @@ export default function RedactToolbar({
           </svg>
           <span className={styles.label}>{shellText.replaceShort}</span>
         </button>
+        {onFeedback && <FeedbackButton onClick={onFeedback} />}
 
         <EditorExportActions
           variant="toolbar" lang={editorText.lang} dir={editorText.dir} keepDownloadOnPhone

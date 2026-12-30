@@ -39,9 +39,14 @@
    second row, so it keeps one line. */
 @media (min-width: 481px) and (max-width: 919px) and (min-height: 501px) {
   .bar.bar.bar { --per-row: 5; --arrow: 0px; }
-  .bar.bar.bar:has(> :nth-child(11 of :not([data-drive-arrow]))) { --per-row: 6; }
+  .bar.bar.bar:has(> :nth-child(11 of :not([data-drive-arrow], [data-optional-control]))) { --per-row: 6; }
   .bar.bar.bar:has(> [data-drive-arrow]) { --arrow: 1.75rem; }
   .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
+}
+
+/* Feedback shows once the row has room for it: with Share and the Drive arrow the stacked row needs 761px without it. */
+@container toolbar (max-width: 859px) {
+  .bar.bar.bar > .feedback { display: none; }
 }
 
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted

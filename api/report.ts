@@ -1,6 +1,6 @@
 // Vercel Function: stores anonymous star ratings in Upstash Redis, and nothing else. A permanent count
 // per tool and star under rating:<tool> (SEO-46), a record of each with the country and region Vercel
-// reports and an optional comment (SEO-48), changes of a vote (PDK-143), all under one daily cap and a
+// reports and an optional comment (SEO-48), changes of a vote (PDK-143), and words sent from inside a tool with only the tool and the day, all under one daily cap and a
 // smaller one per sender (PDK-197). Any other body, including usage and maintenance events or error reports
 // from a tab on an older build, is ignored without a store call. The second request-time component after middleware.ts; Astro itself
 // stays output 'static' with no adapter, so this is a plain function under api/. It never sees a PDF byte.
@@ -18,6 +18,7 @@ import {
   parseRatingCommentEvent,
   parseRatingEvent,
 } from '../src/lib/telemetry/ratingSchema.js';
+import { parseWordsEvent } from '../src/lib/telemetry/wordsSchema.js';
 import {
   RATING_DAILY_CAP,
   RATING_ENTRIES_KEY,
@@ -31,6 +32,7 @@ import {
   readEnv,
   voteKeyHash,
   withDayExpiry,
+  wordsCommands,
   type Command,
 } from '../src/site-lib/ratingStore.js';
 import { createSenderLimit, senderOf } from '../src/site-lib/senderLimit.js';
@@ -58,7 +60,7 @@ async function pipeline(
 let cappedDay = '';
 const senderMayFile = createSenderLimit();
 
-/** The body as one of the three rating shapes, or null for anything else (oversize and bad JSON included). */
+/** The body as one of the three rating shapes or a person's words, or null for anything else (oversize and bad JSON included). */
 async function readRating(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0) > REPORT_BYTE_LIMIT) return null;
   const body = await request.text();
@@ -70,7 +72,7 @@ async function readRating(request: Request) {
     // expected: bad JSON is not a rating, and is ignored like any other body
     return null;
   }
-  return parseRatingEvent(json) ?? parseRatingCommentEvent(json) ?? parseRatingChangeEvent(json);
+  return parseRatingEvent(json) ?? parseRatingCommentEvent(json) ?? parseRatingChangeEvent(json) ?? parseWordsEvent(json);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -95,6 +97,8 @@ export async function POST(request: Request): Promise<Response> {
       const k = await voteKeyHash(event.properties.key);
       const [entries] = await pipeline(store, [['LRANGE', RATING_ENTRIES_KEY, 0, -1]]);
       counting = ratingChangeCommands(Array.isArray(entries?.result) ? entries.result : [], k, event.properties);
+    } else if (event.name === 'tool_words') {
+      counting = wordsCommands(event, day);
     } else {
       const { key } = event.properties;
       const k = key ? await voteKeyHash(key) : undefined;

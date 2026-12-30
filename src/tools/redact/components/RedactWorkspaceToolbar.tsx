@@ -18,6 +18,8 @@ import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
 import SaveProgress, { SaveProgressLine } from './SaveProgress.tsx';
+import LeavingStrip from './LeavingStrip.tsx';
+import useLeaving from '../hooks/useLeaving.ts';
 import DoneStrip from '#shell/DoneStrip.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
@@ -49,6 +51,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   // PDK-171: the progress lives outside the reducer; only the bar and this line re-render on it.
   const saving = { progress: exp.progress, fileName: facts.fileName };
   const { find, redactMatches } = findKit;
+  // The question to someone about to leave gives way to everything else that hangs under the toolbar.
+  const leaving = useLeaving({ state, dispatch, setAnnouncement, taken: finish.taken !== null });
 
   return (
     <RedactToolbar
@@ -134,7 +138,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
             {hold}
           </DoneStrip>
-        ) : showStrip && facts.phase === 'saved' && (
+        ) : showStrip && facts.phase === 'saved' ? (
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}
@@ -143,10 +147,11 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             onClose={finish.closeStrip}
             picture={exp.picture}
           />
-        )),
+        ) : leaving.step && <LeavingStrip leaving={leaving} />),
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
         stripFirst: Boolean(ask) || showSaving || (showStrip && Boolean(hold || facts.unchecked || facts.unread || facts.cleaned)),
       }}
+      onFeedback={leaving.openFeedback}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />
   );

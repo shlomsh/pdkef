@@ -1,0 +1,61 @@
+/* What the question adds to the shared frame (#shell/DoneStrip.module.css): it is read over a page, so its ground lets less
+   of the page through. Doubled to outrank the frame whatever order the sheets load in. */
+.strip.strip { background: color-mix(in srgb, var(--color-surface) 94%, transparent); }
+
+.title, .line, .problem { margin: 0; }
+.title { font-weight: 700; line-height: 1.35; }
+.line { color: var(--color-muted); font-size: var(--type-ui); }
+.problem { color: var(--color-danger); font-size: var(--type-ui); }
+
+.answers { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.answer {
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  font: inherit;
+  font-size: var(--type-ui);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.answer:hover { background: var(--color-primary-soft); }
+
+.form { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* 16px: Safari on an iPhone zooms the page into a smaller box. */
+.words {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.end { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+.send { flex: none; border-color: var(--color-primary); background: var(--color-primary); color: var(--color-surface); }
+.send:hover { background: var(--color-primary-hover); }
+.send:disabled { border-color: var(--color-border); background: var(--color-surface); color: var(--color-muted); cursor: default; }
+
+/* The shared frame keeps a row for the close button on a phone; here it sits beside the title. */
+@media (max-width: 39.99rem) {
+  .strip.strip { padding-block-start: 0.75rem; padding-inline-end: 0.75rem; }
+  .title { padding-inline-end: 2.75rem; }
+}
+
+/* Two even columns on a phone; the odd answer out takes the last line. */
+@media (max-width: 480px) {
+  .answers { display: grid; grid-template-columns: 1fr 1fr; }
+  .answers .answer { padding-inline: 0.4rem; }
+  .answers .answer:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

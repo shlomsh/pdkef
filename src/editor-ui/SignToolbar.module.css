@@ -877,8 +877,8 @@
 /* data-labels="stack" (Redact, RED-73): the word stays on every tool. It sits beside the
    icon in the same 1160px tier as Sign's labels and under it below that. Measured on macOS
    Chromium 2026-11-12, the labelled row needs 1115px with Share inside the 1172px box,
-   about 57px for Linux's wider fonts. With the Drive arrow it needs all 1172px, so there
-   Full screen gives up its word. Stacked, the row with Share and the arrow needs 760px
+   about 57px for Linux's wider fonts. With the Drive arrow it needs all 1172px, and with
+   Share Feedback needs that room, so there Full screen gives up its word; with both, Feedback too. Stacked, the row with Share and the arrow needs 760px
    against 796px at a 920px window. */
 @media (min-width: 920px) {
   .toolbar[data-finish="strip"][data-labels="stack"] .button:not([data-icon-only]) .label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
@@ -889,7 +889,9 @@
     .toolbar.toolbar[data-finish="strip"][data-labels="stack"] > [data-drive-arrow][data-drive-arrow] { min-height: 54px; height: 54px; }
   }
   @container toolbar (min-width: 1160px) {
-    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]) > :has(+ [data-replace]) { width: 40px; padding: 0; }
-    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]) > :has(+ [data-replace]) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow], > .share) > :has(+ [data-replace]) { width: 40px; padding: 0; }
+    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow], > .share) > :has(+ [data-replace]) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]):has(> .share) > [data-optional-control] { width: 40px; padding: 0; }
+    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]):has(> .share) > [data-optional-control] .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
   }
 }

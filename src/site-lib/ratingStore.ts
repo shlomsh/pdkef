@@ -2,6 +2,7 @@
 // back, plus what the endpoint needs around them (the day key, the store's address). A rating is permanent:
 // one hash per tool, `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
 import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
+import type { WordsEvent } from '../lib/telemetry/wordsSchema.js';
 import { NOTES_KEY, NOTES_MAX, parseNote, type PinnedNote } from './pinnedNote.js';
 
 export type Command = readonly (string | number)[];
@@ -78,6 +79,16 @@ export function ratingEntryCommands(
   return [
     ['RPUSH', RATING_ENTRIES_KEY, JSON.stringify(entry)],
     ['LTRIM', RATING_ENTRIES_KEY, -RATING_ENTRIES_KEEP, -1],
+  ];
+}
+
+/** Words sent from inside a tool: the tool, the words and the day. No place and no id. */
+const WORDS_KEY = 'words:entries';
+
+export function wordsCommands({ properties: { tool, words } }: WordsEvent, day: string): Command[] {
+  return [
+    ['RPUSH', WORDS_KEY, JSON.stringify({ tool, words, day })],
+    ['LTRIM', WORDS_KEY, -RATING_ENTRIES_KEEP, -1],
   ];
 }
 

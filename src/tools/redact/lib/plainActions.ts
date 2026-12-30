@@ -7,6 +7,7 @@ import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactElement } from './redactElements.ts';
+import type { LeavingAnswer } from './leaving/leaving.ts';
 import type { HeldAction } from './saveStep.ts';
 import { isSaving } from './saveStep.ts';
 import { usedMarks, type MarkWay } from './usedMarks.ts';
@@ -40,6 +41,11 @@ export type PlainAction =
   | { action: 'press_download'; to: Exit; asked?: true }
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
+  /** The question to someone about to leave (lib/leaving/leaving.ts) came up, was answered, was closed. */
+  | { action: 'see_question' | 'close_question' }
+  | { action: 'answer_question'; answer: LeavingAnswer }
+  /** The words themselves never go with this: they are sent on their own, tied to nobody (sendWords.ts). */
+  | { action: 'open_feedback' | 'send_words' }
   | { action: 'hide_page' | 'show_page' };
 
 function marksOf(elements: readonly RedactElement[]): Marks {

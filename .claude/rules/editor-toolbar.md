@@ -55,7 +55,8 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   `:nth-child(N of :not(.desktop-download):not([role="radiogroup"]))`: Sign counts **twelve** with Share
   and **eleven** without (SIGN-49: Highlight, Comment and the three shapes live in the More menu, and
   Feedback is not a Sign control, so nothing on Sign carries `data-optional-control` and nothing stands
-  down), Redact the same, twelve with Share and eleven without. Both counts balance, so no
+  down), Redact the same, twelve with Share and eleven without (its Feedback shows only on a desktop row of 860px or more
+  and is left out of every count below). Both counts balance, so no
   stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every
   control is >= 44px from 360px. The eleven-control rule fires at 532px, not 531px: the box is
@@ -71,7 +72,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   the browser has it, Download. Feedback (Highlight's own control, unlike Sign) stands down at 480px and below, where eight tiles cannot hold
   the 44px floor. Guard: `src/tools/highlight/e2e/tool-row-phone.spec.js`.
 - **On a phone (480px and down) both toolbars show a word under every control**, Undo and Redo
-  included (and Feedback on Redact and Highlight), from one shared block at the end of `SignToolbar.module.css`, sized by RED-61's
+  included, from one shared block at the end of `SignToolbar.module.css`, sized by RED-61's
   formula below; a two-word label wraps between words. Sign's guard is
   `sign-toolbar-labels-fit.spec.js` (360-430px and `/he/sign/`). Redact keeps its own 480px block,
   because its tripled `.bar` rule would otherwise outrank the shared size.
@@ -98,8 +99,8 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   and Whiteout share one shape of icon, so the word is what tells them apart (RED-34). Beside the icon
   in the same 1160px tier, under it below (54px controls, 12px words); Undo and Redo are arrows above the
   phone, as in Sign. Measured on macOS Chromium 2026-11-12 the labelled row needs 1115px with Share
-  (57px headroom) and all 1172px with the Drive arrow too, so with Drive connected Full screen gives up
-  its word; stacked, Share and the arrow need 761px against 796px at a 920px window. Guard:
+  (57px headroom) and all 1172px with the Drive arrow too, so with Drive or Share Full screen gives up
+  its word, and with both Feedback too; stacked, Share and the arrow need 761px against 796px at a 920px window. Guard:
   `e2e/tool-toolbars/toolbar-finish-groups.spec.js` (dividers, words beside at 1280 and under at 1100).
 - Sign's own toolbar order reads in the order a form gets done: the filling vocabulary first (Text,
   Date, Mark, Whiteout), then Sign as the last thing you do to a filled form (it is the tool the page

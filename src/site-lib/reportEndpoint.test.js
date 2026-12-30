@@ -53,6 +53,18 @@ describe('/api/report stays silent', () => {
     'the network fails': () => HttpResponse.error(),
   };
 
+  it("keeps a person's words with the tool and the day, and refuses them with anything more", async () => {
+    const seen = storeAnswers(answerTotal(2), answerTotal(2));
+    const words = { tool: 'redact', words: 'could not move the box' };
+    await POST(jsonRequest({ name: 'tool_words', properties: { ...words, document: 'd'.repeat(32) } }));
+    expect(seen).toHaveLength(0);
+    await POST(jsonRequest({ name: 'tool_words', properties: words }));
+    const [, [push, trim]] = await sentPipelines(seen);
+    expect(push.slice(0, 2)).toEqual(['RPUSH', 'words:entries']);
+    expect(JSON.parse(push[2])).toEqual({ ...words, day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+    expect(trim).toEqual(['LTRIM', 'words:entries', -10000, -1]);
+  });
+
   for (const [what, respond] of Object.entries(failures)) {
     it(`answers an empty 204 when ${what}`, async () => {
       const seen = storeAnswers(respond);

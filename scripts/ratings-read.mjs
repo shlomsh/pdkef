@@ -72,7 +72,7 @@ async function main() {
   const res = await fetch(`${url.replace(/\/+$/, '')}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify([...RATING_TOOLS.map((t) => ['HGETALL', `rating:${t}`]), ['LRANGE', 'rating:entries', 0, -1]]),
+    body: JSON.stringify([...RATING_TOOLS.map((t) => ['HGETALL', `rating:${t}`]), ['LRANGE', 'rating:entries', 0, -1], ['LRANGE', 'words:entries', 0, -1]]),
   });
   if (!res.ok) {
     console.error(`Store answered ${res.status}`);
@@ -92,6 +92,9 @@ async function main() {
 
   console.log('\nComments');
   for (const e of entries.filter((x) => 'comment' in x).reverse()) console.log(commentLine(e));
+
+  console.log('\nWords sent from inside a tool');
+  for (const { day, tool, words } of parseEntries(replies[RATING_TOOLS.length + 1]?.result).reverse()) console.log([day, tool, words].join('  '));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
