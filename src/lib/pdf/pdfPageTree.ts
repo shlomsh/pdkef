@@ -120,3 +120,22 @@ export function repairPageParents(doc: Doc, lib: PdfLib): number {
   }
   return changed;
 }
+
+/**
+ * A page whose /Annots is not an array makes pdf-lib's `page.node.Annots()` throw, so Sign could not save it
+ * (2026-12-30). pdf.js shows such a page without annotations: drop the entry, and the saved file matches the screen.
+ * Returns how many pages were mended.
+ */
+export function dropBrokenAnnotationLists(doc: Doc, lib: PdfLib): number {
+  const { PDFArray, PDFName, PDFNull, PDFPageLeaf } = lib;
+  const key = PDFName.of('Annots');
+  let changed = 0;
+  for (const [, page] of doc.context.enumerateIndirectObjects()) {
+    if (!(page instanceof PDFPageLeaf)) continue;
+    const annots = doc.context.lookup(page.get(key));
+    if (!annots || annots === PDFNull || annots instanceof PDFArray) continue;
+    page.delete(key);
+    changed++;
+  }
+  return changed;
+}

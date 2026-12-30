@@ -13,7 +13,7 @@ import { getPdfLib } from './pdfLib.js';
 import { PdfPageListLost, PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
 import { PDF_REPAIRS } from './pdfRepairs.ts';
 import { toBytes } from '../output/toBytes.js';
-import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
+import { diagnosePageTree, dropBrokenAnnotationLists, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
 import { codeFailed } from '../telemetry/failed';
@@ -152,7 +152,8 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
 
 /**
  * Repairs every open gets: a catalog without its /Type (pdf.js opens such a file, pdf-lib cannot use it), then broken
- * /Parent links. Both tolerate any damaged file, so a throw here is our bug: report it, the document stays as loaded.
+ * /Parent links, then annotation lists that are not lists. All tolerate any damaged file, so a throw here is our bug:
+ * report it, the document stays as loaded.
  */
 function repairQuietly(doc: Doc, lib: PdfLib) {
   try {
@@ -164,6 +165,11 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
     repairPageParents(doc, lib);
   } catch (error) {
     reportError('pdf_tool_run', codeFailed('PdfRepairPageParents', error, { asset: 'pdf_lib' }), 'repair_page_parents');
+  }
+  try {
+    dropBrokenAnnotationLists(doc, lib);
+  } catch (error) {
+    reportError('pdf_tool_run', codeFailed('PdfDropBrokenAnnotationLists', error, { asset: 'pdf_lib' }), 'drop_broken_annotation_lists');
   }
 }
 
