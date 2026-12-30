@@ -1,0 +1,9 @@
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage(); const O='/home/user/pdkef/spikes/pdk-296/corpus/';
+const para = (i) => `<p>${i}. The Supplier shall deliver the goods described in Schedule ${i} to Mr. Jonathan Example at 14 Harbour Street no later than ${1+i%28} March 2027, account number ${100000+i*7919}. Any delay beyond ten working days entitles the Buyer to withhold payment until delivery is complete, without affecting any other right under this Agreement.</p>`;
+const css='<meta charset=utf-8><style>body{font:11pt/1.35 sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px}tr:nth-child(even){background:#eef}.card{box-shadow:0 2px 12px #0004;border-radius:12px;padding:16px;background:linear-gradient(90deg,#fde,#def)}</style>';
+await p.setContent(css+'<h1>Supply agreement</h1>'+Array.from({length:110},(_,i)=>para(i+1)).join('')); await p.pdf({path:O+'chrome-contract.pdf',format:'A4'});
+await p.setContent(css+'<h1>Supply agreement, long</h1>'+Array.from({length:560},(_,i)=>para(i+1)).join('')); await p.pdf({path:O+'chrome-long.pdf',format:'A4'});
+await p.setContent(css+'<h1>Invoice 2041</h1><div class=card>Bill to: Dana Example, 22 Garden Road, Haifa. Phone 050-000-0000</div><table>'+Array.from({length:24},(_,i)=>`<tr><td>Item ${i}</td><td>Consulting hours for project ${i}</td><td>${(i+1)*137}.00</td></tr>`).join('')+'</table>'); await p.pdf({path:O+'chrome-invoice.pdf',format:'A4',printBackground:true});
+await p.setContent(css+'<div dir=rtl>'+Array.from({length:14},(_,i)=>`<p>${i+1}. הסכם זה נחתם בין דנה כהן לבין חברת הדוגמה בעיר חיפה ביום ${i+1} בינואר, מספר חשבון ${12345+i*77}. כל צד מתחייב לשמור על סודיות.</p><p>تم توقيع هذا العقد بين الطرفين في مدينة حيفا، رقم الحساب ${54321+i*91}، ويلتزم كل طرف بالسرية التامة.</p>`).join('')+'</div>'); await p.pdf({path:O+'chrome-hebrew-arabic.pdf',format:'A4'});
+await b.close(); })();

@@ -1,0 +1,10 @@
+const { chromium, webkit } = require('playwright'); const fs = require('fs');
+(async () => { const jobs = JSON.parse(fs.readFileSync(process.argv[2])); const out = process.argv[3]; const b = await chromium.launch({ args: ['--js-flags=--expose-gc'] });
+  const all = []; for (const j of jobs) { const p = await b.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+    await p.goto('http://127.0.0.1:4296/spikes/pdk-296/bench.html'); await p.waitForFunction('window.ready', null, { timeout: 90000 }).catch(() => {});
+    if (j.cpu) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: j.cpu }); }
+    let r; try { r = await p.evaluate((x) => window.bench(x), j); } catch (e) { r = { error: e.message.slice(0, 400), errs }; }
+    if (r.out) { const nm = j.url.split('/').pop().replace('.pdf', ''); fs.mkdirSync(out + '-pdf', { recursive: true }); fs.writeFileSync(`${out}-pdf/${nm}.trial.pdf`, Buffer.from(r.out, 'base64')); fs.writeFileSync(`${out}-pdf/${nm}.today.pdf`, Buffer.from(r.outToday, 'base64')); fs.writeFileSync(`${out}-pdf/${nm}.marks.json`, JSON.stringify(r.elements)); delete r.out; delete r.outToday; delete r.elements; }
+    all.push({ job: j, ...r, errs: errs.slice(0, 2) }); fs.writeFileSync(out + '.json', JSON.stringify(all, null, 1)); await p.close(); 
+    const x = r; console.log(j.url.split('/').pop(), x.error ?? JSON.stringify({ pg: `${x.marked}/${x.pages}`, KB: [x.bytes, x.today.size, x.trial.size].map((n) => Math.round(n / 1024)), save: [x.today.save, x.trial.save].map(Math.round), check: [x.today.check, x.trial.check].map(Math.round), fb: x.trial.fallbacks, leak: x.audit?.leaks, kept: x.audit && `${x.audit.keptChars}/${x.audit.chars}`, badPpm: x.audit && Math.round(x.audit.badPixels), img: x.audit?.pages.reduce((n, q) => n + q.images, 0), err: x.trial.last.err }), errs.slice(0, 1).join('|').slice(0, 200)); }
+  await b.close(); })();

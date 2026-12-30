@@ -1,0 +1,3 @@
+const { chromium } = require('playwright'); const fs = require('fs'); const D='/home/user/pdkef/spikes/pdk-296/corpus/evil/';
+(async()=>{ const b=await chromium.launch(); const p=await b.newPage(); await p.goto('http://127.0.0.1:4296/spikes/pdk-296/bench.html'); await p.waitForFunction('window.ready'); fs.mkdirSync('/tmp/x/evil',{recursive:true}); const all={};
+for(const f of fs.readdirSync(D)){ try{ const r=await p.evaluate((u)=>window.evil(u),'/spikes/pdk-296/corpus/evil/'+f); for(const k of ['full','blur']) fs.writeFileSync('/tmp/x/evil/'+f.replace('.pdf','.'+k+'.pdf'),Buffer.from(r[k],'base64')); all[f]=[r.fb,r.stats]; }catch(e){ all[f]=e.message.slice(0,300);} } fs.writeFileSync('/tmp/x/evil.json',JSON.stringify(all)); await b.close(); })();
