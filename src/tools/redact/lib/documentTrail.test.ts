@@ -95,13 +95,20 @@ describe('what is sent', () => {
     expect(browser.properties).toEqual({ ...properties, document: IDS.document });
   });
 
-  it('the steps between go only as the document', async () => {
-    reportTrail(IDS, { stage: 'used', kind: 'whiteout', way: 'brush', repeated: true }, {});
+  it('something hidden goes as the document and as the browser, so a person can be followed over their visits', async () => {
+    reportTrail(IDS, { stage: 'used', kind: 'whiteout', way: 'brush', repeated: true }, { source: 'restore' });
+    const [doc, browser, ...more] = await sent();
+    expect(more).toEqual([]);
+    expect(doc).toMatchObject({ event: 'tool_document', distinct_id: IDS.document, properties: { stage: 'used', kind: 'whiteout', way: 'brush', repeated: true, source: 'restore' } });
+    expect(browser).toMatchObject({ event: 'tool_browser', distinct_id: IDS.browser });
+    expect(browser.properties).toEqual({ ...doc.properties, document: IDS.document });
+  });
+
+  it('the other steps between go only as the document', async () => {
     reportTrail(IDS, { stage: 'read', words: 'some_pages' }, {});
     reportTrail(IDS, { stage: 'left', seen: 12.4, marks: '1' }, {});
     reportTrail(IDS, { stage: 'left', seen: 90_000, marks: '0' }, {});
     expect((await sent()).map(({ event, properties: { stage, kind, way, repeated, words, seen, marks } }) => ({ event, stage, kind, way, repeated, words, seen, marks }))).toEqual([
-      { event: 'tool_document', stage: 'used', kind: 'whiteout', way: 'brush', repeated: true },
       { event: 'tool_document', stage: 'read', words: 'some_pages' },
       { event: 'tool_document', stage: 'left', seen: 12, marks: '1' },
       { event: 'tool_document', stage: 'left', seen: 3600, marks: '0' },
