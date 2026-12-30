@@ -43,16 +43,6 @@ describe('private feedback (PDK-299)', () => {
       act(() => render(<ErrorMessage {...props}>It stopped.</ErrorMessage>, container));
     };
 
-    it('keeps its keys from the page behind it', () => {
-      const behind = vi.fn();
-      addEventListener('keydown', behind);
-      fail();
-      press('Tell the team what happened');
-      document.querySelector('#feedback-title')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
-      removeEventListener('keydown', behind);
-      expect(behind).not.toHaveBeenCalled();
-    });
-
     it('sends a problem without words, says thank you, and shows what goes with it first', async () => {
       fail();
       press('Tell the team what happened');
@@ -61,11 +51,21 @@ describe('private feedback (PDK-299)', () => {
       expect(log.open).toBe(false);
       expect(log.querySelector('summary')?.textContent).toBe('Error log');
       expect(log.querySelector('pre')?.textContent).toMatch(/0:0\d {2}ERROR TypeError@export\n[^]*tool=sign moment=error\n.*screen=/);
-      expect(document.body.textContent).toContain('This log is sent with your message');
+      expect(document.body.textContent).toContain('Sent with your message, but never your file');
       press('Send to the team');
       expect(document.body.textContent).toContain('try again tomorrow');
       const [sent] = (await beacons.bodies()) as { name: string; properties: object }[];
       expect(sent).toMatchObject({ name: 'feedback', properties: { kind: 'problem', tool: 'sign', moment: 'error' } });
+    });
+
+    it('keeps its keys from the page behind it', () => {
+      const behind = vi.fn();
+      addEventListener('keydown', behind);
+      fail();
+      press('Tell the team what happened');
+      document.querySelector('#feedback-title')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      removeEventListener('keydown', behind);
+      expect(behind).not.toHaveBeenCalled();
     });
 
     it('invites by itself only when a later try fails too, and any of the ways out closes it', async () => {

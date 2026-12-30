@@ -39,13 +39,13 @@ export default function FeedbackDialog({ tool, moment, kind: startsOn = moment =
         </div>
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); if (ready) setPhase(sendFeedback(tool, moment, kind, words, details) ? 'sent' : 'failed'); }}>
-          <div class={`${dialogStyles.body} ${styles.body}`}>
+          <div class={`${dialogStyles.body} ${styles.body} ${styles.form}`}>
             <div class={styles.kinds} role="group" aria-label={t.kindLabel}>
               {FEEDBACK_KINDS.map((k) => <button key={k} type="button" class={styles.kind} aria-pressed={k === kind} onClick={() => setKind(k)}>{t.kinds[k]}</button>)}
             </div>
             <label class={styles.field}>
               <span>{t.label[kind]}</span>
-              <textarea dir="auto" class={styles.words} rows={3} maxLength={MAX_FEEDBACK_WORDS} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+              <textarea dir="auto" class={styles.words} rows={2} maxLength={MAX_FEEDBACK_WORDS} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
             </label>
             <div class={styles.log}>
               <details>
@@ -54,10 +54,7 @@ export default function FeedbackDialog({ tool, moment, kind: startsOn = moment =
               </details>
               <p>{t.logNote}</p>
             </div>
-            <div class={styles.promise}>
-              <p>{t.promise}</p>
-              <p>{t.private}</p>
-            </div>
+            <p class={styles.promise}>{t.promise} {t.private}</p>
             {phase === 'failed' && <p class={styles.failed} role="alert">{t.notSent}</p>}
           </div>
           <div class={`${dialogStyles.footer} ${styles.foot}`}>
