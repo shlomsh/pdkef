@@ -13,6 +13,9 @@ also a standing preference of the owner's; see the last section.
 The goal these serve, in Shlomi's words: an experience good enough that people return and recommend
 it. Merge is an authority fight in search, so the tool's job is retention, not ranking.
 
+What brings them back is the time from choosing a file to having the finished one, our north star
+([north-star.md](./north-star.md)). Every section below is judged by it.
+
 ## 1. The output is the centre
 
 The thing on screen is the document the person is about to download, as pages, in output order. The
@@ -509,3 +512,5 @@ Every tool review answers these.
     exactly what the person chose?
 15. With a file loaded, is the result in the first viewport (the preview at 1440x900, the result area and pinned Download at 375x812), is a second method offered only after the first fell short, and is every row
     above it earning its height (§18)?
+16. Does someone with a small, ordinary file finish sooner than before, and if later, is
+    what they get for it worth the wait ([north-star.md](./north-star.md))?
