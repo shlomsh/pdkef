@@ -46,11 +46,16 @@ export const checkWork = ({ original, saved, solid }: { original: number; saved:
   original * CHECK_WORK.original + saved * CHECK_WORK.saved + solid * CHECK_WORK.solid + CHECK_WORK.end;
 
 /** The share of the whole save that making the copy takes; the check of it has the rest. A picture is not checked. */
-export function makingShare({ elements, pages, pictures, picture }: { elements: readonly Marked[]; pages: number; pictures: boolean; picture: boolean }): number {
+export function makingShare({ elements, undrawn = elements, pages, pictures, picture }: {
+  elements: readonly Marked[];
+  /** The ones on pages that have to be drawn: all of them, unless an earlier save's pictures are used again (PDK-301). */
+  undrawn?: readonly Marked[];
+  pages: number; pictures: boolean; picture: boolean;
+}): number {
   if (picture) return 1;
   const deletions = elements.filter((el) => el.type === 'delete');
   const boxes = elements.filter((el) => el.type !== 'delete');
-  const making = deleteWork(deletions) + drawWork(boxes, pictures ? pages : undefined) + writeWork(pages);
+  const making = deleteWork(deletions) + drawWork(undrawn.filter((el) => el.type !== 'delete'), pictures ? pages : undefined) + writeWork(pages);
   const checking = checkWork({ original: pages, saved: pages, solid: pagesOf(boxes.filter((box) => !isBlur(box))) });
   return making / (making + checking);
 }

@@ -41,7 +41,7 @@ describe('useRedactExport output name', () => {
   function Probe() {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
-    ({ outputFileName, picture } = useRedactExport({
+    ({ outputFileName, picture } = useRedactExport({ pageLimit: 1024 ** 3,
       state,
       dispatch,
       setAnnouncement: () => {},
@@ -103,7 +103,7 @@ describe('useRedactExport of a picture', () => {
   function Probe({ bytes }: { bytes: ArrayBuffer | null }) {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
-    api = useRedactExport({ state, dispatch, setAnnouncement: (message) => said.push(message), setNeedsUnlock: () => {}, getFileBytes: () => bytes });
+    api = useRedactExport({ pageLimit: 1024 ** 3, state, dispatch, setAnnouncement: (message) => said.push(message), setNeedsUnlock: () => {}, getFileBytes: () => bytes });
     return null;
   }
 
@@ -198,7 +198,7 @@ describe('useRedactExport hand-offs of a PDF', () => {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
     handoffFailed = state.handoffFailed;
-    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
+    api = useRedactExport({ pageLimit: 1024 ** 3, state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
     return null;
   }
 
@@ -288,7 +288,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
     currentState = state;
-    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => getBytes() });
+    api = useRedactExport({ pageLimit: 1024 ** 3, state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => getBytes() });
     return <RedactPicturesDialog open={state.save.at === 'pictures'} onConfirm={api.acceptPictures} onCancel={api.declinePictures} />;
   }
 
@@ -465,7 +465,7 @@ describe('useRedactExport progress (PDK-171)', () => {
     const [state, rawDispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     const dispatch = (action: RedactAction) => { seen.push(action); rawDispatch(action); };
     dispatchAction = dispatch;
-    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new TextEncoder().encode('%PDF-source').buffer });
+    api = useRedactExport({ pageLimit: 1024 ** 3, state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new TextEncoder().encode('%PDF-source').buffer });
     return null;
   }
 

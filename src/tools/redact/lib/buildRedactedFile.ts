@@ -6,6 +6,7 @@ import type { PictureType } from './pictureType.ts';
 import type { RedactElement } from './redactElements.ts';
 import type { OnColours } from './unreadColour.ts';
 import type { ExportTrace } from './exportTrace.ts';
+import type { PictureStore } from './pictureStore.ts';
 import type { OnSaveProgress } from './saveWork.ts';
 
 
@@ -26,8 +27,10 @@ export async function buildRedactedFile(opts: {
   trace?: ExportTrace;
   /** Told the page colours the export read for whiteouts that had none yet. */
   onColours?: OnColours;
+  /** The pages' pictures from earlier saves (PDK-301). */
+  store?: PictureStore;
 }): Promise<Blob> {
-  const { picture, source, elements, removedPlaces, details, onProgress, pictures, trace, onColours } = opts;
+  const { picture, source, elements, removedPlaces, details, onProgress, pictures, trace, onColours, store } = opts;
   trace?.phase('import');
   if (picture) {
     // One step, no page loop. Delete elements mean nothing on a picture; redactImage ignores them.
@@ -64,6 +67,7 @@ export async function buildRedactedFile(opts: {
     details,
     trace,
     onColours,
+    store,
   });
   return blob;
 }

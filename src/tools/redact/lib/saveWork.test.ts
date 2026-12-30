@@ -13,6 +13,12 @@ describe('makingShare', () => {
     expect(share(on('blackout', 1), 100)).toBeLessThan(0.3);
   });
 
+  it('gives making it less of the bar when most pages are used again (PDK-301)', () => {
+    const marks = on('blur', 30, 7);
+    expect(share(marks, 30, { undrawn: [] })).toBeLessThan(0.15);
+    expect(share(marks, 30, { undrawn: marks })).toBe(share(marks, 30));
+  });
+
   it('counts every page as drawn in a file saved as pictures only', () => {
     expect(share(on('blackout', 1), 100, { pictures: true })).toBeGreaterThan(share(on('blackout', 1), 100));
   });

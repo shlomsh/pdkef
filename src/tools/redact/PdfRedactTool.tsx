@@ -78,7 +78,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const { workspaceRef, needsUnlock, setNeedsUnlock, isFullscreenActive, currentPage } = pages;
 
   const exp = useRedactExport({
-    state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
+    state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, pageLimit: pages.pageLimit, outOfMemory: shell.outOfMemory,
   });
 
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({

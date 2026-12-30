@@ -41,10 +41,14 @@ SELECT properties.policy AS policy, properties.predicted_from AS speed_from, pro
   properties.blur AS blur, count() AS saves, uniq(distinct_id) AS page_loads
 FROM events
 WHERE event = 'tool_save' AND properties.policy IS NOT NULL AND timestamp > now() - INTERVAL 14 DAY AND toString(properties.hidden) = 'false'
+  AND ifNull(toString(properties.reused_pages), '0') = '0'
   AND ifNull(toString(properties.$geoip_country_code), '') NOT IN ('ID', 'TR')
   AND NOT (properties.os = 'linux' AND ifNull(toString(properties.$geoip_country_code), '') = 'US')
 GROUP BY policy, speed_from, pre_warm, predicted, took, page_ms, pages, marked, elements, blur ORDER BY saves DESC LIMIT 200
 ```
+
+A page whose picture an earlier save made is not drawn again (`reused_pages`, PDK-301), so it is left out of the prediction, and such a save teaches the speed
+nothing. The query above leaves such saves out.
 
 A copy made again without its file details is predicted from the first copy of the same press, and reads as `last_save`.
 
@@ -53,6 +57,6 @@ Work that would have been drawn for nothing because the person never saved has n
 
 ## Before pages are drawn ahead
 
-The predictions hold up on real long files, and the wasted share is known. Then the policy gains what the drawing needs: when to stop, how long to
-wait after a change, how much to keep in memory. The kept picture of a page is used only when its marks are exactly the same, a
-page with no marks is always copied from the original, and an undo stops the work at once.
+The predictions hold up on real long files, and the wasted share is known. Then the policy gains what the drawing needs: when to stop and how long to
+wait after a change. What is drawn goes into the store the saves already use (`pictureStore.ts`, PDK-301), under its rule: the same bytes and exactly the same marks.
+An undo stops the work at once.

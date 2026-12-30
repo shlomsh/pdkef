@@ -12,6 +12,7 @@ import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts'
 import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
 import { unreadNote } from '../lib/check/checkCopy.ts';
+import { marksKey } from '../lib/pictureStore.ts';
 import { copyOf, isSaving } from '../lib/saveStep.ts';
 import { makingShare } from '../lib/saveWork.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -28,6 +29,8 @@ vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
+/** One buffer for the whole file, as the session keeps it. */
+const sourceBytes = new ArrayBuffer(8);
 const made = new Blob(['%PDF-made'], { type: 'application/pdf' });
 
 function deferred<T>() {
@@ -46,6 +49,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   let noted: string[] = [];
   let verdict: ReturnType<typeof deferred<CheckVerdict>>;
   let revisionAtOpen = 0;
+  let pageLimit = 1024 ** 3;
   const onClick = (event: Event) => { const a = event.target as HTMLAnchorElement; if (a.download) clicks.push(a.download); };
 
   function Probe() {
@@ -53,7 +57,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     dispatchAction = dispatch;
     state = current;
     const noting = (action: RedactAction) => { if (action.type === 'NOTED') noted.push(`${action.did.action} ${'to' in action.did ? action.did.to : ''}`); dispatch(action); };
-    api = useRedactExport({ state: current, dispatch: noting, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new ArrayBuffer(8) });
+    api = useRedactExport({ pageLimit, state: current, dispatch: noting, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
     return null;
   }
 
@@ -122,6 +126,78 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(api.progress.get().fraction).toBeCloseTo((1 + share) / 2);
     expect(api.progress.get().detail).toEqual({ step: 'check', page: 2, pages: 4 });
     expect(isSaving(state.save)).toBe(true);
+  });
+
+  describe('the pictures kept for the next save (PDK-301)', () => {
+    const marks = marksKey([box]);
+    /** The store the build was handed, with the page's picture in it as a real build leaves it. */
+    const keepOne = () => vi.mocked(buildRedactedFile).mockImplementation(async ({ store, source }) => { // oxlint-disable-line landmines/no-test-doubles -- Forced: what the check does with the pictures is the subject; the real build is tested in redact.test.js
+      store!.open(source, [0]);
+      store!.keep(source, 0, marks, { jpeg: new Uint8Array(4), width: 1, height: 1 });
+      return made;
+    });
+    const kept = () => vi.mocked(buildRedactedFile).mock.lastCall![0].store!.take(0, marks) !== undefined;
+    const saveWith = async (answer: CheckVerdict) => {
+      keepOne();
+      await act(async () => { api.handleDownloadPdf(); });
+      await checking();
+      expect(kept()).toBe(true);
+      await act(async () => { verdict.resolve(answer); await drainPromises(); });
+    };
+
+    it.each<[string, CheckVerdict]>([['a clean copy', 'clean'], ['a word left somewhere else', { found: ['word'] }], ['a part of the original nobody could read', { unread: { structure: false, unusedParts: true, coveredWords: [] } }]])('stay after %s', async (_, answer) => {
+      await saveWith(answer);
+      expect(kept()).toBe(true);
+    });
+
+    it.each<[string, CheckVerdict]>([
+      ['a box that came out see-through', { found: ['box'] }], ['a page of the wrong shape', { found: ['word', 'structure'] }],
+      ['words deleted and still there', { found: ['word'], undeleted: true }], ['a check that could not run', 'unchecked'], ['a check that says why it could not run', { unchecked: 'failed' }],
+    ])('go after %s, so trying again draws it again', async (_, answer) => {
+      await saveWith(answer);
+      expect(kept()).toBe(false);
+    });
+
+    it('stay while the copy is made again without its file details', async () => {
+      await saveWith({ found: ['word'], clean: [] });
+      const [first, again] = vi.mocked(buildRedactedFile).mock.calls.slice(-2).map(([opts]) => opts);
+      expect(again.store).toBe(first.store);
+      expect(first.store!.take(0, marks)).toBeDefined();
+    });
+
+    it('are of the very bytes every save of the file is made from', async () => {
+      await saveWith('clean');
+      const { source, store } = vi.mocked(buildRedactedFile).mock.lastCall![0];
+      expect(source).toBe(sourceBytes);
+      expect(store!.missing(sourceBytes, [box])).toEqual([]);
+    });
+
+    it('go when the device turns out to have less room', async () => {
+      await saveWith('clean');
+      const { store } = vi.mocked(buildRedactedFile).mock.lastCall![0];
+      pageLimit /= 2;
+      act(() => dispatchAction({ type: 'ANNOUNCED', message: 'again' }));
+      expect(store!.take(0, marks)).toBeUndefined();
+    });
+
+    it('go when the build fails, which also gives the memory back', async () => {
+      keepOne();
+      await act(async () => { api.handleDownloadPdf(); });
+      await act(async () => { verdict.resolve('clean'); await drainPromises(); });
+      const { store } = vi.mocked(buildRedactedFile).mock.lastCall![0];
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a build that throws; the real build is tested in buildRedactedFile.test.ts
+      vi.mocked(buildRedactedFile).mockImplementation(async () => { throw new Error('no'); });
+      act(() => dispatchAction({ type: 'EXPORT_OUTDATED', announcement: '' }));
+      await act(async () => { await api.handleSavePdf('share'); });
+      expect(store!.take(0, marks)).toBeUndefined();
+    });
+
+    it('go with their file', async () => {
+      await saveWith('clean');
+      const { store } = vi.mocked(buildRedactedFile).mock.lastCall![0];
+      open('another.pdf');
+      expect(store!.take(0, marks)).toBeUndefined();
+    });
   });
 
   it.each(['share', 'drive'] as const)('a clean check lets the copy go by %s, counted as clean', async (way) => {

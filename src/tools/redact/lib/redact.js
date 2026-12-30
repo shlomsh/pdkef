@@ -23,6 +23,7 @@ import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
 import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
 import { createBreather } from './breather.ts';
+import { marksKey } from './pictureStore.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
 /** @typedef {import('pdfjs-dist').PDFPageProxy} PDFPageProxy */
@@ -44,19 +45,20 @@ import { createBreather } from './breather.ts';
 /**
  * The count of a save that turns pages into pictures: which box and page it is on, and how much of the work is done.
  * @param {readonly PageElement[]} elements
- * @param {{ drawn?: number, written: number }} pages how many are drawn (those with a box, unless given) and written
+ * @param {{ drawn?: number, written: number, before?: number }} pages how many are drawn (those with a box, unless given) and written; `before`: boxes already in pictures used again, which count as done
  * @param {OnSaveProgress} [onProgress]
  */
-function countDrawing(elements, { drawn, written }, onProgress) {
+function countDrawing(elements, { drawn, written, before = 0 }, onProgress) {
   const breathe = createBreather();
   const total = drawWork(elements, drawn) + writeWork(written);
   let done = 0;
-  let painted = 0;
+  let painted = before;
+  const boxes = before + elements.length;
   return {
     /** @param {number} page from 1 @param {number} boxesHere */
     page(page, boxesHere) {
       const say = () => onProgress?.(done / total, boxesHere > 0
-        ? { step: 'cover', page, box: Math.min(painted + 1, elements.length), boxes: elements.length }
+        ? { step: 'cover', page, box: Math.min(painted + 1, boxes), boxes }
         : { step: 'draw', page, pages: written });
       say();
       return {
@@ -354,7 +356,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
  * @param {File|Blob|ArrayBuffer} file - The original PDF file, or the bytes the tool read when it was picked (never re-read a File: DEBT-51)
  * @param {PageElement[]} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
  * @param {OnSaveProgress} [onProgress] - Progress callback
- * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options] see `assemble`
+ * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours, store?: import('./pictureStore.ts').PictureStore }} [options] see `assemble`; `store` holds the pictures of earlier saves of this very `file` (PDK-301)
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
 export async function redactPdf(file, elements, onProgress, options = {}) {
@@ -362,32 +364,28 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   // repair: a page list the latest revision lost is rebuilt (DEBT-55); the details read already reported it.
   const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
 
-  // We need pdf.js to render pages to an image canvas for flattening
-  const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_export', bytes: bytes.byteLength });
-  options.trace?.phase('pdfjs_open');
-  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
-    progress: pdfjsProgress(loadingTask),
-    facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
-  });
-
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();
-  const coveredCount = new Set(elements.map((el) => el.pageIndex).filter((i) => i >= 0 && i < pageCount)).size;
-  options.trace?.pages(pageCount, coveredCount);
-  options.trace?.phase('pages');
-  const count = countDrawing(elements, { written: pageCount }, onProgress);
+  /** @type {Map<number, PageElement[]>} */
+  const marked = new Map();
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
-    if (pageElements.length > 0) {
-      const counted = count.page(i + 1, pageElements.length);
-      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace, counted.onPainted));
-      covered.set(i, picture);
-      counted.done();
-    }
-    options.trace?.page(i + 1);
+    if (pageElements.length > 0) marked.set(i, pageElements);
   }
-  await loadingTask.destroy();
+  options.trace?.pages(pageCount, marked.size);
+  options.store?.open(file, marked.keys());
+  let before = 0;
+  for (const [i, pageElements] of marked) {
+    const picture = options.store?.take(i, marksKey(/** @type {RedactElement[]} */ (pageElements)));
+    if (!picture) continue;
+    covered.set(i, picture);
+    options.trace?.reused(pageElements);
+    before += pageElements.length;
+    marked.delete(i);
+  }
+  const count = countDrawing([...marked.values()].flat(), { written: pageCount, before }, onProgress);
+  if (marked.size > 0) await drawPages(file, bytes, marked, covered, count, options);
+  options.trace?.page(pageCount);
 
   options.trace?.phase('assemble');
   count.writing();
@@ -395,6 +393,40 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   count.finished();
 
   return { blob: new Blob([redactedBytes], { type: 'application/pdf' }) };
+}
+
+/**
+ * Turns the marked pages into pictures, in page order, and keeps each for the next save.
+ * @param {File|Blob|ArrayBuffer} file what the store knows the pictures by
+ * @param {Uint8Array} bytes
+ * @param {ReadonlyMap<number, PageElement[]>} marked
+ * @param {Map<number, import('./pictureStore.ts').PagePicture>} covered filled here
+ * @param {ReturnType<typeof countDrawing>} count
+ * @param {{ trace?: import('./exportTrace.ts').ExportTrace, onColours?: OnColours, store?: import('./pictureStore.ts').PictureStore }} options
+ */
+async function drawPages(file, bytes, marked, covered, count, { trace, onColours, store }) {
+  // We need pdf.js to render pages to an image canvas for flattening
+  const elements = [...marked.values()].flat();
+  const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_export', bytes: bytes.byteLength });
+  trace?.phase('pdfjs_open');
+  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+  const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
+  });
+
+  trace?.phase('pages');
+  for (const [i, pageElements] of marked) {
+    const counted = count.page(i + 1, pageElements.length);
+    /** @type {ReadonlyMap<string, string> | undefined} */
+    let read;
+    const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, (colours) => { read = colours; onColours?.(colours); }, trace, counted.onPainted));
+    covered.set(i, picture);
+    store?.keep(file, i, marksKey(/** @type {RedactElement[]} */ (pageElements), read), picture);
+    counted.done();
+    trace?.page(i + 1);
+  }
+  await loadingTask.destroy();
 }
 
 /**

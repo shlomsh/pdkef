@@ -19,15 +19,17 @@ import type { DetailEdits } from '../lib/detailEdits.js';
 import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
-import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
+import { createCheckGate, type CheckGate, type CheckVerdict, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
 import { makingShare } from '../lib/saveWork.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
 import { finishCleanedText, finishStatusText, notFullyCheckedText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
+import type { RedactElement } from '../lib/redactElements.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { drawnPageMs } from '../lib/pageClock.ts';
+import { createPictureStore, type PictureStore } from '../lib/pictureStore.ts';
 import { reportSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
@@ -68,6 +70,39 @@ function useExportStall() {
   return { stall, arm };
 }
 
+/**
+ * An export resolving after the editor has left the tree must not fire a download for a tool the person walked away from
+ * (Sign does the same with its own useLatestRun).
+ */
+function useRetireOnLeave(exportRun: { invalidate(): boolean }, checkGate: CheckGate) {
+  useEffect(() => () => {
+    exportRun.invalidate();
+    checkGate.decide({ kind: 'stale' });
+  }, []);
+}
+
+/** The part of what drawn pages may take on this device (pageLimit.ts) that the pictures of the last save may take beside them. */
+const KEPT_SHARE = 1 / 8;
+
+/** The pictures of covered pages, kept while their file is open (PDK-301). */
+function useKeptPictures(file: File | null, pageLimit: number): PictureStore {
+  // A limit that went down says the device is short of room, so they go then too.
+  const store = useMemo(() => createPictureStore(pageLimit * KEPT_SHARE), [file, pageLimit]);
+  useEffect(() => store.close, [store]);
+  return store;
+}
+
+/** The marks a save now would have to draw. One with deletions, or as pictures only, uses no earlier picture. */
+const undrawnOf = (kept: PictureStore, source: object, elements: RedactElement[], pictures: boolean) =>
+  (pictures || elements.some(({ type }) => type === 'delete') ? elements : kept.missing(source, elements));
+
+/**
+ * Whether a copy's own pictures may be at fault: it came out wrong, or nobody could look. Then they are drawn again next time,
+ * or trying again would give the same bad copy. A word left somewhere else, or file details to take out, is not their doing.
+ */
+const doubtsPictures = (verdict: CheckVerdict) => verdict === 'unchecked' || (typeof verdict === 'object'
+  && ('unchecked' in verdict || ('found' in verdict && !verdict.clean && (!!verdict.undeleted || cameOutWrong(verdict.found)))));
+
 /** A call right after a dispatch passes the fresh values the closure has not seen yet (removedPlaces newest first). */
 export type ExportOverrides = {
   removedPlaces?: HistoryPlace[];
@@ -91,7 +126,7 @@ function picturesAnswers(save: SaveStep, dispatch: (action: RedactAction) => voi
  * and a document that moved on (an edit, another file, another export) lets nothing go. When only the file's own
  * details hold it, `remake` makes it again without them and that run answers instead.
  */
-async function checkBeforeLeaving({ made, checkable, trace, gate, progress, checkFrom, isCurrent, settle, dispatch, heldAs, heldLine, remake }: {
+async function checkBeforeLeaving({ made, checkable, trace, gate, progress, checkFrom, isCurrent, settle, dispatch, heldAs, heldLine, remake, kept }: {
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
@@ -106,6 +141,8 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, chec
   dispatch: (action: RedactAction) => void;
   heldAs: HeldAction;
   heldLine: string;
+  /** The pictures the copy was made with. */
+  kept: PictureStore;
   /** Makes, checks and answers for the copy without these details, while the one with them is never passed on; null on a run that already did. */
   remake: ((places: readonly SavedPlace[]) => Promise<ExportResult>) | null;
 }): Promise<ExportResult> {
@@ -114,6 +151,7 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, chec
   const checkStarted = performance.now();
   const verdict = await gate.verify(made.blob, (fraction, detail) => { if (isCurrent()) progress.set(checkFrom + fraction * (1 - checkFrom), detail); }, trace.checked);
   const tookMs = performance.now() - checkStarted;
+  if (doubtsPictures(verdict)) kept.clear();
   if (!isCurrent()) return null;
   settle();
   const timings = trace.timings();
@@ -300,12 +338,14 @@ const failureDetail = (err: unknown, lines: { updated: string; outOfMemory: stri
  * of an export the document has moved on from (DEBT-18, RED-36). It owns the
  * share state and the hand-off busy flag, and reads the reducer state it exports.
  */
-export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes, outOfMemory = englishShellMessages.outOfMemory }: {
+export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes, pageLimit, outOfMemory = englishShellMessages.outOfMemory }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   getFileBytes: () => ArrayBuffer | null;
+  /** The most memory drawn pages may take, in bytes (usePageLimit.ts). */
+  pageLimit: number;
   /** PDK-163: the shell's line for a save that ran out of memory. */
   outOfMemory?: OutOfMemoryWords;
 }) {
@@ -330,15 +370,10 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
+  const kept = useKeptPictures(file, pageLimit);
   const { checkGate, reusable, downloadedAnyway, alreadyHeldFor, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
-  useEffect(() => () => {
-    // An export resolving after the editor has left the tree must not fire a
-    // download for a tool the person walked away from (Sign does the same
-    // with its own useLatestRun).
-    exportRun.invalidate();
-    checkGate.decide({ kind: 'stale' });
-  }, []);
+  useRetireOnLeave(exportRun, checkGate);
 
   // A generated PDF must match the current source and redaction boxes - the
   // "Compress" hand-off's own prepared bytes go stale on exactly the same
@@ -384,26 +419,27 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
-    const share = makingShare({ elements, pages: state.document.numPages, pictures, picture: picture !== null });
+    const share = makingShare({ elements, undrawn: undrawnOf(kept, sourceBytes, elements, pictures), pages: state.document.numPages, pictures, picture: picture !== null });
     const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
-        pictures, trace, onColours: (colours) => { if (run.isCurrent()) dispatch({ type: 'COLOURS_READ', colours }); },
+        pictures, trace, store: kept, onColours: (colours) => { if (run.isCurrent()) dispatch({ type: 'COLOURS_READ', colours }); },
         onProgress: (fraction, detail) => { if (run.isCurrent()) progress.set(fraction * share, detail); },
       });
       if (!run.isCurrent()) return null;
       releaseStall(); // The build is done; the check has its own deadlines, and a long one is no export stall.
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
       const made: SavedExport = { blob: redactedBlob, name: outputFileName, ...(overrides.cleaned ? { cleaned: overrides.cleaned } : {}) };
-      const saved = await checkBeforeLeaving({ made, checkable: picture === null, trace, gate: checkGate, progress, checkFrom: share, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+      const saved = await checkBeforeLeaving({ made, checkable: picture === null, trace, gate: checkGate, progress, checkFrom: share, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs, kept,
         heldLine: formatMessage(t.finish.held, { name: made.name }),
         remake: overrides.cleaned ? null : (clean) => exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs) });
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
+      kept.clear();
       reportError('redact', documentFailed('RedactExport', err, trace.facts()), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate

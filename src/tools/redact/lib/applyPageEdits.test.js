@@ -5,6 +5,7 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { deleteWork, drawWork } from './saveWork.ts';
 import { applyPageEdits } from './applyPageEdits.js';
 import { redactPdf } from './redact.js';
+import { createPictureStore } from './pictureStore.ts';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
 
 // applyPageEdits is a thin orchestrator over two already-tested functions
@@ -98,6 +99,14 @@ describe('applyPageEdits', () => {
     expect(fed[2]).toEqual(expect.any(Function));
     expect(fed[3]).toEqual({});
     expect(result).toBe(await vi.mocked(redactPdf).mock.results[0].value);
+  });
+
+  it('hands on the pictures of earlier saves only when nothing is deleted (PDK-301)', async () => {
+    const store = createPictureStore(1024 ** 2);
+    await applyPageEdits(SOURCE, [box], undefined, { store });
+    expect(vi.mocked(redactPdf).mock.lastCall[3]).toHaveProperty('store', store);
+    await applyPageEdits(SOURCE, [box, deletion], undefined, { store });
+    expect(vi.mocked(redactPdf).mock.lastCall[3]).not.toHaveProperty('store');
   });
 
   it('runs deletions before redaction, not the other way round', async () => {

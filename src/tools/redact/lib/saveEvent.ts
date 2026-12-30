@@ -52,11 +52,13 @@ export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLi
   try {
     if (sent >= MAX_SAVE_EVENTS) return;
     const { total, slowest } = saveSteps(save, checkMs);
-    const facts = { pages: save.pages, covered: save.covered, blurs: save.blurs, solids: save.solids };
+    // Only what had to be drawn: a page used again costs nothing (PDK-301).
+    const { covered, blurs, solids } = save.reused;
+    const facts = { pages: save.pages, covered: save.covered - covered, blurs: save.blurs - blurs, solids: save.solids - solids };
     const predicted = prediction(facts, save.pageMs);
-    // Only what says how fast the computer is: not a tab out of view, not deletions, which have no part in `facts`, and not the
-    // wait for the export code, which comes once.
-    if (!save.hidden && !save.deleted) lastSave = { facts, tookMs: total - (save.ms.load ?? 0) };
+    // Only what says how fast the computer is: not a tab out of view, not deletions, which have no part in `facts`, not one that used
+    // pictures again, and not the wait for the export code, which comes once.
+    if (!save.hidden && !save.deleted && covered === 0) lastSave = { facts, tookMs: total - (save.ms.load ?? 0) };
     const properties = {
       tool: 'redact',
       took: stageBand(total),
@@ -69,6 +71,7 @@ export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLi
       blur: save.blur,
       deleted: save.deleted,
       hidden: save.hidden,
+      reused_pages: pageBand(covered),
       ...predicted,
     };
     if (sendToSink({ name: 'tool_save', properties })) sent += 1;

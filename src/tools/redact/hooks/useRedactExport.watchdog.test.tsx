@@ -30,7 +30,7 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
   function Probe() {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
-    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => bytes });
+    api = useRedactExport({ pageLimit: 1024 ** 3, state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => bytes });
     return null;
   }
 

@@ -7,6 +7,7 @@ import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import { redactPdf, redactPdfAsPictures } from './redact.js';
 import { blurPixels } from './blurPixels.ts';
 import { exportTrace } from './exportTrace.ts';
+import { createPictureStore } from './pictureStore.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE, RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
@@ -165,6 +166,65 @@ describe('redactPdf library integration with real fixtures', () => {
     expect((await getPdfDocDetails(blob)).pageCount).toBe(5);
     expect(bytes.byteLength).toBe(before.length);
     expect(new Uint8Array(bytes)).toEqual(before);
+  });
+
+  describe('a second save (PDK-301)', () => {
+    const blackout = (id, pageIndex, over = {}) => ({ id, type: 'blackout', pageIndex, left: 10, top: 10, width: 30, height: 20, color: '#000000', ...over });
+    let bytes;
+    let store;
+    /** Saves, and says how many pages were drawn for it. */
+    const save = async (elements, options = {}) => {
+      encodedCanvases = [];
+      const { blob } = await redactPdf(bytes, elements, options.onProgress, { store, ...options });
+      return { drawn: encodedCanvases.length, blob };
+    };
+    beforeEach(async () => {
+      bytes = await getFixtureFile('num-5.pdf').arrayBuffer();
+      store = createPictureStore(1024 ** 2);
+    });
+
+    it('draws nothing when nothing changed, and saves the same file', async () => {
+      const marks = [blackout('a', 1), blackout('b', 3)];
+      const first = await save(marks);
+      const second = await save(marks);
+      expect([first.drawn, second.drawn]).toEqual([2, 0]);
+      expect(await getPdfDocDetails(second.blob)).toEqual(await getPdfDocDetails(first.blob));
+    });
+
+    it('draws only the page whose mark moved', async () => {
+      await save([blackout('a', 1), blackout('b', 3)]);
+      expect((await save([blackout('a', 1), blackout('b', 3, { left: 12 })])).drawn).toBe(1);
+    });
+
+    it('saves a page as it came once its mark was undone, and covers the ones marked since', async () => {
+      const all = [0, 1, 2, 3, 4].map((page) => blackout(`p${page}`, page));
+      await save(all);
+      const { drawn, blob } = await save([all[0], blackout('new', 3, { top: 50 })]);
+      expect(drawn).toBe(1);
+      const { pageTexts } = await getPdfDocDetails(blob);
+      expect(pageTexts.map((text) => text !== '')).toEqual([false, true, true, false, true]);
+    });
+
+    it('draws everything again for other bytes, and without a store', async () => {
+      await save([blackout('a', 1)]);
+      bytes = bytes.slice(0);
+      expect((await save([blackout('a', 1)])).drawn).toBe(1);
+      store = undefined;
+      expect((await save([blackout('a', 1)])).drawn).toBe(1);
+    });
+
+    it('moves the bar to the end, and says how much was reused', async () => {
+      const marks = [blackout('a', 1), blackout('b', 3)];
+      await save(marks);
+      const seen = [];
+      const said = [];
+      const trace = exportTrace({ bytes: 1, pages: 5, elements: 3, pictures: false });
+      await save([...marks, blackout('c', 4)], { trace, onProgress: (fraction, detail) => { seen.push(fraction); if (detail?.step === 'cover') said.push(`${detail.box} of ${detail.boxes}`); } });
+      expect(said).toEqual(['3 of 3']);
+      expect(seen).toEqual([...seen].sort((x, y) => x - y));
+      expect([seen.at(0), seen.at(-1)]).toEqual([0, 1]);
+      expect(trace.timings()).toMatchObject({ covered: 3, reused: { covered: 2, blurs: 0, solids: 2 } });
+    });
   });
 
   it('copies pages with no redaction losslessly, keeping their real text layer', async () => {

@@ -43,7 +43,7 @@ export function predictWait(facts: SaveFacts, measured: Measured, policy: PreWar
   return { ms: typicalWait(facts, policy) * times, from };
 }
 
-/** `yes`, or why not: no page becomes a picture, so there is `nothing` to draw; the wait is `short`; or the `device` is one the policy leaves alone. */
+/** `yes`, or why not: there is `nothing` to draw, since no page becomes a picture or every one was used again; the wait is `short`; or the `device` is one the policy leaves alone. */
 type PreWarm = 'yes' | 'nothing' | 'short' | 'device';
 
 export function decidePreWarm(waitMs: number, { covered }: SaveFacts, device: DeviceClass, policy: PreWarmPolicy): PreWarm {

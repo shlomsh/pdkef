@@ -8,7 +8,7 @@ import { PRE_WARM_POLICY } from './preWarmPolicy.ts';
 import { MAX_SAVE_EVENTS, reportSave, resetSaveEventsForTests } from './saveEvent.ts';
 
 const save = (rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 
 describe('reportSave', () => {
   let recorder: BeaconRecorder;
@@ -34,7 +34,7 @@ describe('reportSave', () => {
     const { device: _device, os: _os, browser: _browser, ref: _ref, ...own } = properties;
     expect(Object.fromEntries(Object.entries(own).filter(([key]) => !key.startsWith('$')))).toEqual({
       tool: 'redact', took: 'le2.5s', slowest: 'draw', size: 'under_10mb', pages: '51_200', marked_pages: '11_20', elements: '51_200',
-      memory: 'up_to_8gb', blur: true, deleted: false, hidden: false,
+      memory: 'up_to_8gb', blur: true, deleted: false, hidden: false, reused_pages: '0',
       policy: PRE_WARM_POLICY.version, predicted: expect.stringMatching(/^[lg][et]/), predicted_from: 'typical', pre_warm: expect.stringMatching(/^(yes|short|device|nothing)$/),
     });
   });
@@ -58,6 +58,12 @@ describe('reportSave', () => {
     reportSave(save(rest), 0);
     reportSave(save({ pages: 11, covered: 11, blurs: 30, solids: 0 }), 0);
     expect((await sent())[1].properties.pre_warm).toBe('short');
+  });
+
+  it('expects only the drawing of what was not used again, and learns nothing from that save', async () => {
+    reportSave(save({ covered: 100, blurs: 500, solids: 0, reused: { covered: 99, blurs: 499, solids: 0 } }), 60_000);
+    reportSave(save(), 0);
+    expect((await sent()).map(({ properties }) => [properties.reused_pages, properties.pre_warm, properties.predicted_from])).toEqual([['51_200', 'short', 'typical'], ['0', 'short', 'typical']]);
   });
 
   it('says how fast the pages on screen were drawn, once one was', async () => {
