@@ -1,30 +1,32 @@
 # CLAUDE.md
 
-Guidance for Claude Code and any other coding agent in this repository. This file is deliberately
-short: it holds what every agent needs in every session. Everything else is loaded on demand:
+Guidance for every coding agent: only what each needs in every session. The rest loads on demand:
 
 - **`.claude/rules/*.md`** - topic rules with `paths:` frontmatter, loaded automatically when you read a
   matching file. The table at the end says what each covers. From a prompt alone, open the relevant rule before editing.
 - **[docs/troubleshooting.md](./docs/troubleshooting.md)** - read *before* debugging a silent island, a Playwright suite all red at once, or hydration dying on `'__H'`.
 - **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one. [docs/error-triage.md](./docs/error-triage.md) is how to trace it, or a slow save.
 - **Linear** (workspace PDkef, team `PDK`, through the Linear MCP connector) - every task. No task state in the repo.
-- **[README.md](./README.md)** - for humans and the GitHub landing page, not agent guidance.
+- **[README.md](./README.md)** - for humans.
 - **`docs/`** - design records for individual pieces of work, linked from the rule that needs them.
-  [docs/sign-tool-product-decisions.md](./docs/sign-tool-product-decisions.md) is the confirmed Sign
-  scope; consult it before reviving older proposals.
+  [docs/sign-tool-product-decisions.md](./docs/sign-tool-product-decisions.md) is the confirmed Sign scope; consult it before reviving older proposals.
 
 **Keeping this file thin is a rule, enforced by `npm run check:guidance` in CI.** A lesson earns one
-line here only if every agent needs it every session; its narrative and evidence go in the topic rule
-(or a `docs/` record the rule links). Never paste a post-mortem into this file.
+line here only if every agent needs it every session; its narrative and evidence go in the topic rule (or a `docs/` record it links). Never paste a post-mortem here.
 
 ## What this is
 
 A 100% client-side, static web app: a suite of PDF tools (Merge, Split, Edit Pages, Compress, PDF to
 Image, Image to PDF, Scan to PDF, Sign, Highlight, Redact, Unlock/Protect, plus Compress Image) that run in the browser and
 rank for specific PDF keywords. **There is no PDF-processing server and files must never leave the
-device.** Processing works offline once assets are provisioned. All twelve tools are implemented, indexed and registered in
-`src/data/tools.js`. Runtime dependencies must use the permissive-license allowlist (MIT, Apache-2.0,
-ISC, BSD-2/3, Zlib, 0BSD); `npm run test:licenses` enforces it.
+device.** Processing works offline once assets are provisioned. All twelve tools are registered in `src/data/tools.js`.
+Runtime dependencies must use the permissive-license allowlist (MIT, Apache-2.0, ISC, BSD-2/3, Zlib, 0BSD); `npm run test:licenses` enforces it.
+
+## North star: time to job done
+
+People love PDkef because it is fast and simple. Weigh every change by the time from choosing a file to the finished
+one: a clean, minimal screen with fewer steps, and less waiting (cache, on-device work, instant response). Small jobs are
+quick; a heavy one may take time if it shows progress. No invariant below is traded for it. [docs/north-star.md](./docs/north-star.md)
 
 ## Commands
 
@@ -44,7 +46,7 @@ npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:
 - **Iterate with `check:fast`; run `check:push` once before a push**, not after every edit and not once
   per subagent. A subagent's brief names `check:fast -- --since <task start commit>` (or one spec). [test-tooling]
 - E2E tests are sparse guardrails, roughly 1 e2e per 10 unit tests, only for what jsdom cannot prove
-  (rendered rects, drag-time behaviour, page-edge behaviour, hydration/CSP flows). Playwright runs on
+  (rendered rects, drag-time and page-edge behaviour, hydration/CSP flows). Playwright runs on
   4 workers (2 in CI, 3 for the product e2e jobs); a spec that asserts a wall-clock budget goes in `PERF_BUDGETS` in
   `playwright.config.js`, which always runs alone. [fonts-and-text] for the font guards.
 - **One preview, on 4173, per worktree.** `astro preview` is a one-instance daemon and Playwright reuses
@@ -62,16 +64,14 @@ npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:
   doc edit, one measurement) run in parallel; a brief names the concrete shape, not a goal to search
   for. Write the contract between the pieces first, give each agent disjoint files, and integrate and
   test each piece yourself as it lands. No fire-and-forget: read each agent's diff while it runs and stop
-  one that drifts. A harder problem gets more subagents working in parallel, not more patience from one.
+  one that drifts. A harder problem gets more subagents in parallel, not more patience from one.
 - **Mechanical edits go to the `implementer` agent** (`.claude/agents/implementer.md`): named files,
-  one `check:fast`. Builds, previews and viewport sweeps run once in the lead or one verifier, starting
-  from 3-4 viewports; wall time tracks brief size, at about 8s per tool call plus reasoning.
-- **Review is a separate subagent with zero shared context** (the `reviewer` agent). Self-review confirms assumptions, it
-  doesn't test them. The reviewer is spawned fresh, and every objection it raises must quote the exact line it applies to.
+  one `check:fast`. Builds, previews and viewport sweeps run once in the lead or one verifier, from 3-4 viewports.
+- **Review is a separate subagent with zero shared context** (the `reviewer` agent). Self-review only confirms
+  assumptions. Every objection must quote the exact line it applies to.
 - **Simple wins.** Prefer the more elegant solution; three similar lines beat a premature abstraction.
-- **Engineering is a core principle.** Isolation, DRY, and tests aren't optional extras. If a change is
-  quietly causing tech debt (a slowing build, duplicated logic, missing isolation or coverage), open a
-  Linear issue for it and spend the time on better engineering rather than pushing through.
+- **Engineering is a core principle.** Isolation, DRY and tests aren't optional. If a change quietly causes tech
+  debt (slower build, duplicated logic, missing isolation or coverage), open a Linear issue and engineer it better.
 - **The board reflects reality.** In Progress only while an agent works on it; else Blocked (time, data,
   others) or Needs Shlomi, saying what for. One lane project, one `Prefix` label. Comment, never rewrite
   a description. Split half-blocked issues. Pre-Linear tickets: `git log -- backlog/tasks/<ID>.md`.
