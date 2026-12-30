@@ -152,7 +152,8 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         </div>
       )}
 
-      <FeedbackMoment file={file} marks={state.edits.elements.length} busy={saving || !!ask} />
+      <FeedbackMoment file={file} marks={state.edits.elements.length} busy={saving || !!ask}
+        onTap={(button) => dispatch({ type: 'NOTED', did: { action: 'answer_feedback', button } })} />
 
       <DetailsSheet
         open={details.detailsOpen}

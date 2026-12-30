@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { mayInvite } from '#lib/telemetry/feedbackReport.ts';
-import FeedbackInvite from '#shell/feedback/FeedbackInvite.tsx';
+import FeedbackInvite, { type InviteButton } from '#shell/feedback/FeedbackInvite.tsx';
 
 /** Marks on the page for this long, in all: a real try, not a stray mark or two taken back. */
 const TRIED_MS = 30_000;
@@ -15,19 +15,21 @@ const TAKEN: ReadonlySet<string> = new Set(['download', 'share', 'save_to_drive'
 const PRACTICE = /PDkef practice/;
 
 /**
- * Invites a few words when a person leaves without what they came for (PDK-299), noticed on the page only; it sends
- * nothing. Undo or an empty page is never enough: they had marks on the page for half a minute, took no file, and then
+ * Invites a few words when a person leaves without what they came for (PDK-299), noticed on the page only; opening
+ * sends nothing. Undo or an empty page is never enough: they had marks on the page for half a minute, took no file, and then
  * leave. Leaving is the mouse going out through the top of the window, where the tabs are. On a phone it is the tab left
  * for a minute and opened again, and only with every mark taken off, since marks still on may be work to go on with.
  * At most once in 14 days, never once a file was taken on this visit (the tool was useful, and the rating asks there), and never for the practice file:
  * leaving that one, or replacing it with their own, is not giving up.
  */
-export default function FeedbackMoment({ file, marks, busy }: {
+export default function FeedbackMoment({ file, marks, busy, onTap }: {
   /** Another file starts the count over. */
   file: File | null;
   marks: number;
   /** A save or a question is on screen. */
   busy: boolean;
+  /** Which button of the invitation was tapped. */
+  onTap: (button: InviteButton) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [taken, setTaken] = useState(false);
@@ -63,5 +65,5 @@ export default function FeedbackMoment({ file, marks, busy }: {
     return () => listening.abort();
   }, [watching, empty]);
 
-  return open ? <FeedbackInvite tool="redact" moment="leaving" onClose={() => setOpen(false)} /> : null;
+  return open ? <FeedbackInvite tool="redact" moment="leaving" onTap={onTap} onClose={() => setOpen(false)} /> : null;
 }
