@@ -3,7 +3,6 @@ import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
-import { isPdfLibParseError } from '#lib/pdf/pdfErrors.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { placeOf } from '#editor/export/exportPlace.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
@@ -23,11 +22,12 @@ import { describeUnrepresentableText } from '../components/textMessages.ts';
 import type { SignLifecycleAction } from '../state/signState.ts';
 
 // Recoverable export failures keep the editor open. Name unsupported text
-// precisely; other failures explain that the user can retry without losing
-// their edits. Document-load errors use the workspace's separate default copy.
-// Something inside the file stopped the export, so every try ends the same way (PDK-297).
-const FILE_FAILURES = new Set(['FormFlattenError', 'UnexpectedObjectTypeError', 'MissingPDFHeaderError', 'PdfParseFailed', 'PdfPageListLost']);
-const isFileFailure = (err: unknown) => err instanceof Error && (FILE_FAILURES.has(err.name) || isPdfLibParseError(err));
+// precisely; a failure the file causes says so; the rest explain that the user can
+// retry without losing their edits. Document-load errors use the workspace's own copy.
+// PDK-297: with these, something inside the file stops every try the same way. A file pdf-lib cannot parse at all is
+// not one of them: Sign offers it as pictures, and the next Download works.
+const FILE_FAILURES = new Set(['FormFlattenError', 'UnexpectedObjectTypeError']);
+const isFileFailure = (err: unknown) => err instanceof Error && FILE_FAILURES.has(err.name);
 
 /** @testSeam */
 export function describeSignFailure(err: unknown, t: SignMessages, bytes = 0, outOfMemory = englishShellMessages.outOfMemory): string {

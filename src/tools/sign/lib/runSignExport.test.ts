@@ -119,8 +119,8 @@ describe('runSignExport', () => {
     await runSignExport({ ...deps, fileBytes: garbageBytes() }, vi.fn());
     expect(lifecycleDispatch).toHaveBeenLastCalledWith({
       type: 'EXPORT_FAILED',
-      detail: t.exportFileFailure,
-      announcement: `${t.signingStoppedLabel} ${t.exportFileFailure}`,
+      detail: t.exportGenericFailure,
+      announcement: `${t.signingStoppedLabel} ${t.exportGenericFailure}`,
     });
 
     await runSignExport({ ...deps, fileBytes: encryptedBytes() }, vi.fn());
@@ -138,8 +138,9 @@ describe('describeSignFailure', () => {
 
   // PDK-297: 19 tries at a file that could never be saved, each answered with "Try again".
   it('says the file is the problem, and asks for no retry, when something inside it stopped the export', () => {
-    for (const name of ['UnexpectedObjectTypeError', 'FormFlattenError', 'PDFParsingError']) {
-      expect(describeSignFailure(Object.assign(new Error('x'), { name }), t)).toBe(t.exportFileFailure);
-    }
+    const lineFor = (name: string) => describeSignFailure(Object.assign(new Error('x'), { name }), t);
+    for (const name of ['UnexpectedObjectTypeError', 'FormFlattenError']) expect(lineFor(name)).toBe(t.exportFileFailure);
+    // The offer to sign it as pictures makes the next try work.
+    for (const name of ['PdfParseFailed', 'MissingPDFHeaderError']) expect(lineFor(name)).toBe(t.exportGenericFailure);
   });
 });

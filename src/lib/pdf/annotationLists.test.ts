@@ -60,6 +60,16 @@ describe('a page whose /Annots is not an array', () => {
     expect(firstList(doc)).toBeInstanceOf(lib.PDFInvalidObject);
   });
 
+  it('leaves the list as it is when an entry is an annotation pdf-lib cannot parse', async () => {
+    const { bytes, refs } = await withRawList('[A foo B]');
+    const text = Buffer.from(bytes).toString('latin1');
+    const at = text.indexOf('/Rect', text.indexOf(refs[1].replace('R', 'obj')));
+    const cut = text.slice(0, at) + '}oops' + text.slice(at + 5);
+    const broken = new Uint8Array(Buffer.from(cut, 'latin1'));
+    expect((await PDFDocument.load(broken)).context.lookup(lib.PDFRef.of(Number.parseInt(refs[1], 10)))).toBeInstanceOf(lib.PDFInvalidObject);
+    expect(firstList((await openPdfDoc(broken)).doc)).toBeInstanceOf(lib.PDFInvalidObject);
+  });
+
   it('leaves a healthy list alone, in place or behind a reference', async () => {
     const inPlace = await openPdfDoc(await build((d) => d.context.obj([])));
     expect(inPlace.doc.getPages()[0].node.Annots()?.size()).toBe(0);

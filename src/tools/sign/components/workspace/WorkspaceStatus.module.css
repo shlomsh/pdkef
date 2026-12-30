@@ -3,7 +3,9 @@
 .pinned {
   position: sticky;
   bottom: 1rem;
-  z-index: 90;
+  /* Under the phone comment sheet (30), which is what the person is writing in. */
+  z-index: 29;
+  width: 100%;
   margin-top: var(--space-4);
 }
 

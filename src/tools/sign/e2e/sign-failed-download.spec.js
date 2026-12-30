@@ -33,9 +33,9 @@ test('a list with a readable entry is mended, and the file downloads', async ({ 
   expect((await download).suggestedFilename()).toBe('signed_agreement.pdf');
 });
 
-test('a list that cannot be mended says the file is damaged, on screen', async ({ page }) => {
+test('a list that cannot be mended says the file is the problem, on screen', async ({ page }) => {
   await openWithList(page, '[<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] >> foo]');
   await pressDownload(page);
-  const alert = page.getByRole('alert').filter({ hasText: 'Something inside this PDF is damaged' });
+  const alert = page.getByRole('alert').filter({ hasText: 'Something inside this PDF keeps it from being saved' });
   await expect(alert).toBeInViewport({ ratio: 1 });
 });

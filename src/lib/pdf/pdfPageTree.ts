@@ -121,22 +121,25 @@ export function repairPageParents(doc: Doc, lib: PdfLib): number {
   return changed;
 }
 
-/** What pdf-lib kept of an object it could not parse, when that is a list of references: the ones that still lead to an annotation. */
+/**
+ * What pdf-lib kept of a list it could not parse: the references that lead to a dictionary. Null when an annotation is
+ * written inside the list, or is itself one pdf-lib could not parse: pdf.js may show it, so it is not ours to lose.
+ */
 function readableEntries(doc: Doc, lib: PdfLib, invalid: import('@cantoo/pdf-lib').PDFInvalidObject) {
   const raw = new Uint8Array(invalid.sizeInBytes());
   invalid.copyBytesInto(raw, 0);
   const text = new TextDecoder('latin1').decode(raw).trim();
-  // An annotation written inside the list has references of its own, which are not entries.
   if (!text.startsWith('[') || text.includes('<<')) return null;
-  return [...text.matchAll(/(\d+)\s+(\d+)\s+R\b/g)]
-    .map(([, number, generation]) => lib.PDFRef.of(Number(number), Number(generation)))
-    .filter((ref) => doc.context.lookup(ref) instanceof lib.PDFDict);
+  const refs = [...text.matchAll(/(\d+)\s+(\d+)\s+R\b/g)]
+    .map(([, number, generation]) => lib.PDFRef.of(Number(number), Number(generation)));
+  if (refs.some((ref) => doc.context.lookup(ref) instanceof lib.PDFInvalidObject)) return null;
+  return refs.filter((ref) => doc.context.lookup(ref) instanceof lib.PDFDict);
 }
 
 /**
  * A page whose /Annots is not an array makes pdf-lib's `page.node.Annots()` throw, so Sign could not save it (PDK-297).
  * A list pdf-lib could not parse is written again with the entries that still lead somewhere, which is what pdf.js
- * shows; one we cannot read either stays as it is, so a tool that never looks at it copies it whole. Anything else (a
+ * shows; one we cannot read either stays as it is, for a tool that saves the file without looking at it. Anything else (a
  * number, a dictionary) holds no list, and pdf.js shows no annotations: drop it. Returns how many were mended.
  */
 export function mendAnnotationLists(doc: Doc, lib: PdfLib): number {
