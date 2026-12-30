@@ -13,8 +13,8 @@ import { REPORT_BYTE_LIMIT } from './ratingSchema.js';
 
 export const FEEDBACK_KINDS = ['problem', 'idea', 'thought'] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
-/** Where it was offered: at an error, or on the way out after everything done was taken off again. */
-const FEEDBACK_MOMENTS = ['error', 'leaving'] as const;
+/** Where it was opened: at an error, from the window shown on the way out, or with a tool's own Feedback button. */
+const FEEDBACK_MOMENTS = ['error', 'leaving', 'button'] as const;
 export type FeedbackMomentName = (typeof FEEDBACK_MOMENTS)[number];
 
 export const MAX_FEEDBACK_WORDS = 1000;

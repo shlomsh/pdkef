@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signFeedbackUrl } from './SignFeedbackButton.tsx';
+import { signFeedbackUrl } from './signFeedbackUrl.ts';
 
 describe('signFeedbackUrl', () => {
   it('titles the issue for Sign and carries the detection line only when given', () => {

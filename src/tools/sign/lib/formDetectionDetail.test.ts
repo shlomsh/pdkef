@@ -3,7 +3,7 @@ import { describeFormDetectionFailure } from './formDetectionDetail.ts';
 
 /**
  * This is a privacy boundary before it is a formatter: whatever it returns is
- * shown to a person and pasted into a public GitHub issue (SignFeedbackButton).
+ * shown to a person and pasted into a public GitHub issue (signFeedbackUrl.ts).
  * The two halves of its contract are therefore tested as two separate promises
  * - that an engine error keeps enough detail to diagnose a device we cannot
  * reproduce, and that nothing a PDF library built out of a document can get

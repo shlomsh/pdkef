@@ -150,25 +150,17 @@ describe('HighlightWorkspace', () => {
     expect(container!.querySelector('[data-pen-hint]')).toBeNull();
   });
 
-  it('the regular view offers a Feedback tile in the tool row, after Redo as in Sign, that opens a prefilled Highlight PDF issue; full screen shows none', () => {
+  it('the regular view offers Feedback on the file line, before Full screen as in Redact, that opens the private form; full screen shows none', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
-    const title = 'Report a bug or suggest a feature for Highlight PDF (opens GitHub)';
-    const link = container!.querySelector<HTMLAnchorElement>(`[data-editor-toolbar] > a[title="${title}"]`)!;
-    expect(link).not.toBeNull();
-    expect(link.previousElementSibling?.textContent).toContain('Redo');
-    expect(link.nextElementSibling?.textContent).toContain('Replace');
-    expect(container!.querySelector('[data-file-identity] a[href*="issues/new"]')).toBeNull();
-    expect(link.textContent).toBe('Feedback');
-    expect(link.href.startsWith('https://github.com/shlomsh/pdkef/issues/new?')).toBe(true);
-    const params = new URL(link.href).searchParams;
-    expect(params.get('title')).toBe('[Highlight PDF] Bug report or feedback');
-    expect(params.get('body')).toContain('GitHub issues are public.');
+    const button = container!.querySelector<HTMLButtonElement>('[data-shell-aside] [data-feedback-button]')!;
+    expect(button.parentElement!.nextElementSibling?.hasAttribute('data-fullscreen-toggle')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('Feedback');
+    act(() => button.click());
+    expect(document.body.textContent).toContain('tool=highlight-pdf moment=button');
     act(() => render(null, container!));
     mount({ fullscreen: true, pseudoFullscreen: false });
     // In full screen the whole tile row sits in a hidden wrapper, and nothing of it is in the capsule.
-    const fullscreenLinks = [...container!.querySelectorAll<HTMLAnchorElement>('a[href*="issues/new"]')].filter((a) => !a.closest('[hidden]'));
-    expect(fullscreenLinks).toEqual([]);
-    expect(container!.querySelector('[role="toolbar"][aria-label="Full screen"] a[href*="issues/new"]')).toBeNull();
+    expect([...container!.querySelectorAll('[data-feedback-button]')].filter((b) => !b.closest('[hidden]'))).toEqual([]);
   });
 
   it('every control in the row carries its word: six controls leave the room Sign\'s thirteen do not (READ-04)', () => {

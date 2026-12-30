@@ -45,6 +45,15 @@ describe('private feedback in the browser (PDK-299)', () => {
     expect(sendFeedback('sign', 'error', 'problem', '', { facts: {}, steps: [] })).toBe(false);
   });
 
+  it('leaves whoever has just written alone for 14 days, however long ago the last invitation was', () => {
+    const now = Date.now();
+    const day = 864e5;
+    expect(mayInvite(now - 13 * day)).toBe(true);
+    sendFeedback('sign', 'button', 'problem', '', { facts: {}, steps: [] });
+    expect(mayInvite(now + 2 * day)).toBe(false);
+    expect(mayInvite(now + 15 * day)).toBe(true);
+  });
+
   it('invites once in 14 days, and never where it cannot remember', () => {
     const day = 864e5;
     expect(mayInvite(100 * day)).toBe(true);

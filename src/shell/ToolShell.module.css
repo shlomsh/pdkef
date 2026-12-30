@@ -81,9 +81,12 @@
   line-height: 1.35;
 }
 
-/* A tool's own item at the end of the file line (Highlight's Feedback link): pinned to the trailing edge, after the hint. */
+/* A tool's own item at the end of the file line (Feedback, and Highlight's Full screen): pinned to the trailing edge, after the hint. */
 .aside {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-inline-start: auto;
 }
 /* With a hint, the hint stays with the name and the aside keeps the trailing edge. */
@@ -101,8 +104,15 @@
 /* `inlineStatus` between the phone width and the wide row below: the hint never fits beside the name, so it
    always wraps, and the auto margin stranded it mid-row with the undo chip under nothing (Shlomi, 2026-12-21).
    It takes its own line and starts where the name starts. */
-@media (min-width: 720px) and (max-width: 1199px) {
+@media (min-width: 560px) and (max-width: 1199px) {
+  /* The aside stays on the name's line: a long name is cut, not pushed onto the aside's place. */
+  .inline-status .text:has(~ .aside) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .inline-status .status {
+    order: 1;
     flex-basis: 100%;
     margin-inline-start: 0;
   }
@@ -362,6 +372,12 @@
     flex: 1 1 0;
     padding-inline-start: var(--space-3);
     border-inline-start: 1px solid var(--color-border);
+  }
+
+  /* The aside takes its width from the name, which can be cut, not from the hint: a hint that wraps once a mark is
+     drawn moves the page under the pointer (RED-70). */
+  .inline-status .status:has(+ .aside) {
+    flex: 1 0 47.5rem;
   }
 }
 
@@ -693,6 +709,12 @@
   .editor .status {
     grid-area: 1 / 1;
     min-width: 0;
+  }
+
+  /* The tool's own item keeps a column of its own on that one row. */
+  .editor .identity:has(> .aside) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
   }
 
   /* Only as wide as what it says, so the info icon ends it. */

@@ -67,11 +67,12 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   are inert now; keep them as the ladder for a toolbar that grows. Guard:
   `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
   control.
-  Highlight's row is one line at every width: Marker, Undo, Redo, Feedback, Replace, Print, Share where
-  the browser has it, Download. Feedback (Highlight's own control, unlike Sign) stands down at 480px and below, where eight tiles cannot hold
-  the 44px floor. Guard: `src/tools/highlight/e2e/tool-row-phone.spec.js`.
+  Highlight's row is one line at every width: Marker, Undo, Redo, Replace, Print, Share where the browser has it,
+  Download. Guard: `src/tools/highlight/e2e/tool-row-phone.spec.js`. Feedback on Redact and Highlight is
+  `FeedbackButton` in the file line's `aside`, the bug alone, because the rows are full; Highlight's goes at 480px and
+  below, where the pen hint needs the room.
 - **On a phone (480px and down) both toolbars show a word under every control**, Undo and Redo
-  included (and Feedback on Redact and Highlight), from one shared block at the end of `SignToolbar.module.css`, sized by RED-61's
+  included, from one shared block at the end of `SignToolbar.module.css`, sized by RED-61's
   formula below; a two-word label wraps between words. Sign's guard is
   `sign-toolbar-labels-fit.spec.js` (360-430px and `/he/sign/`). Redact keeps its own 480px block,
   because its tripled `.bar` rule would otherwise outrank the shared size.

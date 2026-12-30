@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fieldNavOf, fieldSummaryOf, NOOP_FIELD_NAVIGATION } from './toolbarStatus.ts';
-import { signFeedbackUrl } from '../SignFeedbackButton.tsx';
+import { signFeedbackUrl } from '../../lib/signFeedbackUrl.ts';
 import { englishSignMessages as t } from '../../messages';
 
 describe('fieldSummaryOf', () => {

@@ -42,7 +42,6 @@ export interface SignMessages {
   redoButton: string;
   redoTitle: string;
   feedbackButton: string;
-  feedbackTitle: string;
   shareButton: string;
   downloadButton: string;
   textAction: string;

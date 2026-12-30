@@ -1,4 +1,4 @@
-import { signFeedbackUrl } from '../SignFeedbackButton.tsx';
+import { signFeedbackUrl } from '../../lib/signFeedbackUrl.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import type { ElementType, SignToolType } from '#editor/model/editorModel.ts';
 import type { FieldNavigation } from '../../hooks/useFieldNavigation.ts';
@@ -16,8 +16,8 @@ export interface FormDetection {
   state: FormDetectionState;
   count: number;
   /**
-   * One sanitised line naming what the walk died of, when it died - the
-   * Feedback report's only automatic content. Null in every other state.
+   * One sanitised line naming what the walk died of, when it died - the only
+   * automatic content of the report the status line links to. Null in every other state.
    * `formDetectionDetail.ts` is what makes it safe to carry; nothing else may
    * put an error into this field.
    */

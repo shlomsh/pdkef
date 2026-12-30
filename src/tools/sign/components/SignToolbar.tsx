@@ -1,5 +1,4 @@
 import { documentStyleOf, useSignTool } from './SignToolContext.tsx';
-import { signFeedbackUrl } from './SignFeedbackButton.tsx';
 import MoreToolsMenu, { isMoreTool, moreLabelFor } from './MoreToolsMenu.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
 import { buildToolCopy, toolbarTips } from './toolCopy.ts';
@@ -221,7 +220,6 @@ export default function SignToolbar({
               toolLocked={toolLocked}
               onPick={(tool, event) => (isShapeTool(tool) ? chooseShape(tool) : armTool(tool)(event))}
               onLock={lockTool}
-              feedbackHref={signFeedbackUrl(formDetection.detail ?? null)}
             />
           </ArmHint>
 

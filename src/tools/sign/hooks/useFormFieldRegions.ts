@@ -115,7 +115,7 @@ export interface FormFieldRegions {
    * kept even once a later run has succeeded (see `issueRef`). It is already
    * safe to show and to paste into a public issue - either
    * `describeUnmetPreconditions`' own words or a sanitised error line - and
-   * it is what the Feedback report carries. The status line never reads it.
+   * it is what the report the status line links to carries. The line itself never shows it.
    */
   detectionIssue?: string;
   /** Which input was missing when detection never started; only on `not-started`. */
@@ -257,7 +257,7 @@ export default function useFormFieldRegions(
    * eventually succeeds would otherwise erase the evidence that the first two
    * never started - and "it works if you wait" is exactly the shape of the
    * bug being hunted. The status line ignores this and reports the current
-   * state honestly; only the Feedback report reads it.
+   * state honestly; only the report it links to reads it.
    */
   const issueRef = useRef<{ key: ArrayBuffer | null; issue: string | null }>({ key: null, issue: null });
 

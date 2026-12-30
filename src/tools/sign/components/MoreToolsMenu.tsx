@@ -1,9 +1,10 @@
-import { useId, useState } from 'preact/hooks';
+import { useId, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX, Ref } from 'preact';
 import { forwardRef } from 'preact/compat';
 import { Bug, Ellipsis } from 'lucide-preact';
 import Popover from '#shell/Popover.tsx';
 import { CommentIcon, HighlightIcon } from '#editor-ui/toolIcons.tsx';
+import FeedbackDialog from '#shell/feedback/FeedbackDialog.tsx';
 import { useDoubleTap } from '#editor-ui/hooks/toolArming.js';
 import styles from '#editor-ui/SignToolbar.module.css';
 import controlStyles from '#editor-ui/EditorControls.module.css';
@@ -71,13 +72,14 @@ type MoreToolsMenuProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'onPick'> & {
   toolLocked: boolean;
   onPick: (tool: MoreTool, event: MouseEvent) => void;
   onLock: (tool: MoreTool) => void;
-  feedbackHref: string;
 };
 
 // forwardRef: ArmHint clones its child with a ref and hover/focus props for the hint's anchor,
 // so both land on the root div rather than on this component.
-function MoreToolsMenu({ t, selectedTool, toolLocked, onPick, onLock, feedbackHref, ...rootProps }: MoreToolsMenuProps, ref: Ref<HTMLDivElement>) {
+function MoreToolsMenu({ t, selectedTool, toolLocked, onPick, onLock, ...rootProps }: MoreToolsMenuProps, ref: Ref<HTMLDivElement>) {
   const [open, setOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const trigger = useRef<HTMLElement | null>(null);
   const [lastPicked, setLastPicked] = useState<MoreTool | null>(null);
   const isDoubleTap = useDoubleTap();
   // A described item is named by its label alone and described by its line, so "Highlight"
@@ -135,7 +137,7 @@ function MoreToolsMenu({ t, selectedTool, toolLocked, onPick, onLock, feedbackHr
             aria-pressed={armed !== null}
             aria-label={label}
             title={armed ? undefined : t.moreTitle}
-            onClick={(e: MouseEvent) => { if (isDoubleTap('more', e, open)) lock(); }}
+            onClick={(e: MouseEvent) => { trigger.current = e.currentTarget as HTMLElement; if (isDoubleTap('more', e, open)) lock(); }}
           >
             {iconFor(armed, 18)}
             <span className={styles.label}>
@@ -174,26 +176,25 @@ function MoreToolsMenu({ t, selectedTool, toolLocked, onPick, onLock, feedbackHr
               {item('line', t.lineLabel)}
             </div>
             <div role="separator" className={controlStyles['menu-separator']} />
-            <a
+            <button
+              type="button"
               role="menuitem"
               aria-label={t.feedbackButton}
               aria-describedby={`${descId}-feedback`}
               className={controlStyles['menu-item']}
-              href={feedbackHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t.feedbackTitle}
-              onClick={() => setOpen(false)}
+              // The item goes with the menu, so closing the form gives the focus back to More.
+              onClick={() => { trigger.current?.focus(); setOpen(false); setWriting(true); }}
             >
               <Bug size={16} aria-hidden="true" />
               <span className={controlStyles['menu-item-text']}>
                 <span>{t.feedbackButton}</span>
                 <span className={controlStyles['menu-item-desc']} id={`${descId}-feedback`}>{t.feedbackDescription}</span>
               </span>
-            </a>
+            </button>
           </div>
         }
       />
+      {writing && <FeedbackDialog tool="sign" moment="button" onClose={() => setWriting(false)} />}
     </div>
   );
 }

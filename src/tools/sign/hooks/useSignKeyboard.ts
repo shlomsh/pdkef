@@ -40,6 +40,8 @@ export function useSignKeyboard({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // An open window (the feedback form) keeps its keys: the selected mark is behind it.
+      if ((e.target as Element | null)?.closest?.('dialog')) return;
       const action = classifySignKey({
         key: e.key,
         shiftKey: e.shiftKey,

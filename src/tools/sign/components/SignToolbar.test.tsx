@@ -1653,19 +1653,6 @@ describe('SignToolbar Component', () => {
       return query(container, '[data-help-row="fields"]');
     };
 
-    // Feedback lives in the More menu (SIGN-49): open it and read the report
-    // address its menu item points at.
-    const moreFeedbackBody = async () => {
-      await act(async () => {
-        query<HTMLElement>(container, '[role="toolbar"] [data-more-word]').closest('button')!.click();
-      });
-      const link = required(
-        Array.from(document.body.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]')).find((a) => a.textContent?.includes('Feedback')),
-        'Feedback menu item',
-      );
-      return new URL(link.href).searchParams.get('body')!;
-    };
-
     it('says nothing at all until the one walk for this file has finished', () => {
       expect(mountToolbar().textContent).toBe('');
       expect(mountToolbar({ formDetection: { state: 'pending', count: 9, detail: null } }).textContent).toBe('');
@@ -1691,12 +1678,11 @@ describe('SignToolbar Component', () => {
       expect(failed.textContent).toBe('Could not check this PDF for form fields. Send me the details');
       expect(failed.hasAttribute('data-problem')).toBe(true);
       // Never the error itself: what is on screen is copy, and the detail
-      // rides in the Feedback report where it is introduced.
+      // rides in the report the status line links to.
       expect(failed.textContent).not.toContain('TypeError');
     });
 
-    // The report link lives in the status row now, not as a Feedback button in
-    // the toolbar (SIGN-49), and it carries the same sanitised detail.
+    // The report is the only way a device we cannot reproduce tells us what it threw.
     it('ends a failed or not-started check in a link that carries the detail', () => {
       const detail = 'TypeError: x is not a function';
       for (const state of ['failed', 'not-started'] as const) {
@@ -1714,23 +1700,18 @@ describe('SignToolbar Component', () => {
     // names that deploy replaced, the detector's dynamic import rejects, and
     // every document silently has no fields. It is the one state the person
     // can clear themselves, so it is the one whose copy tells them how.
-    it('tells a detector that never loaded apart from one that ran and threw', async () => {
+    it('tells a detector that never loaded apart from one that ran and threw', () => {
       const unavailable = mountToolbar({ formDetection: { state: 'unavailable', count: 0, detail: 'TypeError: Importing a module script failed.' } });
       expect(unavailable.textContent).toBe('Could not load the form field check. Reopening this page usually fixes it.');
       expect(unavailable.hasAttribute('data-problem')).toBe(true);
 
       const failed = mountToolbar({ formDetection: { state: 'failed', count: 0, detail: null } });
       expect(failed.textContent).not.toBe(unavailable.textContent);
-
-      // Both are worth reporting, so both carry their detail into Feedback.
-      mountToolbar({ formDetection: { state: 'unavailable', count: 0, detail: 'TypeError: Importing a module script failed.' } });
-      const body = await moreFeedbackBody();
-      expect(body).toContain('TypeError: Importing a module script failed.');
     });
 
     // The prime suspect for the live report, and the only path to "no fields"
     // with no exception behind it anywhere: the effect's precondition bail.
-    it('says so when the check never started, distinctly from every other outcome', async () => {
+    it('says so when the check never started, distinctly from every other outcome', () => {
       const notStarted = mountToolbar({
         formDetection: { state: 'not-started', count: 0, detail: 'Detection did not start: no pdf.js document. bytes=4096, pages=3, document=no' },
       });
@@ -1742,13 +1723,6 @@ describe('SignToolbar Component', () => {
         mountToolbar({ formDetection: { state, count: 0, detail: null } }).textContent
       )));
       expect(wordings.size).toBe(4);
-
-      // The line a person could not otherwise give us rides in the report.
-      mountToolbar({
-        formDetection: { state: 'not-started', count: 0, detail: 'Detection did not start: no pdf.js document. bytes=4096, pages=3, document=no' },
-      });
-      const body = await moreFeedbackBody();
-      expect(body).toContain('bytes=4096, pages=3, document=no');
     });
 
     it('reads every one of those from the given catalogue, like the rest of TOOL_COPY', () => {
@@ -1756,20 +1730,6 @@ describe('SignToolbar Component', () => {
         .toBe('');
       expect(mountToolbar({ formDetection: { state: 'failed', count: 0, detail: null }, messages: hebrewSignMessages }).textContent)
         .toBe(`${hebrewSignMessages.fieldsCheckFailed} ${hebrewSignMessages.fieldsCheckDetailsLink}`);
-    });
-
-    // The report is the only way a device we cannot reproduce ever tells us
-    // what it threw, and the only automatic content it has ever carried.
-    it('hands a failure detail to the Feedback report, and nothing otherwise', async () => {
-      mountToolbar({ formDetection: { state: 'failed', count: 0, detail: 'TypeError: p.findLast is not a function' } });
-      const failedBody = await moreFeedbackBody();
-      expect(failedBody).toContain('TypeError: p.findLast is not a function');
-      expect(failedBody).toContain('nothing from your document in it');
-
-      await act(async () => { render(null, container); });
-      mountToolbar({ formDetection: { state: 'done', count: 7, detail: null } });
-      const okBody = await moreFeedbackBody();
-      expect(okBody).not.toContain('Added automatically');
     });
   });
 

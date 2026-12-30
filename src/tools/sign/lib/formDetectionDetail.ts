@@ -30,7 +30,7 @@
  * somebody's form.
  *
  * Nothing here is sent anywhere on its own. It is shown to the person (in the
- * prefilled Feedback report they choose to open) and written to their own
+ * prefilled GitHub report they choose to open) and written to their own
  * console. The maintenance telemetry never sees it: that boundary
  * (`maintenanceTelemetry.ts`) emits a code off a closed list and cannot
  * express free text at all.

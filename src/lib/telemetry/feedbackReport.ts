@@ -32,7 +32,11 @@ export function sendFeedback(tool: ToolId, moment: FeedbackMomentName, kind: Fee
   // Long words take the room of the oldest steps: the last ones say the most.
   for (const kept of [steps, steps.slice(-10), []]) {
     const event = parseFeedbackEvent({ name: 'feedback', properties: { kind, tool, moment, ...(said ? { words: said } : {}), facts, steps: kept } });
-    if (event) return sendBeacon(event);
+    if (!event) continue;
+    const sent = sendBeacon(event);
+    // Someone who has just written is not asked to.
+    if (sent) rememberInvited(Date.now());
+    return sent;
   }
   return false;
 }
@@ -41,13 +45,21 @@ export function sendFeedback(tool: ToolId, moment: FeedbackMomentName, kind: Fee
 export const INVITED_AT_KEY = 'pdkef:feedback-invited-at';
 const INVITE_GAP_MS = 14 * 24 * 60 * 60 * 1000;
 
+function rememberInvited(now: number): boolean {
+  try {
+    localStorage.setItem(INVITED_AT_KEY, String(now));
+    return true;
+  } catch {
+    // expected: blocked storage counts as already invited
+    return false;
+  }
+}
+
 /** Says yes at most once in 14 days on this device, and remembers it. Without storage nobody is invited, so nobody is asked twice. */
 export function mayInvite(now = Date.now()): boolean {
   try {
     const last = Number(localStorage.getItem(INVITED_AT_KEY) ?? NaN);
-    if (now - last < INVITE_GAP_MS) return false;
-    localStorage.setItem(INVITED_AT_KEY, String(now));
-    return true;
+    return now - last < INVITE_GAP_MS ? false : rememberInvited(now);
   } catch {
     // expected: blocked storage counts as already invited
     return false;
