@@ -7,8 +7,6 @@ import FeedbackInvite, { type InviteButton } from '#shell/feedback/FeedbackInvit
 const TRIED_MS = 30_000;
 /** Nothing added or taken off for this long, so the person is not in the middle of it. */
 const SETTLED_MS = 5_000;
-/** A phone cannot say someone is leaving, only that they were gone: a glance at a message is shorter. */
-const AWAY_MS = 60_000;
 
 const TAKEN: ReadonlySet<string> = new Set(['download', 'share', 'save_to_drive']);
 /** The files the site offers to try the tool on (practiceOffers.ts), and copies of them. */
@@ -16,9 +14,9 @@ const PRACTICE = /PDkef practice/;
 
 /**
  * Invites a few words when a person leaves without what they came for (PDK-299), noticed on the page only; opening
- * sends nothing. Undo or an empty page is never enough: they had marks on the page for half a minute, took no file, and then
- * leave. Leaving is the mouse going out through the top of the window, where the tabs are. On a phone it is the tab left
- * for a minute and opened again, and only with every mark taken off, since marks still on may be work to go on with.
+ * sends nothing. They had marks on the page for half a minute, took every one off, took no file, and then the mouse goes
+ * out through the top of the window, where the tabs are. Marks still on are work not finished yet, which looks the same as
+ * giving up, so never then. Never on a phone either: it only says that someone came back, and who is back is not leaving.
  * At most once in 14 days, never once a file was taken on this visit (the tool was useful, and the rating asks there), and never for the practice file:
  * leaving that one, or replacing it with their own, is not giving up.
  */
@@ -46,22 +44,15 @@ export default function FeedbackMoment({ file, marks, busy, onTap }: {
   const watching = file !== null && !PRACTICE.test(file.name) && !taken && !busy;
   const empty = marks === 0;
   useEffect(() => {
-    if (!watching) return undefined;
+    if (!watching || !empty) return undefined;
     const leaving = () => {
       // Another window is up: never one on top of the other.
       if (document.querySelector('dialog[open]')) return;
       const { markedMs, changedAt } = work.current;
-      const settled = Date.now() - changedAt;
-      if (settled >= SETTLED_MS && markedMs + (empty ? 0 : settled) >= TRIED_MS && mayInvite()) setOpen(true);
+      if (Date.now() - changedAt >= SETTLED_MS && markedMs >= TRIED_MS && mayInvite()) setOpen(true);
     };
     const listening = new AbortController();
-    const { signal } = listening;
-    document.addEventListener('mouseout', (event) => { if (!event.relatedTarget && event.clientY <= 0) leaving(); }, { signal });
-    let hiddenAt = 0;
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (empty && matchMedia('(pointer: coarse)').matches && hiddenAt && Date.now() - hiddenAt >= AWAY_MS) leaving();
-    }, { signal });
+    document.addEventListener('mouseout', (event) => { if (!event.relatedTarget && event.clientY <= 0) leaving(); }, { signal: listening.signal });
     return () => listening.abort();
   }, [watching, empty]);
 

@@ -62,16 +62,9 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     expect(tapped).toEqual([]);
   });
 
-  it('comes when someone heads for the tabs with marks on the page and no file taken', () => {
-    marks(1);
-    wait(20);
-    marks(2);
-    wait(10);
-    leaveByTheTop();
-    expect(invited()).toBe(true);
-  });
-
   it.each<[string, () => void]>([
+    ['their marks are still on the page', () => { marks(1); wait(20); marks(2); wait(600); }],
+    ['they took some marks off and left others', () => { marks(3); wait(60); marks(1); wait(60); }],
     ['one stray mark was taken back', () => { marks(1); wait(3); marks(0); wait(60); }],
     ['two stray marks were taken back far apart', () => { marks(1); wait(2); marks(0); wait(40); marks(1); wait(2); marks(0); wait(60); }],
     ['they only just cleared the page', () => { marks(1); wait(60); marks(0); wait(4); }],
@@ -89,29 +82,17 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     expect(invited()).toBe(false);
   });
 
-  it('on a phone, comes on return after a minute away, not after a glance elsewhere', () => {
+  it('never comes to someone who is back from another tab or app', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's page is always in view
     const hidden = vi.spyOn(document, 'hidden', 'get');
-    const away = (seconds: number) => {
-      for (const now of [true, false]) {
-        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's page is always in view
-        hidden.mockReturnValue(now);
-        act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-        if (now) wait(seconds);
-      }
-    };
     setScreen({ pointer: 'coarse' });
-    marks(1);
-    away(60); // marks still on: work to go on with
-    expect(invited()).toBe(false);
-    setScreen({ pointer: 'fine' });
     giveUp();
-    away(60); // a computer: another tab is not leaving
+    for (const now of [true, false]) {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's page is always in view
+      hidden.mockReturnValue(now);
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      wait(600);
+    }
     expect(invited()).toBe(false);
-    setScreen({ pointer: 'coarse' });
-    away(59);
-    expect(invited()).toBe(false);
-    away(60);
-    expect(invited()).toBe(true);
   });
 });
