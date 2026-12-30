@@ -162,6 +162,30 @@ function useExportHold({ save }: RedactState, dispatch: (action: RedactAction) =
 
 const isCopy = (result: ExportResult): result is SavedExport => result !== null && result !== 'stopped';
 
+/** What the person did, for the action log alone (plainActions.ts). A copy only made or checked is no file yet. */
+const pressed = (to: HeldAction | 'drive'): RedactAction => ({ type: 'NOTED', did: { action: 'press_download', to } });
+const got = (to: HeldAction | 'drive'): RedactAction => ({ type: 'NOTED', did: { action: 'get_file', to } });
+const noFile = (why: 'closed' | 'error'): RedactAction => ({ type: 'NOTED', did: { action: 'no_file', why } });
+
+/** The copy Save to Drive takes; whether the upload then works is Drive's part to say. */
+async function driveCopy(dispatch: (action: RedactAction) => void, make: () => Promise<ExportResult>) {
+  dispatch(pressed('drive'));
+  dispatch({ type: 'EXPORT_ERROR_CLEARED' });
+  const exported = await make();
+  if (!isCopy(exported)) return exported;
+  dispatch(got('drive'));
+  return { blob: exported.blob, fileName: exported.name };
+}
+
+/** Passes on what became of the share sheet. */
+async function noteShared<T extends { status: string }>(sharing: Promise<T>, dispatch: (action: RedactAction) => void): Promise<T> {
+  const result = await sharing;
+  if (result.status === 'shared') dispatch(got('share'));
+  if (result.status === 'canceled') dispatch(noFile('closed'));
+  if (result.status === 'error') dispatch(noFile('error'));
+  return result;
+}
+
 /** The copy leaves the page, as the person asked: downloaded, ready to share, or kept for the chips. */
 function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: SavedExport, { dispatch, prepare, download, t, words }: {
   dispatch: (action: RedactAction) => void;
@@ -182,6 +206,7 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
     whenSaved(download(saved.blob, saved.name), (taken) => {
       if (!taken) { dispatch({ type: 'EXPORT_DECLINED', announcement: t.downloadDeclined }); return; }
       recordAction('download');
+      dispatch(got('download'));
       dispatch({ type: 'EXPORT_DELIVERED', announcement: said(t.savedStarted, finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t)) });
     });
   }
@@ -202,10 +227,12 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
   make: () => void;
 }) {
   return () => {
+    dispatch(pressed('download'));
     dispatch({ type: 'EXPORT_ERROR_CLEARED' });
     const prepared = downloadPrepared();
     if (prepared) {
       whenSaved(prepared, (saved) => {
+        dispatch(saved ? got('download') : noFile('closed'));
         if (!saved) return;
         onStarted();
         recordAction('download');
@@ -244,7 +271,7 @@ function waitsToBeRead(tool: RedactHandoffTarget, copy: SavedExport, t: RedactMe
 }
 
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
-async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean, pages: number) {
+async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean, pages: number, onHandedOn: () => void) {
   const href = finishHandoffHref(tool, isPicture);
   let fileBytes: ArrayBuffer;
   try {
@@ -255,7 +282,7 @@ async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, is
   }
   await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes, from: 'redact' }, {
     ...(href ? { href } : {}),
-    proceed: () => { reportHandedOn('redact'); return true; },
+    proceed: () => { reportHandedOn('redact'); onHandedOn(); return true; },
   });
 }
 
@@ -409,6 +436,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // exportRedacted's delivery step, chosen by exportAction, so a hand-off never triggers a download.
   const handleSavePdf = async (exportAction: 'download' | 'share' = 'download', overrides?: ExportOverrides): Promise<void> => {
     // Overrides are a change to the file (Remove it), so they always make a new copy.
+    if (exportAction === 'share' && !overrides) dispatch(pressed('share'));
     if (overrides || !alreadyHeldFor(exportAction)) await exportRedacted(exportAction, overrides);
   };
 
@@ -420,13 +448,9 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   });
 
   // Save to Drive: the same export Download runs (kept when it still matches the document), delivered nowhere.
-  const buildForDrive = async () => {
-    dispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    const exported = reusable ?? await exportRedacted('handoff');
-    return isCopy(exported) ? { blob: exported.blob, fileName: exported.name } : exported;
-  };
+  const buildForDrive = () => driveCopy(dispatch, async () => reusable ?? exportRedacted('handoff'));
 
-  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words, t, copyOf(state.save)?.blob.size);
+  const handleSharePdf = async () => announceShareResult(await noteShared(sharePrepared(), dispatch), setAnnouncement, words, t, copyOf(state.save)?.blob.size);
 
   // Hands the redacted bytes to the next tool (RED-79's list) without re-picking, the same one-shot baton Merge's own
   // hand-off uses (sendHandoff.ts, taken by useHandoffIntake.ts). The chips show whenever Download is enabled: an export
@@ -436,12 +460,12 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // The finish rows offer only this list: any other target is a caller's mistake and makes no export.
     if (handoffBusy || !finishHandoffs(picture !== null).includes(tool)) return;
     setHandoffBusy(true);
-    dispatch({ type: 'HANDOFF_STARTED' });
+    dispatch(pressed('handoff')); dispatch({ type: 'HANDOFF_STARTED' });
     try {
       const exported = reusable ?? await exportRedacted('handoff');
       if (exported === 'stopped' || (exported && !reusable && waitsToBeRead(tool, exported, t, dispatch))) { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
-      await handOnExport(tool, exported, picture !== null, state.document.numPages);
+      await handOnExport(tool, exported, picture !== null, state.document.numPages, () => dispatch(got('handoff')));
     } catch (err) {
       // expected: the read-back and saveHandoff report their own failures, this shows the handoff-failed state
       console.error(err);

@@ -50,6 +50,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     // A plain click on a box that is already there selects it. A flat drag does not: its dots would take the next try.
     if (!element) {
       if (pressedBoxId && !(patch && (patch.width > 1 || patch.height > 1))) dispatch({ type: 'BOX_SELECTED', id: pressedBoxId });
+      else dispatch({ type: 'NOTED', did: { action: 'draw_nothing', kind: type } });
       return;
     }
     add([element], { type: `ADD_${type.toUpperCase()}`, description: formatMessage(t.addedBox, { type: boxTypeName(type, t) }) });

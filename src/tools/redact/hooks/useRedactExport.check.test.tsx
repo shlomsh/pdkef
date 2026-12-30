@@ -42,6 +42,8 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   let state: RedactState;
   let dispatchAction: (action: RedactAction) => void = () => {};
   let clicks: string[];
+  /** The presses and files the action log hears of (plainActions.ts). */
+  let noted: string[] = [];
   let verdict: ReturnType<typeof deferred<CheckVerdict>>;
   let revisionAtOpen = 0;
   const onClick = (event: Event) => { const a = event.target as HTMLAnchorElement; if (a.download) clicks.push(a.download); };
@@ -50,7 +52,8 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     const [current, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
     state = current;
-    api = useRedactExport({ state: current, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new ArrayBuffer(8) });
+    const noting = (action: RedactAction) => { if (action.type === 'NOTED') noted.push(`${action.did.action} ${'to' in action.did ? action.did.to : ''}`); dispatch(action); };
+    api = useRedactExport({ state: current, dispatch: noting, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new ArrayBuffer(8) });
     return null;
   }
 
@@ -88,6 +91,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     resetUsageEventsForTests();
     vi.mocked(sendToSink).mockClear();
     clicks = [];
+    noted = [];
     verdict = deferred<CheckVerdict>();
     document.body.appendChild(container);
     document.addEventListener('click', onClick, { capture: true });
@@ -126,6 +130,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await act(async () => { verdict.resolve('clean'); });
     await until(() => finishPhaseOf(state) === 'saved');
     expect(counted()).toEqual([result({ result: 'clean' })]);
+    expect(noted[0]).toBe(`press_download ${way}`);
   });
 
   it('a clean check downloads with no extra click', async () => {
@@ -208,6 +213,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await until(() => clicks.length === 1);
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(createUrl.mock.calls[0]![0]).toBe(fixed.blob);
+    expect(noted).toEqual(['press_download download', 'get_file download']);
     createUrl.mockRestore();
   });
 
@@ -382,6 +388,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await until(() => clicks.length === 2);
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);
     expect(createUrl.mock.calls.map(([blob]) => blob)).toEqual([made, made]);
+    expect(noted).toEqual(['press_download download', 'get_file download', 'press_download download', 'get_file download']);
     expect(finishPhaseOf(state)).toBe('saved');
     createUrl.mockRestore();
   });
@@ -561,6 +568,8 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
       const names = vi.mocked(sendToSink).mock.calls.map(([event]) => (event as { name: string }).name);
       expect(names.filter((name) => name === 'tool_operation_started')).toHaveLength(1);
       expect(names.filter((name) => name === 'tool_result_ready')).toHaveLength(1);
+      // The copy made first and thrown away is no press and no file.
+      expect(noted).toEqual(['press_download download', 'get_file download']);
     });
 
     it('does not do it twice: a second copy that still has the word there is held, and claims no removal', async () => {

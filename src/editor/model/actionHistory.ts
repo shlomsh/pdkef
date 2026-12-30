@@ -140,6 +140,14 @@ export function removedPlaces<TElement extends HistoryElement>(
   return past.flatMap((entry) => (entry.operation === 'remove-place' ? [entry.place] : []));
 }
 
+/** Everything in these steps that carries an id: the steps, the elements they captured and the changes they made. */
+export function recordsIn<TElement extends HistoryElement>(past: readonly ActionHistoryEntry<TElement>[]): object[] {
+  return past.flatMap((entry): object[] => {
+    if (entry.operation === 'update') return [entry, ...entry.updates.flatMap((update) => [update, update.before, update.after])];
+    return 'elements' in entry ? [entry, ...entry.elements.map(({ element }) => element)] : [entry];
+  });
+}
+
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 type NewActionHistoryEntry<TElement extends HistoryElement> = DistributiveOmit<
