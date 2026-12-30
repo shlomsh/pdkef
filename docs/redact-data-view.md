@@ -73,13 +73,14 @@ FROM (SELECT toDate(ready) + toIntervalDay(days_later) AS day, days_later, wait
 WHERE day <= today() AND day >= toDate('2026-12-01') GROUP BY day ORDER BY day LIMIT 1000
 ```
 
-**How long a save takes, and why some are slow** (five tiles, 7 days, their SQL is in PostHog). They count saves, without Indonesia and Turkey like the chart above.
+**How long a save takes, and why some are slow** (six tiles, 7 days, their SQL is in PostHog). They count saves, without Indonesia and Turkey like the chart above.
 
 | Chart | Insight | What it answers |
 | --- | --- | --- |
 | How long do saves take? | `yOqqSfdI` | Ten time buckets, desktop and phone (with tablets) |
 | Do the slow saves make sense? | `QeZ60EUr` | Share over 4 s by the first that fits: over 50 pages, 11 to 50, a file over 10 MB, 4 GB of memory or less, nothing unusual |
 | How long do saves take, by device and number of pages? | `64IVvkkR` | The buckets for each device and document length |
+| How long do saves take, by how much was hidden? | `JtMLuGMi` | From `tool_save`: the time buckets for each number of pages with something hidden and number of elements, and the step that was most often the slowest |
 | Which step makes slow saves slow? | `0oYq67yj` | From the `slow_save` reports with `t_render`: how many saves each step alone held for over 1 s |
 | Every slow save, one by one | `KsvTwcXX` | Each save over 4 s with its document, device, slowest part and build |
 
