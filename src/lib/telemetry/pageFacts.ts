@@ -7,6 +7,7 @@ import { filesInHand } from '../handoff/fileArrival.ts';
 import { browserVersion } from './browserVersion.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { coresBand, sizeBand } from './factBands.ts';
+import { timeline } from './timeline.ts';
 
 type Extras = Navigator & {
   deviceMemory?: number;
@@ -47,5 +48,5 @@ export function pageFacts(): Record<string, unknown> {
       // expected: a browser that refuses one fact keeps the others
     }
   }
-  return { ...facts, ...filesInHand() };
+  return { ...facts, ...filesInHand(), timeline: timeline() };
 }

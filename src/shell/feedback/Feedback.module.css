@@ -1,0 +1,75 @@
+/* --- Private feedback: the invitation, the form and the thank you. Tokens only. --- */
+/* The shared dialog is as wide as a phone's screen; this one keeps air on both sides. */
+dialog.dialog { width: calc(100% - 2rem); overflow-y: auto; font-size: var(--type-ui-strong); }
+.title:focus, .title:focus-visible { outline: none; }
+.plain { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.answers { display: flex; flex-direction: column; gap: 0.5rem; }
+.answers button { min-height: 2.75rem; }
+.body { display: flex; flex-direction: column; gap: 1rem; }
+.text { margin: 0; color: var(--color-muted); line-height: 1.55; }
+
+.kinds { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.kind {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--type-ui);
+  cursor: pointer;
+}
+.kind[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-text); font-weight: 600; }
+
+.field { display: flex; flex-direction: column; gap: 0.375rem; color: var(--color-text); }
+.field > span { font-size: var(--type-ui); font-weight: 600; }
+.words {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* The page's own 16px: any smaller and iPhone zooms into the box. */
+  font: inherit;
+  resize: vertical;
+}
+
+.details { color: var(--color-muted); font-size: var(--type-ui); }
+.details summary { min-height: 2rem; color: var(--color-primary-text); cursor: pointer; }
+.details dl { margin: 0.25rem 0 0; padding: 0.625rem 0.75rem; border-radius: var(--radius-sm); background: var(--color-primary-soft); }
+.details dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.125rem 0; }
+.details dd { margin: 0; color: var(--color-text); text-align: end; }
+.details p { margin: 0.5rem 0 0; }
+
+.promise { color: var(--color-muted); font-size: var(--type-ui); line-height: 1.5; }
+.promise p { margin: 0; }
+.failed { margin: 0; color: var(--color-danger-ink); font-size: var(--type-ui); }
+.send:disabled { opacity: 0.5; cursor: default; }
+
+.kind:focus-visible, .words:focus-visible, .details summary:focus-visible, .inError:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  .kinds { gap: 0.375rem; }
+  .kind { padding: 0 0.625rem; }
+}
+
+/* The way in from a failed save, inside the error card. */
+.inErrorRow { display: block; margin-top: 0.625rem; }
+.inError {
+  min-height: 2.75rem;
+  margin-top: 0.375rem;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -86,6 +86,7 @@ export const staticPages = [
           'Separately, PDkef sends anonymous, sanitized maintenance telemetry, things like which tool ran, whether it succeeded, and a coded error category, so bugs can be found and fixed. That allowlist explicitly excludes anything that could identify you or your document: no filenames, no text you typed, no signatures, no document or user IDs, and no raw error payloads. This telemetry exists purely to keep the tools working; it is never used to build a profile of you, and it never blocks a tool from working offline. All of it goes to PDkef\'s own addresses, like the error notes below, and we keep it as anonymous counts, with no way to tie one to a person, for a limited time.',
           'Your files stay on your device, even when something breaks.',
           'If PDkef hits an error, it may send a small anonymous note about what went wrong, so it can be fixed for everyone. Nothing in it says who you are or what is in your document, and it is only kept for a limited time.',
+          'If you choose to write to the team from inside a tool, your words go only to PDkef, with technical details you can read before you send them, such as your browser and the last steps you took. Never your file, its name, or anything written in it. A person reads each message, and it is not shared with anyone or shown on the site.',
         ],
       },
       {

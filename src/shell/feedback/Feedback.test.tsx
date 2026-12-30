@@ -1,0 +1,105 @@
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
+import ErrorMessage from '../ErrorMessage.tsx';
+import { resetErrorsForTests } from './FeedbackInError.tsx';
+
+describe('private feedback (PDK-299)', () => {
+  let container: HTMLElement;
+  let beacons: BeaconRecorder;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    resetErrorsForTests();
+    setReportingEnabledForTests(true);
+    beacons = installBeaconRecorder();
+    container = document.body.appendChild(document.createElement('div'));
+  });
+  afterEach(() => {
+    render(null, container);
+    container.remove();
+    beacons.restore();
+    setReportingEnabledForTests(false);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    document.documentElement.lang = '';
+    history.replaceState(null, '', '/');
+  });
+  const button = (text: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+  const press = (text: string) => act(() => button(text).click());
+  const write = (words: string) => act(() => {
+    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    box.value = words;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  describe('from an error', () => {
+    const fail = (props: object = {}) => {
+      history.replaceState(null, '', '/sign/');
+      act(() => render(<ErrorMessage {...props}>It stopped.</ErrorMessage>, container));
+    };
+
+    it('sends a problem without words, says thank you, and shows what goes with it first', async () => {
+      fail();
+      press('Tell the team what happened');
+      expect(container.querySelector<HTMLDialogElement>('dialog')?.open).toBe(true);
+      expect(container.querySelector('dl')?.textContent).toContain('toolsign');
+      press('Send to the team');
+      expect(container.textContent).toContain('try again tomorrow');
+      const [sent] = (await beacons.bodies()) as { name: string; properties: object }[];
+      expect(sent).toMatchObject({ name: 'feedback', properties: { kind: 'problem', tool: 'sign', moment: 'error' } });
+    });
+
+    it('invites by itself only when a later try fails too, and any of the ways out closes it', () => {
+      fail();
+      expect(container.querySelector('dialog')).toBeNull();
+      act(() => render(null, container));
+      act(() => { vi.advanceTimersByTime(2000); });
+      fail();
+      expect(container.querySelector('dialog')?.textContent).toContain('this keeps going wrong');
+      act(() => container.querySelector('dialog')!.click());
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(beacons.calls).toHaveLength(0);
+    });
+
+    it('keeps the words of a form closed by a stray click outside', () => {
+      fail();
+      press('Tell the team what happened');
+      write('It stops at page two');
+      act(() => container.querySelector('dialog')!.click());
+      expect(container.querySelector('dialog')).toBeNull();
+      press('Tell the team what happened');
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('It stops at page two');
+      press('Send to the team');
+      press('Done');
+    });
+
+    it('asks for words with an idea, and keeps them when it could not be sent', () => {
+      fail();
+      press('Tell the team what happened');
+      press('An idea');
+      expect(button('Send to the team').disabled).toBe(true);
+      write('Dark mode');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      press('Send to the team');
+      expect(container.querySelector('dialog [role=alert]')?.textContent).toContain("didn't go through");
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Dark mode');
+    });
+
+    it('is not offered in the offline line, or when the person only has to type something again', () => {
+      fail({ title: '' });
+      expect(container.querySelector('button')).toBeNull();
+      fail({ ownFault: true });
+      expect(container.querySelector('button')).toBeNull();
+    });
+
+    it('speaks the language of the page', () => {
+      document.documentElement.lang = 'he';
+      fail();
+      expect(button('לספר לצוות מה קרה')).toBeDefined();
+    });
+  });
+});

@@ -75,7 +75,7 @@ sections:
         text: >-
           On PDkef you will see small requests to its own addresses as you go, about half a kilobyte
           each: anonymous page counts and notes about how the tools are doing. If something breaks, an
-          error report of a few kilobytes goes too, and if you rate a tool, your rating. None of them
+          error report of a few kilobytes goes too, and if you rate a tool or write to the team, what you chose to send. None of them
           is your file, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
           good sign rather than proof: for a full review, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
@@ -99,7 +99,7 @@ faq:
       Yes: anonymous page counts and notes about how the tools are doing, such as whether one worked.
       None of these is your file. If something breaks, an error report with technical details goes too,
       scrubbed on your device first. If you rate a tool, your stars and any note you choose to write
-      are sent too.
+      are sent too, and so is a message you choose to write to the team.
   - question: 'Is opening from Google Drive an upload?'
     answer: >-
       Drive is optional. If you use it, the files you pick travel directly between your device and

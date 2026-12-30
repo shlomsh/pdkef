@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { SINK_HOST } from '../../test/support/sinkEvents.ts';
 import { resetSinkForTests, sendToSink } from './analyticsSink.ts';
-import { sendBeacon, setReportingEnabledForTests } from './errorReport.ts';
+import { setReportingEnabledForTests } from './errorReport.ts';
+import { sendBeacon } from './reportBeacon.ts';
 
 let recorder: BeaconRecorder;
 beforeEach(() => {

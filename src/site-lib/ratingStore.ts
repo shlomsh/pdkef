@@ -30,12 +30,7 @@ export function readEnv(
 
 export const ratingTotalKey = (day: string) => `rating:total:${day}`;
 
-/** First step: count the vote against the day's cap. */
-export function ratingCapCommands(day: string): Command[] {
-  return [['INCR', ratingTotalKey(day)]];
-}
-
-/** Second step: one count for the star value under the tool. No expiry, on purpose. */
+/** One count for the star value under the tool. No expiry, on purpose. */
 export function ratingCommands(event: RatingEvent): Command[] {
   return [['HINCRBY', `rating:${event.properties.tool}`, String(event.properties.stars), 1]];
 }

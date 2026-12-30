@@ -19,6 +19,7 @@
     "phone-check": "node scripts/phone-check/server.mjs",
     "errors:resolve": "node scripts/errors-resolve.mjs",
     "ratings:read": "node scripts/ratings-read.mjs",
+    "feedback:read": "node scripts/feedback-read.mjs",
     "ratings:approve": "node scripts/ratings-approve.mjs",
     "deploy:prod": "node scripts/deploy-prod.mjs",
     "build": "node scripts/generate-font-manifest.mjs --check && node scripts/generate-language-acceptance.mjs --check && astro build && node scripts/repoOnlyFiles.mjs && node scripts/dropStubRequests.mjs && node scripts/linkClientSheets.mjs && node scripts/preloadLateScripts.mjs && node scripts/check-flag-sprite.mjs && node scripts/uploadErrorSymbols.mjs && node scripts/generate-precache-manifest.mjs",

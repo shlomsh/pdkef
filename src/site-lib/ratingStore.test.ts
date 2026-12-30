@@ -3,7 +3,6 @@ import {
   RATING_DAILY_CAP,
   RATING_ENTRIES_KEEP,
   RATING_ENTRIES_KEY,
-  ratingCapCommands,
   ratingCommands,
   ratingCountsFromResults,
   ratingChangeCommands,
@@ -23,7 +22,6 @@ describe('ratingStore', () => {
   it('caps at 300 a day under its own key', () => {
     expect(RATING_DAILY_CAP).toBe(300);
     expect(ratingTotalKey('2026-10-21')).toBe('rating:total:2026-10-21');
-    expect(ratingCapCommands('2026-10-21')).toEqual([['INCR', 'rating:total:2026-10-21']]);
   });
 
   it('counts a vote with one HINCRBY and no expiry', () => {

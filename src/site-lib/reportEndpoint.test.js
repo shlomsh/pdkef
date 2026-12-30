@@ -102,6 +102,30 @@ describe('/api/report stays silent', () => {
     expect(GET().status).toBe(405);
   });
 
+  describe('private feedback (PDK-299)', () => {
+    const feedback = { name: 'feedback', properties: { kind: 'problem', tool: 'sign', moment: 'error', facts: {}, steps: [] } };
+
+    it('keeps no place for the sender', async () => {
+      const seen = storeAnswers(answerTotal(7), answerTotal(1));
+      const headers = { 'x-vercel-ip-country': 'IL', 'x-vercel-ip-country-region': 'TA' };
+      await POST(new Request('https://pdkef.com/api/report', { method: 'POST', headers, body: JSON.stringify(feedback) }));
+      const sent = JSON.stringify(await sentPipelines(seen));
+      expect(sent).toContain('feedback:entries');
+      expect(sent).not.toMatch(/IL|country/);
+    });
+
+    it('has a cap of its own: past it ratings are still filed', async () => {
+      vi.resetModules();
+      const { POST: fresh } = await import('../../api/report.ts');
+      const seen = storeAnswers(answerTotal(301), answerTotal(7), answerTotal(1));
+      await fresh(jsonRequest(feedback));
+      await fresh(jsonRequest(feedback));
+      expect(seen).toHaveLength(1);
+      await fresh(jsonRequest({ name: 'tool_rating', properties: { tool: 'merge', stars: 5 } }));
+      expect(seen).toHaveLength(3);
+    });
+  });
+
   describe('star ratings', () => {
     const rating = { name: 'tool_rating', properties: { tool: 'merge', stars: 5 } };
     const post = (value) => POST(jsonRequest(value));

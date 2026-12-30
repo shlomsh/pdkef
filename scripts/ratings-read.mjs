@@ -61,7 +61,8 @@ const place = (e) => (e.country ? `${e.country}${e.region ? `-${e.region}` : ''}
  */
 export const commentLine = (e) => [e.day, e.tool, `${e.stars}★`, place(e), ...(e.share ? ['[may show]'] : []), e.comment].join('  ');
 
-async function main() {
+/** Runs read commands on the store. Env comes from process.env, else .env.local; exits when it cannot read. */
+export async function readStore(commands) {
   const env = { ...envFromFile(), ...process.env };
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
   const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
@@ -72,13 +73,17 @@ async function main() {
   const res = await fetch(`${url.replace(/\/+$/, '')}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify([...RATING_TOOLS.map((t) => ['HGETALL', `rating:${t}`]), ['LRANGE', 'rating:entries', 0, -1]]),
+    body: JSON.stringify(commands),
   });
   if (!res.ok) {
     console.error(`Store answered ${res.status}`);
     process.exit(1);
   }
-  const replies = await res.json();
+  return res.json();
+}
+
+async function main() {
+  const replies = await readStore([...RATING_TOOLS.map((t) => ['HGETALL', `rating:${t}`]), ['LRANGE', 'rating:entries', 0, -1]]);
   const rows = summarizeCounts(RATING_TOOLS, replies);
   console.log(['tool', 'votes', 'average', '5*', '4*', '3*', '2*', '1*'].join('\t'));
   for (const r of rows) console.log([r.tool, r.votes, r.average.toFixed(1), r.stars[5], r.stars[4], r.stars[3], r.stars[2], r.stars[1]].join('\t'));

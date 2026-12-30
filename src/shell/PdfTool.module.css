@@ -263,7 +263,7 @@
   }
 }
 
-.error-message svg {
+.error-message > svg {
   flex-shrink: 0;
   margin-top: 0.15rem;
   color: var(--color-danger);
