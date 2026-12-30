@@ -30,6 +30,7 @@ import { pushCommand, redoStep, revertCommands, type HistoryStack } from '#edito
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 import type { DocumentStyle } from '#editor/model/documentStyle.ts';
 import type { RedactToolType } from '#editor/model/editorModel.ts';
+import type { PlainAction } from '../lib/plainActions.ts';
 import type { BrushSettings } from '../components/BrushControls.tsx';
 import type { FinishPhase } from '../lib/finishState.ts';
 import { isCover, type RedactElement } from '../lib/redactElements.ts';
@@ -234,6 +235,8 @@ export type RedactAction =
   | { type: 'EYEDROPPER_STOPPED' }
   | { type: 'DRAW_STARTED'; drawing: RedactDrawing }
   | { type: 'DRAW_ENDED' }
+  /** The person did something that changes nothing here, for the action log alone (plainActions.ts). */
+  | { type: 'NOTED'; did: PlainAction }
   // Selection
   | { type: 'BOX_HOVERED'; id: string }
   | { type: 'BOX_UNHOVERED'; id: string }
@@ -413,7 +416,7 @@ function withColours(state: RedactState, colours: ReadonlyMap<string, string>): 
 }
 
 /** The armed tool, its settings and the draw under way. */
-function toolReducer(state: RedactState, action: Extract<RedactAction, { type: 'TOOL_ARMED' | 'TOOL_DISARMED' | 'PLACEMENT_COMMITTED' | 'COLOR_CHOSEN' | 'BLUR_STRENGTH_CHOSEN' | 'BRUSH_CHOSEN' | 'EYEDROPPER_TOGGLED' | 'EYEDROPPER_STOPPED' | 'DRAW_STARTED' | 'DRAW_ENDED' }>): RedactState {
+function toolReducer(state: RedactState, action: Extract<RedactAction, { type: 'TOOL_ARMED' | 'TOOL_DISARMED' | 'PLACEMENT_COMMITTED' | 'COLOR_CHOSEN' | 'BLUR_STRENGTH_CHOSEN' | 'BRUSH_CHOSEN' | 'EYEDROPPER_TOGGLED' | 'EYEDROPPER_STOPPED' | 'DRAW_STARTED' | 'DRAW_ENDED' | 'NOTED' }>): RedactState {
   switch (action.type) {
     case 'TOOL_ARMED':
       // A selected box's handles and controls would take the press that starts the next one (PDK-188).
@@ -446,6 +449,8 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
       return selectionCleared(withTool(state, { drawingState: action.drawing }));
     case 'DRAW_ENDED':
       return state.tool.drawingState === null ? state : withTool(state, { drawingState: null });
+    case 'NOTED':
+      return state;
   }
 }
 
@@ -627,7 +632,7 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
 
     case 'TOOL_ARMED': case 'TOOL_DISARMED': case 'PLACEMENT_COMMITTED': case 'COLOR_CHOSEN':
     case 'BLUR_STRENGTH_CHOSEN': case 'BRUSH_CHOSEN': case 'EYEDROPPER_TOGGLED': case 'EYEDROPPER_STOPPED':
-    case 'DRAW_STARTED': case 'DRAW_ENDED':
+    case 'DRAW_STARTED': case 'DRAW_ENDED': case 'NOTED':
       return toolReducer(state, action);
 
     case 'BOX_HOVERED': case 'BOX_UNHOVERED': case 'BOX_SELECTED': case 'SELECTION_CLEARED': case 'PLACE_REACHED':

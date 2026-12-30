@@ -1,9 +1,7 @@
-import { useReducer } from 'preact/hooks';
+import useRedactState from './hooks/useRedactState.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import RedactVerb from './verb/RedactVerb.tsx';
-import { initialRedactStateFromPreferences } from './lib/initialRedactState.ts';
-import { redactReducer } from './state/redactState.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
@@ -68,7 +66,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const shell: ShellMessages = { ...englishShellMessages, ...shellMessages };
   // SNG-08: the island's state lives in redactState.ts; the preferences it
   // starts from are read once, here.
-  const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+  const { state, dispatch, log } = useRedactState();
   const { announcement, isPseudoFullscreen } = state.view;
   const { file, numPages, pdfDocument, status } = state.document;
   const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
@@ -84,7 +82,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
 
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
-    resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
+    resetForNewFile: () => editor.resetForNewFile(), shellLines: shell, log,
   });
 
   // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.

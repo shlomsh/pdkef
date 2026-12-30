@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import '../../../test/support/realPdfjs.ts';
 import useRedactFileSession from './useRedactFileSession.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
+import { createActionLog } from '../lib/actionLog.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
@@ -40,9 +41,10 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     root = document.createElement('div');
     document.body.appendChild(root);
     state = initialRedactStateFromPreferences();
+    const log = createActionLog();
     function Probe() {
       session = useRedactFileSession({
-        state, dispatch: vi.fn(), setAnnouncement: vi.fn(), setNeedsUnlock: vi.fn(),
+        state, dispatch: vi.fn(), setAnnouncement: vi.fn(), setNeedsUnlock: vi.fn(), log,
         resetForNewFile: vi.fn(), shellLines: { offlineNotReady: '', readerNotLoaded: '', outOfMemory: { file: 'no memory for {size}', files: '', memory: '', memoryUnknown: 'shared' }, unknownProtection: '', replacementGone: '', stillOpen: '', replacedKept: '' },
       });
       return null;
@@ -107,8 +109,8 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     const before = recorder.calls.length;
     document.dispatchEvent(new Event('visibilitychange'));
     hidden.mockRestore();
-    // Both reports of the moment go in one request: a second one is often lost on Chrome on Android.
-    expect(sinkCaptures((await recorder.bodies()).slice(before)).map(({ event }) => event)).toEqual(['tool_left', 'tool_document']);
+    // All reports of the moment go in one request: a second one is often lost on Chrome on Android.
+    expect(sinkCaptures((await recorder.bodies()).slice(before)).map(({ event }) => event)).toEqual(['tool_left', 'tool_document', 'tool_action']);
     expect(recorder.calls).toHaveLength(before + 1);
     act(() => render(null, root)); // the next page load
     state = { ...state, edits: { ...state.edits, elements: [] } };

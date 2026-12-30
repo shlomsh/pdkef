@@ -23,9 +23,9 @@ interface Trail {
  * PDK-281: reports each step of the open document once per page load, under an id the same file has on every visit.
  * `onKept` is to be called once the file is stored on the device, when its fingerprint is already made: nothing is read or
  * hashed twice for this, and nothing waits for it. `onRead` is to be called when the open file's text has been read, which
- * the note under a first mark or Find asks for. `onVisibility` is to be called when the page is hidden or shown.
+ * the note under a first mark or Find asks for. `onIds` hears the ids of each file, also one already left. `onVisibility` is to be called when the page is hidden or shown.
  */
-export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
+export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState, onIds: (file: File, ids: TrailIds) => void): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
   const now = useRef({ file, elements, at: save.at });
   now.current = { file, elements, at: save.at };
   const trail = useRef<Trail | null>(null);
@@ -112,7 +112,9 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     // expected: the bytes cannot be hashed (reported in draftSourceId.ts), nothing is counted
     const fingerprint = await sourceIdForBytes(bytes).catch(() => null);
     const ids = fingerprint && await trailIds(fingerprint);
-    if (!opening || !ids || opening !== now.current.file) return;
+    if (!opening || !ids) return;
+    onIds(opening, ids);
+    if (opening !== now.current.file) return;
     if (!said.current.has(ids.document)) said.current.set(ids.document, new Set());
     trail.current = { file: opening, ids, context: { source: acceptedSource(), since: pageVisit()?.since }, said: said.current.get(ids.document)! };
     catchUp();

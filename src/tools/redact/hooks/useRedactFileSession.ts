@@ -14,6 +14,7 @@ import type { EditorLoadLines } from '#shell/shellMessages.ts';
 import { redactSessionMessages } from '../lib/sessionMessages.ts';
 import useDocumentTrail from './useDocumentTrail.ts';
 import useLeftReport from './useLeftReport.ts';
+import type { ActionLog } from '../lib/actionLog.ts';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
 // own comment there for why it isn't just RedactElement, and why that's also
@@ -31,7 +32,7 @@ function isRedactElement(value: unknown): value is RedactElement {
  * the file just left (the Delete tool's lifts, the Find panel), which live in hooks
  * declared after this one.
  */
-export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, resetForNewFile, shellLines }: {
+export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, resetForNewFile, shellLines, log }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -39,11 +40,16 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   resetForNewFile: () => void;
   /** The shell's lines for a load that failed with the file fine (offline, the reader not loaded), in the island's language. */
   shellLines: EditorLoadLines;
+  log: ActionLog;
 }) {
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;
-  const { onKept, onRead, onVisibility } = useDocumentTrail(state);
-  useLeftReport(state, onVisibility);
+  const { onKept, onRead, onVisibility } = useDocumentTrail(state, log.know);
+  useLeftReport(state, () => {
+    onVisibility();
+    if (file) log.note(file, { action: document.visibilityState === 'hidden' ? 'hide_page' : 'show_page' }, state.edits.elements.length);
+    log.flush();
+  });
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
   // The skips the file opened with: any other array is a skip made since, which the draft has to keep (PDK-186).
