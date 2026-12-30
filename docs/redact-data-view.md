@@ -11,7 +11,7 @@ already saved before this began. The per-visit numbers from before counted only 
 | Chart | Report |
 | --- | --- |
 | Where do people drop off, over all their visits? (`VfGolKwP`) | Funnel steps, `tool_visitor` (`tool` redact), `tool_browser` `opened` and `finished` (none `practice`), window 90 days, from December 30, 2026 |
-| How many of the files people open get downloaded? (`Chgx2kPg`) | Funnel steps, `tool_document` `opened` (own file), `used`, `finished`, window 90 days, from December 27, 2026 |
+| How many of the files people open get downloaded? (`Chgx2kPg`) | Funnel steps, `tool_document` `opened` (own file), `used`, `finished`, window 90 days, breakdown `device`, from December 27, 2026 |
 | Where do people drop off on their first visit? (`BJ9XGj5R`), and the same by device (`BEtCHYyn`) | Funnel steps, `tool_page_viewed` with `newtool` (redact), `tool_file_accepted` (not `practice` or `restore`), `tool_first_edit` and `tool_result_ready` (neither `practice`), 28 days |
 | Does the page get more people to open a file on their first visit? (`XDg4rAZi`) | The same funnel's first two steps by day, with releases as annotations |
 | Main number: finished within 7 days | Funnel, historical trend by week, `tool_document` `opened` (own file) then `finished`, window 7 days |
@@ -24,8 +24,11 @@ already saved before this began. The per-visit numbers from before counted only 
   further back than `tool_visitor`: before, a visit without a file carried nothing that ties it to the next one.
 - From opening a file on, the key is person, document and tool together, which is the id of `tool_document`. Coming back to the same file continues its journey; another
   person, file or tool is another one. The document is known by its contents, so a rename keeps it and an edited file is new.
-- Group in the query, never when sending: `tool_browser` carries the person (`distinct_id`), `document` and `tool` as separate fields on `opened`, `used` and `finished`, so
-  one event answers per journey, per person or for the whole tool. `used` is on it only from the release that added it; before, take it from `tool_document`, whose `distinct_id` is that `document`.
+- Group in the query, never when sending. `tool_browser` carries the person (`distinct_id`), `document` and `tool` as separate fields on `opened` and `finished`; for `used`, join
+  its `document` to `tool_document`'s `distinct_id`.
+
+Off the dashboard since December 30, 2026, still saved, as they repeat others: "Main number", "Which step loses them", "Which way of hiding is most useful?", "Which types of elements did they use?",
+"How long did finished documents take?" and "How many elements did they place?". Save times have [their own dashboard](https://eu.posthog.com/project/346713/dashboard/1262550).
 
 "On their first visit" counts people too, though its events carry one id per page load: `newtool` is sent once per browser and tool, on its first opening, so each
 person is one page load. Reloads, reopened saved work and later visits are therefore out, and someone who finishes only on a later visit reads as a drop: 2 of the 88
