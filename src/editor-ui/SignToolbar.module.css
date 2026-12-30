@@ -889,8 +889,8 @@
     .toolbar.toolbar[data-finish="strip"][data-labels="stack"] > [data-drive-arrow][data-drive-arrow] { min-height: 54px; height: 54px; }
   }
   @container toolbar (min-width: 1160px) {
-    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow], > .share) > :has(+ [data-replace]) { width: 40px; padding: 0; }
-    .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow], > .share) > :has(+ [data-replace]) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .toolbar[data-finish="strip"][data-labels="stack"]:is(:has(> [data-drive-arrow]), :has(> .share):has(> [data-optional-control])) > :has(+ [data-replace]) { width: 40px; padding: 0; }
+    .toolbar[data-finish="strip"][data-labels="stack"]:is(:has(> [data-drive-arrow]), :has(> .share):has(> [data-optional-control])) > :has(+ [data-replace]) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
     .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]):has(> .share) > [data-optional-control] { width: 40px; padding: 0; }
     .toolbar[data-finish="strip"][data-labels="stack"]:has(> [data-drive-arrow]):has(> .share) > [data-optional-control] .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
   }

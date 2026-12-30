@@ -55,7 +55,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   `:nth-child(N of :not(.desktop-download):not([role="radiogroup"]))`: Sign counts **twelve** with Share
   and **eleven** without (SIGN-49: Highlight, Comment and the three shapes live in the More menu, and
   Feedback is not a Sign control, so nothing on Sign carries `data-optional-control` and nothing stands
-  down), Redact the same, twelve with Share and eleven without (its Feedback shows only on a desktop row of 860px or more
+  down), Redact the same, twelve with Share and eleven without (its Feedback shows only with a mouse, on a row of 860px or more
   and is left out of every count below). Both counts balance, so no
   stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every
@@ -99,8 +99,8 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   and Whiteout share one shape of icon, so the word is what tells them apart (RED-34). Beside the icon
   in the same 1160px tier, under it below (54px controls, 12px words); Undo and Redo are arrows above the
   phone, as in Sign. Measured on macOS Chromium 2026-11-12 the labelled row needs 1115px with Share
-  (57px headroom) and all 1172px with the Drive arrow too, so with Drive or Share Full screen gives up
-  its word, and with both Feedback too; stacked, Share and the arrow need 761px against 796px at a 920px window. Guard:
+  (57px headroom) and all 1172px with the Drive arrow too, so with Drive, or with Share and Feedback, Full screen
+  gives up its word, and with all three Feedback too; stacked, Share and the arrow need 761px against 796px at a 920px window. Guard:
   `e2e/tool-toolbars/toolbar-finish-groups.spec.js` (dividers, words beside at 1280 and under at 1100).
 - Sign's own toolbar order reads in the order a form gets done: the filling vocabulary first (Text,
   Date, Mark, Whiteout), then Sign as the last thing you do to a filled form (it is the tool the page

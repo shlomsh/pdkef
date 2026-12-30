@@ -75,7 +75,7 @@ sections:
         text: >-
           On PDkef you will see small requests to its own addresses as you go, about half a kilobyte
           each: anonymous page counts and notes about how the tools are doing. If something breaks, an
-          error report of a few kilobytes goes too, and if you rate a tool, your rating. None of them
+          error report of a few kilobytes goes too, and if you rate a tool or write to me from one, what you gave. None of them
           is your file, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
           good sign rather than proof: for a full review, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source

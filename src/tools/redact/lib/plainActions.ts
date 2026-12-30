@@ -44,8 +44,8 @@ export type PlainAction =
   /** The question to someone about to leave (lib/leaving/leaving.ts) came up, was answered, was closed. */
   | { action: 'see_question' | 'close_question' }
   | { action: 'answer_question'; answer: LeavingAnswer }
-  /** The words themselves never go with this: they are sent on their own, tied to nobody (sendWords.ts). */
-  | { action: 'open_feedback' | 'send_words' }
+  /** Nothing is said of words sent: they go on their own, tied to nobody (sendWords.ts). */
+  | { action: 'open_feedback' }
   | { action: 'hide_page' | 'show_page' };
 
 function marksOf(elements: readonly RedactElement[]): Marks {

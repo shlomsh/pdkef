@@ -184,6 +184,19 @@ describe('RedactWorkspaceToolbar wiring', () => {
     });
   });
 
+  it('Feedback opens over the Saved message, waits for a save, and is not there on touch', () => {
+    const feedback = () => q<HTMLButtonElement>('[data-optional-control="feedback"]');
+    mount({ finish: makeFinish({ finishFacts: facts({ phase: 'saved' }), showStrip: true }) });
+    click(feedback()!);
+    expect(q('[data-redact-leaving="feedback"] textarea')).not.toBeNull();
+    act(() => render(null, root));
+    mount({ finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }), showSaving: true }) });
+    expect(feedback()!.disabled).toBe(true);
+    act(() => render(null, root));
+    mount({ coarse: true });
+    expect(feedback()).toBeNull();
+  });
+
   describe('tool set', () => {
     it('arms a tool from the button, announces it, locks it on double click, and is told about a brush', () => {
       mount({ patch: (state) => ({ ...state, tool: { ...state.tool, brush: { mode: 'brush', size: 12 } } }) });

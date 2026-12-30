@@ -87,7 +87,7 @@ Both ids are one-way hashes. The browser makes a random 128-bit secret, keeps it
 | `no_file` | `why`: `check`, `closed`, `error`, `unreadable` or `edited` |
 | `see_question`, `close_question` | the question to someone about to leave came up, or was closed unanswered |
 | `answer_question` | `answer`: `looking`, `did_not_work`, `need_else`, `later` or `got_it` |
-| `open_feedback`, `send_words` | the toolbar's Feedback was pressed; words were sent (never what they say) |
+| `open_feedback` | the toolbar's Feedback was pressed; that words were sent is not said here |
 | `hide_page`, `show_page` | |
 
 - One thing done is one event however many marks it makes: a Find that covers 40 words is one `add` with `count` 40.
@@ -99,7 +99,7 @@ Both ids are one-way hashes. The browser makes a random 128-bit secret, keeps it
 
 ## Words sent from inside Redact
 
-After "It didn't work", or from the toolbar's Feedback, a person can write a few words. Pressing Send hands them to `/api/report` as `tool_words`, `{tool, words}`, up to 500 characters and nothing else: no id, visit or file, so they can't be joined to `tool_action`, and they never go to the analytics address. The server keeps the tool, the words and the day in the list `words:entries` (the latest 10,000), under the same daily caps as ratings. `npm run ratings:read` prints them; they are never shown on the site. The question itself comes once per browser (`src/tools/redact/lib/leaving/leaving.ts`), a mark in the browser's own storage.
+After "It didn't work", or from the toolbar's Feedback, a person can write a few words. Pressing Send hands them to `/api/report` as `tool_words`, `{tool, words}`, up to 500 characters and nothing else: no id, visit or file. They never go to the analytics address, and no event says that they were sent. The server keeps the tool, the words and the day in the list `words:entries` (the latest 10,000), under the same daily caps as ratings. `npm run ratings:read` prints them; they are never shown on the site. The question itself comes once per browser (`src/tools/redact/lib/leaving/leaving.ts`), a mark in the browser's own storage.
 
 ## Star ratings
 

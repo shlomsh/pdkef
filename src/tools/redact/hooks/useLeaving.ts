@@ -14,21 +14,20 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 export const QUIET_MS = 4000;
 /** @testSeam */
 export const THANKS_MS = 2500;
-const BUSY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+const BUSY_EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchmove'] as const;
 
 type LeavingStep = 'question' | 'went_wrong' | 'feedback' | 'thanks';
 
 /**
  * Asks someone who seems about to leave how it went: a while after the last mark was taken away, or with a mouse when it heads
- * out of the top of the page with marks made and no copy. Once per browser, never in the practice letter, and never after a
- * copy was taken in this visit (`taken`). Picking a tool answers it as well: the person goes on, and it leaves. The toolbar's
- * Feedback opens the same box for words.
+ * out of the top of the page with marks made and no copy. Once per browser, never in the practice letter just opened, and never after a
+ * copy was made in this visit. Picking a tool answers it as well: the person goes on, and it leaves. The toolbar's Feedback
+ * opens the same box for words.
  */
-export default function useLeaving({ state, dispatch, setAnnouncement, taken }: {
+export default function useLeaving({ state, dispatch, setAnnouncement }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
-  taken: boolean;
 }) {
   const t = useRedactMessages().leaving;
   const coarse = useCoarsePointer();
@@ -37,14 +36,24 @@ export default function useLeaving({ state, dispatch, setAnnouncement, taken }: 
   const [problem, setProblem] = useState<'unclear' | 'failed' | null>(null);
   const { file } = state.document;
   const marks = state.edits.elements.length;
-  const free = mayAsk(state) && !taken && step === null;
+  const copied = useRef(false);
+  if (state.save.at === 'saved') copied.current = true;
+  const free = mayAsk(state) && !copied.current && step === null;
   const note = (did: PlainAction) => dispatch({ type: 'NOTED', did });
 
-  const ask = () => {
-    if (acceptedSource() === 'practice' || !claimAsk()) return;
+  /** What had the keyboard before the strip took it. */
+  const opener = useRef<Element | null>(null);
+  const giveBack = () => { if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus({ preventScroll: true }); };
+
+  /** False when nobody would see it now: a file picker, a dialog or another window is in front. */
+  const ask = (): boolean => {
+    if (!document.hasFocus() || document.querySelector('dialog[open]')) return false;
+    if (acceptedSource() === 'practice' || !claimAsk()) return true;
+    opener.current = document.activeElement;
     setStep('question');
     setAnnouncement(t.title);
     note({ action: 'see_question' });
+    return true;
   };
 
   /** The file whose last mark was taken away, until it has one again. */
@@ -57,7 +66,7 @@ export default function useLeaving({ state, dispatch, setAnnouncement, taken }: 
     else if (before.marks > 0) emptied.current = file;
     if (!free || !emptied.current) return undefined;
     const listening = new AbortController();
-    const wait = () => setTimeout(ask, QUIET_MS);
+    const wait = (): ReturnType<typeof setTimeout> => setTimeout(() => { if (!ask()) timer = wait(); }, QUIET_MS);
     let timer = wait();
     const again = () => { clearTimeout(timer); timer = wait(); };
     for (const type of BUSY_EVENTS) window.addEventListener(type, again, { capture: true, passive: true, signal: listening.signal });
@@ -74,16 +83,16 @@ export default function useLeaving({ state, dispatch, setAnnouncement, taken }: 
   }, [heading]);
 
   useEffect(() => { setStep(null); setWords(''); setProblem(null); }, [file]);
-  // Going on with the work, or a save, puts the question away. Words being written stay.
+  // Going on with the work, or a save, puts it away. Words being written stay.
   const goesOn = !mayAsk(state);
-  useEffect(() => { if (goesOn) setStep((now) => (now === 'question' ? null : now)); }, [goesOn]);
+  useEffect(() => { if (goesOn) setStep((now) => (now === 'thanks' || words.trim() ? now : null)); }, [goesOn]);
   useEffect(() => {
     if (step !== 'thanks') return undefined;
     const timer = setTimeout(() => setStep(null), THANKS_MS);
     return () => clearTimeout(timer);
   }, [step]);
 
-  const thank = () => { setStep('thanks'); setAnnouncement(t.thanks); };
+  const thank = () => { setStep('thanks'); setAnnouncement(t.thanks); giveBack(); };
   return {
     step,
     words,
@@ -97,14 +106,15 @@ export default function useLeaving({ state, dispatch, setAnnouncement, taken }: 
     send: () => {
       const sent = sendWords(words);
       if (sent !== 'sent') { setProblem(sent); return; }
-      note({ action: 'send_words' });
+      claimAsk(); // whoever wrote is not asked as well
       setWords('');
       thank();
     },
-    openFeedback: () => { note({ action: 'open_feedback' }); setStep('feedback'); },
+    openFeedback: () => { opener.current = document.activeElement; note({ action: 'open_feedback' }); setStep('feedback'); },
     close: () => {
       if (step === 'question') note({ action: 'close_question' });
       setStep(null);
+      giveBack();
     },
   };
 }

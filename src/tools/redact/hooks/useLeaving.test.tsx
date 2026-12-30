@@ -20,7 +20,6 @@ let recorder: BeaconRecorder;
 let state: RedactState;
 let dispatch: (action: RedactAction) => void;
 let leaving: Leaving;
-let taken: boolean;
 let noted: string[];
 
 const step = (...steps: RedactAction[]) => act(() => { for (const one of steps) dispatch(one); });
@@ -35,7 +34,7 @@ const mouseOut = (at: MouseEventInit) => act(() => { document.documentElement.di
 const button = (label: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === label)!;
 const press = (label: string) => act(() => button(label).click());
 const type = (words: string) => act(() => {
-  const area = root.querySelector('textarea')!;
+  const area = root.querySelector<HTMLTextAreaElement>('textarea')!;
   area.value = words;
   area.dispatchEvent(new Event('input', { bubbles: true }));
 });
@@ -43,9 +42,9 @@ const type = (words: string) => act(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  act(() => document.body.focus());
   setReportingEnabledForTests(true);
   recorder = installBeaconRecorder();
-  taken = false;
   noted = [];
   root = document.createElement('div');
   document.body.append(root);
@@ -56,7 +55,7 @@ beforeEach(() => {
       if (action.type === 'NOTED') noted.push('answer' in action.did ? `${action.did.action} ${action.did.answer}` : action.did.action);
       kit.dispatch(action);
     };
-    leaving = useLeaving({ state, dispatch, setAnnouncement: () => {}, taken });
+    leaving = useLeaving({ state, dispatch, setAnnouncement: () => {} });
     return <LeavingStrip leaving={leaving} />;
   }
   act(() => render(<Probe />, root));
@@ -119,7 +118,11 @@ describe('the question to someone about to leave', () => {
     open([box('a')]);
     mouseOut({ clientY: -1 });
     expect(leaving.step).toBeNull();
-    taken = true;
+    setScreen({ pointer: 'fine', hover: 'hover' });
+    step({ type: 'EXPORT_STARTED', announcement: '' }, { type: 'EXPORT_MADE', copy: { blob: new Blob(['c']), name: 'c.pdf' } } as RedactAction, { type: 'EXPORT_DELIVERED', announcement: '' });
+    step({ type: 'EDIT_COMMITTED', edit: { kind: 'add', additions: [box('b')] }, entry: null } as unknown as RedactAction);
+    mouseOut({ clientY: -1 });
+    expect(leaving.step).toBeNull();
     emptyIt();
     pass(QUIET_MS * 2);
     expect(leaving.step).toBeNull();
@@ -129,6 +132,45 @@ describe('the question to someone about to leave', () => {
     open([box('a')]);
     mouseOut({ clientY: -1 });
     step({ type: 'TOOL_ARMED', tool: 'blur', locked: false });
+    expect(leaving.step).toBeNull();
+  });
+
+  it('waits while a dialog or a file picker is in front, and does not use up the one ask', () => {
+    open([box('a')]);
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.setAttribute('open', '');
+    emptyIt();
+    pass(QUIET_MS * 2);
+    expect(leaving.step).toBeNull();
+    expect(localStorage.getItem(ASKED_KEY)).toBeNull();
+    dialog.remove();
+    pass(QUIET_MS);
+    expect(leaving.step).toBe('question');
+  });
+
+  it('puts an empty box for words away when a tool is picked, and keeps one with words', () => {
+    open([box('a')]);
+    act(() => leaving.openFeedback());
+    step({ type: 'TOOL_ARMED', tool: 'blur', locked: false });
+    expect(leaving.step).toBeNull();
+    step({ type: 'TOOL_DISARMED' });
+    act(() => leaving.openFeedback());
+    type('too light');
+    step({ type: 'TOOL_ARMED', tool: 'blur', locked: false });
+    expect(leaving.step).toBe('feedback');
+  });
+
+  it('is not asked of someone who already wrote, and gives the keyboard back to the button', () => {
+    open([box('a')]);
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    act(() => leaving.openFeedback());
+    type('too light');
+    press(t.send);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+    pass(THANKS_MS);
+    mouseOut({ clientY: -1 });
     expect(leaving.step).toBeNull();
   });
 
@@ -148,7 +190,7 @@ describe('the question to someone about to leave', () => {
     press(t.answers.did_not_work);
     type('  I could not move the box ');
     press(t.send);
-    expect(noted).toEqual(['see_question', 'answer_question did_not_work', 'send_words']);
+    expect(noted).toEqual(['see_question', 'answer_question did_not_work']);
     const sent = (await recorder.bodies()).map((body) => (typeof body === 'string' ? JSON.parse(body) : body));
     expect(sent).toEqual([{ name: 'tool_words', properties: { tool: 'redact', words: 'I could not move the box' } }]);
     expect(leaving.step).toBe('thanks');
@@ -165,7 +207,7 @@ describe('the question to someone about to leave', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     press(t.send);
     expect(leaving.problem).toBe('failed');
-    expect(root.querySelector('textarea')!.value).toBe('the blur is too light');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('the blur is too light');
     vi.restoreAllMocks();
   });
 });

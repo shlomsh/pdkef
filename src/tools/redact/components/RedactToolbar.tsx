@@ -137,8 +137,8 @@ interface RedactToolbarProps {
     active?: boolean;
     onChange?: (on: boolean) => void;
   };
-  /** Opens the box for a few words. */
-  onFeedback?: () => void;
+  /** Opens the box for a few words; null while something else needs its place. */
+  onFeedback?: (() => void) | null;
 }
 
 /** On a file saved only as pictures Delete has nothing to offer: the status line says so where it would say what to click. */
@@ -355,7 +355,7 @@ export default function RedactToolbar({
           </svg>
           <span className={styles.label}>{shellText.replaceShort}</span>
         </button>
-        {onFeedback && <FeedbackButton onClick={onFeedback} />}
+        {onFeedback !== undefined && !coarsePointer && <FeedbackButton onClick={onFeedback} />}
 
         <EditorExportActions
           variant="toolbar" lang={editorText.lang} dir={editorText.dir} keepDownloadOnPhone
