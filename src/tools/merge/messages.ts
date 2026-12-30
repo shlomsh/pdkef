@@ -66,8 +66,9 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   protectedUnlockIt: string;
   protectedHandoffFailed: string;
   errorNotMerged: string;
-  /** On Download, when a merge stopped and no one file is to blame. */
-  mergeStopped: string;
+  /** On Download, when nothing is merged and no one file is to blame. */
+  notMergedYet: string;
+  tryAgain: string;
   /* GRID-03: the Undo / Redo pair in the document header. */
   undo: string;
   redo: string;
@@ -235,7 +236,8 @@ export const englishMergeMessages: MergeMessages = {
   savedLabel: 'Saved',
   downloadAgain: 'download again',
   buildFailed: 'Fix the file above to merge',
-  mergeStopped: 'The merge stopped',
+  notMergedYet: 'Not merged yet',
+  tryAgain: 'Try again',
   allSkipped: 'Every page is skipped',
   dropAnywhereNote: 'Drop anywhere, or paste',
   emptyHeading: 'Drop PDFs or photos here, or paste',
@@ -350,7 +352,8 @@ export const hebrewMergeMessages: MergeMessages = {
   savedLabel: 'נשמר',
   downloadAgain: 'הורדה שוב',
   buildFailed: 'תקנו את הקובץ למעלה כדי לאחד',
-  mergeStopped: 'האיחוד נעצר',
+  notMergedYet: 'הקבצים עוד לא אוחדו',
+  tryAgain: 'נסו שוב',
   allSkipped: 'כל העמודים נסתרים',
   dropAnywhereNote: 'אפשר לגרור לכל מקום, או להדביק',
   emptyHeading: 'גררו לכאן קבצי PDF או תמונות, או הדביקו אותם',

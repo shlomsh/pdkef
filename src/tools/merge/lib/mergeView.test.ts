@@ -21,6 +21,14 @@ describe('failedFileOf', () => {
     const err = new MergeFileError('x', { fileIndex: 1, reason: 'encrypted' });
     expect(failedFileOf(entries, err)).toEqual({ failedEntry: entries[1], failedReason: 'encrypted' });
   });
+  it('blames no file there was no memory left for (PDK-163)', () => {
+    const starved = entry(0, 'unreadable', '0.pdf', { outOfMemory: true });
+    const err = new MergeFileError('x', { fileIndex: 0, reason: 'unreadable', cause: new RangeError('Array buffer allocation failed') });
+    expect(failedFileOf([starved, entry(1)], null).failedEntry).toBeNull();
+    expect(failedFileOf([entry(0), entry(1)], err).failedEntry).toBeNull();
+    const bad = entry(1, 'unreadable');
+    expect(failedFileOf([starved, bad], null).failedEntry).toBe(bad);
+  });
   it('ignores an error that is not a file error', () => {
     expect(failedFileOf([entry(0)], new Error('x')).failedEntry).toBeNull();
   });

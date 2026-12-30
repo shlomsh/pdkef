@@ -50,7 +50,7 @@ export default function MergeRailContent({
             data-id={entry.id}
             data-file-id={entry.id}
             data-link-row
-            data-error={entry.error === 'unreadable' || entry.error === 'moved' ? entry.error : undefined}
+            data-error={(entry.error === 'unreadable' && !entry.outOfMemory) || entry.error === 'moved' ? entry.error : undefined}
             data-locked={entry.error === 'encrypted' ? '' : undefined}
             onClick={() => onRowClick(entry.id)}
           >

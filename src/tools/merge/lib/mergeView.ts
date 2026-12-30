@@ -17,8 +17,9 @@ export interface FailedFile {
 // MERGE-04: which file failed, and why. Inspection catches most cases
 // before a merge is attempted; mergePdfs's MergeFileError is the second line.
 export function failedFileOf(entries: FileEntry[], preparedError: Error | null): FailedFile {
-  const failedEntry = entries.find((e) => e.error)
-    ?? (preparedError instanceof MergeFileError ? entries[preparedError.fileIndex] ?? null : null);
+  // A file there was no memory left for is not a bad one: shortageLineOf speaks for it.
+  const failedEntry = entries.find((e) => e.error && !e.outOfMemory)
+    ?? (preparedError instanceof MergeFileError && !isOutOfMemory(reportableCause(preparedError)) ? entries[preparedError.fileIndex] ?? null : null);
   const failedReason = failedEntry
     ? (failedEntry.offline ? 'offline' as const : failedEntry.error ?? (preparedError instanceof MergeFileError ? preparedError.reason : 'unreadable'))
     : null;

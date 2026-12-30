@@ -53,12 +53,13 @@ export interface MergeWorkspaceProps extends FailedFile {
   lockedView: boolean;
   needsUnlock: ComponentProps<typeof MergeNotices>['needsUnlock'];
   probeSettled: boolean;
-  /** PDK-163: the line shown alone when the device ran out of memory. */
+  /** PDK-163: the line shown when the device ran out of memory. */
   shortage: string | null;
   otherError: boolean;
   unlockHref: string;
   draftStatusLabel: string | null;
   onRemove: (id: number) => void;
+  onTryAgain: () => void;
   onRowKeyDown: (event: KeyboardEvent, id: number) => void;
   onRowClick: (id: number) => void;
   onSortChange: (value: string) => void;
@@ -172,6 +173,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
             otherError={p.otherError}
             unlockHref={p.unlockHref}
             onRemove={p.onRemove}
+            onTryAgain={p.onTryAgain}
             t={t}
             offlineNotReady={sm.offlineNotReady}
           />

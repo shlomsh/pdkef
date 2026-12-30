@@ -15,19 +15,20 @@ interface MergeNoticesProps {
   probeSettled: boolean;
   failedEntry: FileEntry | null;
   failedReason: 'encrypted' | 'unreadable' | 'moved' | 'offline' | null;
-  /** PDK-163: the device ran out of memory, so no file is to blame: this line is shown alone. */
+  /** PDK-163: the device ran out of memory, so no file is to blame. */
   shortage: string | null;
   otherError: boolean;
   unlockHref: string;
   onRemove: (id: number) => void;
+  /** After a shortage: reads the files that did not fit again, or merges again. */
+  onTryAgain: () => void;
   t: MergeMessages;
   /** MEM-44: shown alone when the PDF engine could not be fetched offline. */
   offlineNotReady: string;
 }
 
 /** What replaces or precedes the page grid when a file cannot take part. */
-export default function MergeNotices({ needsUnlock, probeSettled, failedEntry: failed, failedReason, shortage, otherError, unlockHref, onRemove, t, offlineNotReady }: MergeNoticesProps) {
-  const failedEntry = shortage ? null : failed;
+export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, failedReason, shortage, otherError, unlockHref, onRemove, onTryAgain, t, offlineNotReady }: MergeNoticesProps) {
   return (
     <>
       {needsUnlock && (
@@ -90,7 +91,17 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry: f
         <ErrorMessage title="">{offlineNotReady}</ErrorMessage>
       )}
 
-      {!needsUnlock && (shortage || otherError) && <ErrorMessage>{shortage ?? t.errorNotMerged}</ErrorMessage>}
+      {!needsUnlock && shortage && (
+        <ErrorMessage>
+          {shortage}
+          {' '}
+          <button type="button" class={pdfToolStyles['quiet-link']} onClick={onTryAgain}>
+            {t.tryAgain}
+          </button>
+        </ErrorMessage>
+      )}
+
+      {!needsUnlock && !shortage && otherError && <ErrorMessage>{t.errorNotMerged}</ErrorMessage>}
     </>
   );
 }
