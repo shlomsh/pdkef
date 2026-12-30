@@ -9,7 +9,7 @@ import { rasterizePageToJpeg, RASTER_JPEG_QUALITY } from '/src/editor/adapters/p
 import { renderPageToCanvas } from '/src/lib/pdf/renderPage.js';
 import { redactPageContent as loose, Fallback as LooseFallback } from './engine.js';
 import { redactPageContent, Fallback } from './strict.js';
-import { glyphsOn, hiddenText, coveredText, judge } from './gates.js';
+import { glyphsOn, hiddenText, judge } from './gates.js';
 import { strokeInPixels } from '/src/editor/model/strokeGeometry.ts';
 
 const open = async (bytes) => { const pdfjs = await getPdfjs(); return pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL }).promise; };
@@ -72,11 +72,19 @@ async function trialSave(bytes, elements, t, opts = {}) {
         catch (e) { refuse(e instanceof Fallback || e instanceof LooseFallback ? e.message : `CRASH ${e.message}`); }
         lap('remove');
       }
-      if (plan && !opts.loose && !before.has(i)) { before.set(i, await glyphsOn(page, false)); lap('letters'); }
+      if (plan && !opts.loose && !before.has(i)) { before.set(i, await glyphsOn(page, false).catch(() => null)); lap('letters'); }
       const cuts = [];
       const picture = await rasterizePageToJpeg(page, { paint: async (c, v, cv) => {
         lap('draw');
-        if (plan && !opts.loose) { const why = before.get(i) ? hiddenText(before.get(i), v, cv, plan.marks) ?? await coveredText(page, plan.under, v, cv) : 'page could not be read'; if (why) refuse(why); lap('hidden'); }
+        if (plan && !opts.loose) {
+          const found = before.get(i) ? await hiddenText(page, before.get(i), v, cv, plan.marks) : 'page could not be read';
+          if (typeof found === 'string') refuse(found);
+          else if (found.length) { // take them out as well, and hold the saved page to that
+            const gone = new Set(found); before.set(i, before.get(i).filter((g) => !gone.has(g))); stats.unseen = (stats.unseen ?? 0) + found.length; const [x0, y0, x1, y1] = page.view;
+            try { plan = redactPageContent(doc, lib, plan.marks, { x0, y0, x1, y1 }, { ...opts, unseen: found.map((g) => [g.matrix[4], g.matrix[5], g.unicode]) }); } catch (e) { refuse(e instanceof Fallback ? e.message : `CRASH ${e.message}`); }
+          }
+          lap('hidden');
+        }
         await paintBoxes(c, v, cv, els); lap('paint'); if (!plan) return;
         for (const p of plan.patches) {
           const a = v.convertToViewportPoint(p.x0, p.y0), b = v.convertToViewportPoint(p.x1, p.y1);

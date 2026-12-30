@@ -1,0 +1,52 @@
+%PDF-1.3
+%¿÷¢þ
+1 0 obj
+<< /AcroForm << /Fields [ 2 0 R ] >> /Pages 3 0 R /Type /Catalog >>
+endobj
+2 0 obj
+<< /FT /Tx /Kids [ 4 0 R ] /T (top) /V (ZQXSECRET) >>
+endobj
+3 0 obj
+<< /Count 1 /Kids [ 5 0 R ] /Type /Pages >>
+endobj
+4 0 obj
+<< /Kids [ 6 0 R ] /Parent 2 0 R /T (mid) >>
+endobj
+5 0 obj
+<< /Annots [ 6 0 R ] /Contents 7 0 R /MediaBox [ 0 0 612 792 ] /Parent 3 0 R /Resources << /Font << /F1 8 0 R >> >> /Type /Page >>
+endobj
+6 0 obj
+<< /AP << /N 9 0 R >> /F 4 /Parent 4 0 R /Rect [ 103 693 250 712 ] /Subtype /Widget /Type /Annot >>
+endobj
+7 0 obj
+<< /Length 79 >>
+stream
+BT /F1 12 Tf 72 740 Td (Kept heading line) Tj 0 -90 Td (Kept text below) Tj ET
+
+endstream
+endobj
+8 0 obj
+<< /BaseFont /Helvetica /Encoding /WinAnsiEncoding /Subtype /Type1 /Type /Font >>
+endobj
+9 0 obj
+<< /BBox [ 0 0 147 19 ] /Resources << /Font << /F1 8 0 R >> >> /Subtype /Form /Type /XObject /Length 49 >>
+stream
+/Tx BMC BT /F1 12 Tf 2 5 Td (ZQXSECRET) Tj ET EMC
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000098 00000 n 
+0000000167 00000 n 
+0000000226 00000 n 
+0000000286 00000 n 
+0000000432 00000 n 
+0000000547 00000 n 
+0000000676 00000 n 
+0000000773 00000 n 
+trailer << /Root 1 0 R /Size 10 /ID [<9f7ae126f56fddee61425522c6d9af88><9f7ae126f56fddee61425522c6d9af88>] >>
+startxref
+962
+%%EOF

@@ -85,7 +85,7 @@ mk('clip-text',b'q BT 7 Tr /F1 12 Tf 105 700 Td (ZQXSECRET) Tj ET 0 0 612 792 re
 mk('escaped',b'BT /F1 12 Tf 105 700 Td (Z\\121X\\\nSEC\\122ET) Tj ET')
 mk('partly-under',b'BT /F1 12 Tf 60 700 Td (aaaaaaZQXSECRET) Tj ET')
 # pictures and drawings
-def im(p): s=p.make_stream(b'ZQXSECRET'*9); s.Type=Name.XObject; s.Subtype=Name.Image; s.Width=9; s.Height=9; s.BitsPerComponent=8; s.ColorSpace=Name.DeviceGray; return s
+def im(p,word=b'ZQXSECRET'): s=p.make_stream(word*9); s.Type=Name.XObject; s.Subtype=Name.Image; s.Width=9; s.Height=9; s.BitsPerComponent=8; s.ColorSpace=Name.DeviceGray; return s
 def imform(p,F):
     y=p.make_stream(b'q 100 0 0 14 5 0 cm /Im1 Do Q'); y.Type=Name.XObject; y.Subtype=Name.Form; y.BBox=Array([0,0,200,20]); y.Resources=Dictionary(XObject=Dictionary(Im1=im(p))); return {'/XObject':Dictionary(Y=y)}
 mk('image-in-form',b'q 1 0 0 1 100 695 cm /Y Do Q',imform)
@@ -141,7 +141,7 @@ mk('hidden-clear',H(b'/G1 gs BT /F1 12 Tf 72 500 Td (QKHIDDEN) Tj ET'),lambda p,
 mk('hidden-off-page',H(b'BT /F1 12 Tf 700 500 Td (QKHIDDEN) Tj ET'))
 mk('hidden-clipped',H(b'q 10 10 20 20 re W n BT /F1 12 Tf 72 500 Td (QKHIDDEN) Tj ET Q'))
 mk('hidden-tiny',H(b'BT /F1 .01 Tf 72 500 Td (QKHIDDEN) Tj ET'))
-mk('hidden-under-image',H(b'BT /F1 12 Tf 72 500 Td (QKHIDDEN) Tj ET q 120 0 0 30 65 490 cm /Im1 Do Q'),lambda p,F:{'/XObject':Dictionary(Im1=im(p))})
+mk('hidden-under-image',H(b'BT /F1 12 Tf 72 500 Td (QKHIDDEN) Tj ET q 120 0 0 30 65 490 cm /Im1 Do Q'),lambda p,F:{'/XObject':Dictionary(Im1=im(p,b'123456789'))})
 def layer(p,F):
     g=p.make_indirect(Dictionary(Type=Name.OCG,Name=String('L'))); p.Root.OCProperties=Dictionary(OCGs=Array([g]),D=Dictionary(OFF=Array([g]))); return {'/Properties':Dictionary(L1=g)}
 mk('hidden-layer',H(b'/OC /L1 BDC BT /F1 12 Tf 72 500 Td (QKHIDDEN) Tj ET EMC'),layer)

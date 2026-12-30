@@ -10,6 +10,9 @@ import * as TS from '#editor/adapters/pdf/textState.js';
 /** The run's start moved along its line to the picture's own pixel grid, so the gap a mark leaves says no more than today. */
 const snap = (tm, ctm, alongX) => { const [x, y] = applyMatrix(ctm, tm[4], tm[5]); const q = (v) => Math.round(v / GRID) * GRID; const inv = invert(ctm); const [a, b] = applyMatrix(inv, alongX ? q(x) : x, alongX ? y : q(y)); return [tm[0], tm[1], tm[2], tm[3], a, b]; };
 
+/** Does a tag say nothing its own letters don't? Any order (right to left) or shape (joined Arabic, ligatures, Thai vowels in two parts). */
+const same = (letters, says) => { const k = (t) => [...t.normalize('NFKD').replace(/[\s\p{Cf}]/gu, '')]; const left = k(letters); const ok = k(says).every((c) => { if (c === '\uFFFD') return true; /* "unknown" gives nothing away */ const i = left.indexOf(c); if (i < 0) return false; left.splice(i, 1); return true; }); if (window.WHY && !ok) console.log('WHY tag', JSON.stringify([letters, says])); return ok; };
+
 export class Fallback extends Error {}
 const no = (why) => { throw new Fallback(why); };
 const N = PDFName.of;
@@ -34,12 +37,10 @@ const STD = /^(Helvetica|Times|Courier|Symbol|ZapfDingbats|Arial|TimesNewRoman|C
 const ARITY = { q: 0, Q: 0, cm: 6, w: 1, J: 1, j: 1, M: 1, d: 2, i: 1, ri: 1, gs: 1, m: 2, l: 2, c: 6, v: 4, y: 4, h: 0, re: 4, S: 0, s: 0, f: 0, F: 0, 'f*': 0, B: 0, 'B*': 0, b: 0, 'b*': 0, n: 0, W: 0, 'W*': 0, BT: 0, ET: 0, Tc: 1, Tw: 1, Tz: 1, TL: 1, Tf: 2, Tr: 1, Ts: 1, Td: 2, TD: 2, Tm: 6, 'T*': 0, Tj: 1, TJ: 1, "'": 1, '"': 3, Do: 1, sh: 1 };
 const GRID = 0.4; // points: one pixel of today's page picture
 
-export function redactPageContent(doc, page, marks, pageBox, { shapes = true } = {}) {
+export function redactPageContent(doc, page, marks, pageBox, { shapes = true, unseen = [] } = {}) {
+  const drop = new Set(unseen.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`)); // letters nobody can see, found by gates.js: they go too
+  const isUnseen = (x, y, t) => { if (!drop.size) return false; for (let i = -1; i <= 1; i += 1) for (let j = -1; j <= 1; j += 1) if (drop.has(`${Math.round(x) + i},${Math.round(y) + j}`) && unseen.some((u) => Math.hypot(u[0] - x, u[1] - y) < 0.1 && (t === undefined || t === u[2]))) return true; return false; };
   if (page.node.has(N('UserUnit'))) no('page with its own unit');
-  const kept = [];          // letters that stay, in drawing order. One with something drawn over it later is `under`:
-  // the caller looks whether it can still be seen (a clear tint) and turns the page down when it can't (an old black bar)
-  const probe = document.createElement('canvas').getContext('2d');
-  const over = (b, d, rule) => { let shape = null; for (const k of kept) if (!k.space && k.b.x0 >= b.x0 && k.b.x1 <= b.x1 && k.b.y0 >= b.y0 && k.b.y1 <= b.y1 && (!d || probe.isPointInPath((shape ??= new Path2D(d)), (k.b.x0 + k.b.x1) / 2, (k.b.y0 + k.b.y1) / 2, rule))) k.under = true; };
   const ctx = doc.context;
   const stats = { glyphs: 0, images: 0, paths: 0, shapesCut: 0, forms: 0, annots: 0 };
   const patches = [];
@@ -69,9 +70,9 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
   function run(bytes, resources, base, baseClip, depth, xobjOut) {
     // Twice when a text tag (/ActualText) is there: the first pass learns which tagged words a mark touches.
     if (!new TextDecoder('latin1').decode(bytes).includes('ActualText')) return walk(bytes, resources, base, baseClip, depth, xobjOut, null);
-    const saved = { stats: { ...stats }, n: patches.length, k: kept.length }; const seen = { tags: [] };
-    walk(bytes, resources, base, baseClip, depth, new Map(), seen); Object.assign(stats, saved.stats); patches.length = saved.n; kept.length = saved.k;
-    return walk(bytes, resources, base, baseClip, depth, xobjOut, { keep: seen.tags.map((t) => !t.hit && t.n > 0 && t.len <= 3 * t.n + 2) });
+    const saved = { stats: { ...stats }, n: patches.length }; const seen = { tags: [] };
+    walk(bytes, resources, base, baseClip, depth, new Map(), seen); Object.assign(stats, saved.stats); patches.length = saved.n;
+    return walk(bytes, resources, base, baseClip, depth, xobjOut, { keep: seen.tags.map((t) => !t.hit && t.n > 0 && same(t.text, t.says)) });
   }
   function walk(bytes, resources, base, baseClip, depth, xobjOut, tagInfo) {
     let tagN = 0; const openTags = [];
@@ -128,16 +129,14 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
           const xa = inset * ux, xb = (w - inset) * ux, ya = y0 * vx, yb = y1 * vx, xc = inset * uy, xd = (w - inset) * uy, yc = y0 * vy, yd = y1 * vy;
           const b = { x0: ox + Math.min(xa, xb) + Math.min(ya, yb), x1: ox + Math.max(xa, xb) + Math.max(ya, yb), y0: oy + Math.min(xc, xd) + Math.min(yc, yd), y1: oy + Math.max(xc, xd) + Math.max(yc, yd) };
           any = true;
-          if (ghost || !hit(b, pageBox)) { dropped += 1; cur = null; onRemove(); stats.ghosts = (stats.ghosts ?? 0) + 1; } else if (touched(b)) {
+          if (ghost || !hit(b, pageBox) || isUnseen(ox + ts.rise * vx, oy + ts.rise * vy, ts.font.toUnicode.get(code))) { dropped += 1; cur = null; onRemove(); stats.ghosts = (stats.ghosts ?? 0) + 1; } else if (touched(b)) {
             if (info.type3) no('covered letter in a drawn font');
             dropped += 1; cur = null;
             const m = mul(g.ts.tm, g.ctm); const full = box([[0, -0.3 * ts.fontSize + ts.rise], [w, -0.3 * ts.fontSize + ts.rise], [0, ts.fontSize + ts.rise], [w, ts.fontSize + ts.rise]].map(([x, y]) => applyMatrix(m, x, y)));
             if (g.tr !== 3) remove('glyphs', full, g.clip); else { stats.glyphs += 1; onRemove(); }
           } else {
             const blank = w <= 0 || (info.simple && code === 32) || /^\s+$/.test(ts.font.toUnicode.get(code) ?? 'x');
-            for (const t of openTags) t.n += 1;
-            for (const k of kept) if (k.under && !k.space && hit(k.b, b) && !blank) { if (k.code === code && k.font === ts.font && Math.abs(k.b.x0 - b.x0) + Math.abs(k.b.y0 - b.y0) < 0.5) k.space = true; else { window.WHY && console.log('WHY drawn-over', JSON.stringify([k.t, k.b, ts.font.toUnicode.get(code), b])); no('text drawn over covered text'); } } // the same letter again hides nothing
-            kept.push({ code, font: ts.font, t: ts.font.toUnicode.get(code) ?? String.fromCharCode(code), b, space: blank });
+            for (const t of openTags) { t.n += 1; t.text += ts.font.toUnicode.get(code) ?? (info.simple ? String.fromCharCode(code) : '\uFFFF'); }
             if (!cur) { cur = { tm: g.ts.tm, items: [] }; runs.push(cur); }
             const piece = item.str.subarray(i * w2, i * w2 + w2); const last = cur.items.at(-1);
             if (last?.codes) { for (const c of piece) last.codes.push(c); } else cur.items.push({ codes: Array.from(piece) });
@@ -174,7 +173,6 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
       const pathBytes = src(p.start, p.end); if (window.WHY) window.lastPath = op + ' ' + p.simple + ' fp' + g.fp + ' sp' + g.sp + ' d' + g.dash + ' axis' + axis(g.ctm) + ' ' + new TextDecoder().decode(pathBytes).slice(0, 160).replace(/\s+/g, ' ');
       const all = p.pts.length ? grow(box(p.pts), Math.max(half, 0.01)) : null;
       if ((fill || stroke) && all) {
-        if (fill) over(cut(all, g.clip), p.subs.length === 1 && p.subs[0].rect && axis(g.ctm) ? null : p.d.join(''), op.includes('*') ? 'evenodd' : 'nonzero');
         if (!touched(all)) { paintOp(); put(pathBytes); put(op); }
         else {
           const simple = p.simple && axis(g.ctm) && !(fill && g.fp) && !(stroke && (g.sp || g.dash)) && !(fill && p.subs.some((s) => !s.rect));
@@ -225,7 +223,8 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
     for (const t of tokenize(bytes)) {
       if (t.type === 'inlineimage') {
         const b0 = transformedUnitBox(g.ctm); const b = { x0: b0.x, y0: b0.y, x1: b0.x + b0.width, y1: b0.y + b0.height };
-        over(cut(b, g.clip)); if (touched(b)) { changed = true; remove('images', b, g.clip); } else { paintOp(); put(src(t.start, t.end)); }
+        if (touched(b)) { changed = true; remove('images', b, g.clip); } else { paintOp(); put(src(t.start, t.end)); }
+        { const d = src(t.start, t.end); for (let i = 1; i + 2 < d.length; i += 1) if (d[i] === 69 && d[i + 1] === 73 && i + 3 < d.length) no('image with an unclear end'); } // readers differ on which "EI" ends it
         ops = []; continue;
       }
       if (t.type !== 'operator') { ops.push(t); continue; }
@@ -259,14 +258,14 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
         case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': case 'S': case 's': case 'n':
           if (path) for (const s of path.subs) if (!s.rect && (s.poly.length === 4 || (s.poly.length === 5 && String(s.poly[0]) === String(s.poly[4])))) { const b = box(s.poly); if (s.poly.slice(0, 4).every(([x, y], i, a) => (x === b.x0 || x === b.x1) && (y === b.y0 || y === b.y1) && ((x === a[(i + 1) % 4][0]) !== (y === a[(i + 1) % 4][1])))) s.rect = b; }
           paint(t); break;
-        case 'sh': over(g.clip); if (touched(g.clip)) { changed = true; remove('paths', g.clip, g.clip); } else { paintOp(); put(opBytes); } break;
+        case 'sh': if (touched(g.clip)) { changed = true; remove('paths', g.clip, g.clip); } else { paintOp(); put(opBytes); } break;
         case 'Do': {
           const name = ops.at(-1)?.value; const ref = xobjects instanceof PDFDict ? xobjects.get(N(name)) : undefined; const x = ctx.lookup(ref);
           if (!(x instanceof PDFStream)) break;
           if (x.dict.has(N('OC'))) no('layers');
           if (x.dict.get(N('Subtype')) === N('Image')) {
             const b0 = transformedUnitBox(g.ctm); const b = { x0: b0.x, y0: b0.y, x1: b0.x + b0.width, y1: b0.y + b0.height };
-            over(cut(b, g.clip)); if (touched(b)) { changed = true; remove('images', b, g.clip); } else { paintOp(); put(opBytes); }
+            if (touched(b)) { changed = true; remove('images', b, g.clip); } else { paintOp(); put(opBytes); }
           } else {
             const mtx = ctx.lookup(x.dict.get(N('Matrix'))); const m = mtx instanceof PDFArray ? mtx.asArray().map((v) => ctx.lookup(v).asNumber()) : [1, 0, 0, 1, 0, 0];
             const inner = mul(m, g.ctm); const bb = ctx.lookup(x.dict.get(N('BBox'))); const r = bb instanceof PDFArray ? bb.asArray().map((v) => ctx.lookup(v).asNumber()) : null;
@@ -288,8 +287,10 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
         case 'TJ': { const a = ops.at(-1); if (a?.type === 'array') showCodes(a.value.filter((v) => /number|string/.test(v.type)).map((v) => (v.type === 'number' ? { kern: v.value } : { str: v.value })), opBytes, t); break; }
         case 'Tf': case 'Tc': case 'Tw': case 'Tz': case 'TL': case 'Ts': case 'Tm': case 'Td': case 'TD': case 'T*': g.ts = TS.applyTextStateOperator(g.ts, op, ops, fonts); break;
         case 'BMC': case 'BDC': { const oc = ops[0]?.value === 'OC'; if (oc) no('layers'); stack.mc = [...(stack.mc ?? []), oc]; if (oc) { paintOp(); put(opBytes); }
-          const at0 = ops.at(-1)?.type === 'dict' ? ops.at(-1).value : []; const actual = at0[at0.findIndex((v) => v.value === 'ActualText') + 1]?.value;
-          const tag = { hit: false, on: false, n: 0, len: actual?.length ? (actual[0] === 254 && actual[1] === 255 ? (actual.length - 2) / 2 : actual.length) : 0 }; if (tagInfo?.tags) tagInfo.tags.push(tag); else if (tagInfo?.keep[tagN] && !oc && ops.at(-1)?.type === 'dict' && ops.at(-1).value.some((v) => v.value === 'ActualText')) { tag.on = true; flush(); closeText(); put(opBytes); }
+          const at0 = ops.at(-1)?.type === 'dict' ? ops.at(-1).value : []; const where = at0.findIndex((v) => v.type === 'name' && v.value === 'ActualText'); const actual = where < 0 ? undefined : at0[where + 1]?.value;
+          const says = !actual?.length ? '' : typeof actual === 'string' ? actual : actual[0] === 254 && actual[1] === 255 ? new TextDecoder('utf-16be').decode(actual) : new TextDecoder('latin1').decode(actual);
+          const tag = { hit: false, on: false, n: 0, text: '', says }; if (tagInfo?.tags) tagInfo.tags.push(tag);
+          else if (tagInfo?.keep[tagN] && says) { tag.on = true; flush(); closeText(); put(`/Span <</ActualText <FEFF${[...Array(says.length).keys()].map((k) => says.charCodeAt(k).toString(16).padStart(4, '0')).join('')}>>> BDC`); }
           tagN += 1; openTags.push(tag); break; }
         case 'EMC': { const oc = stack.mc?.pop(); if (openTags.pop()?.on) { closeText(); put('EMC'); } if (oc) { flush(); closeText(); put('EMC'); } break; }
         case 'MP': case 'DP': case 'BX': case 'EX': break;
@@ -319,13 +320,14 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
       const nums = (k) => { const v = ctx.lookup(a.get(N(k))); return v instanceof PDFArray ? v.asArray().map((n) => ctx.lookup(n)).map((n) => (n instanceof PDFNumber ? n.asNumber() : NaN)) : []; };
       const r = nums('Rect'); const q = nums('QuadPoints'); if (r.length !== 4 || r.some(Number.isNaN)) return { ref, bad: true };
       const pts = [[r[0], r[1]], [r[2], r[3]]]; const b = box(pts); for (let i = 0; i + 1 < q.length; i += 2) pts.push([q[i], q[i + 1]]);
-      const flags = ctx.lookup(a.get(N('F'))); return { ref, a, b, reach: box(pts), hidden: a.has(N('OC')) || (flags instanceof PDFNumber && (flags.asNumber() & 0x23) !== 0) }; });
+      const flags = ctx.lookup(a.get(N('F'))); return { ref, a, b, reach: box(pts), hidden: a.has(N('OC')) || (a.get(N('Subtype')) !== N('Popup') && (!hit(b, pageBox) || !some(b))) || (ctx.lookup(a.get(N('CA'))) instanceof PDFNumber && ctx.lookup(a.get(N('CA'))).asNumber() < 0.05) || (flags instanceof PDFNumber && (flags.asNumber() & 0x23) !== 0) }; });
     const gone = new Set(list.filter((x) => x.bad || x.hidden || touched(x.reach)));
     const points = (x) => ['IRT', 'Parent', 'Popup'].map((k) => x.a?.get(N(k))).filter((v) => v instanceof PDFRef);
     for (let grew = true; grew;) { grew = false; for (const x of list) if (!gone.has(x) && list.some((y) => gone.has(y) && !y.hidden && (points(x).includes(y.ref) || (points(y).includes(x.ref))))) { gone.add(x); grew = true; } }
     for (const x of gone) {
       doomed.push(x.ref); if (!x.a) continue; stats.annots += 1; const sub = x.a.get(N('Subtype'));
-      if (sub === N('Widget') && !x.hidden) { const up = ctx.lookup(x.a.get(N('Parent'))); const kids = up instanceof PDFDict ? ctx.lookup(up.get(N('Kids'))) : null; if (!x.a.has(N('T')) && kids instanceof PDFArray && kids.size() > 1) no('field shown in several places'); }
+      if (sub === N('Widget') && !x.hidden) { const up = ctx.lookup(x.a.get(N('Parent'))); for (let v = up, n = 0; v instanceof PDFDict && n < 20; v = ctx.lookup(v.get(N('Parent'))), n += 1) { const k = ctx.lookup(v.get(N('Kids'))); if (k instanceof PDFArray && k.size() > 1 && ['V', 'DV', 'RV'].some((x) => v.has(N(x)))) no('field shown in several places'); }
+        const kids = up instanceof PDFDict ? ctx.lookup(up.get(N('Kids'))) : null; if (!x.a.has(N('T')) && kids instanceof PDFArray && kids.size() > 1) no('field shown in several places'); }
       if (sub !== N('Link') && sub !== N('Popup') && !x.hidden) { const v = cut(x.b, pageBox); if (some(v)) patches.push(v); }
     }
     annotsLeft = doomed.length ? ( ctx.obj(list.filter((x) => !gone.has(x)).map((x) => x.ref))) : null;
@@ -340,9 +342,10 @@ export function redactPageContent(doc, page, marks, pageBox, { shapes = true } =
   if (share > 0.5) no('picture would cover most of the page');
   return { commit() {
     if (annotsLeft) page.node.set(N('Annots'), annotsLeft);
+    for (const a of (ctx.lookup(page.node.get(N('Annots'))))?.asArray?.() ?? []) { const ap = ctx.lookup(ctx.lookup(a)?.get(N('AP'))); if (ap instanceof PDFDict) for (const k of ['R', 'D']) ap.delete(N(k)); } // pressed and hovered looks nobody sees on the page
     if (result.changed) { page.node.set(N('Contents'), ctx.register(ctx.flateStream(result.bytes))); page.node.set(N('Resources'), withForms(resources, xo)); }
     else { page.node.set(N('Contents'), ctx.register(ctx.flateStream(result.bytes))); }
     for (const ref of doomed) if (ref instanceof PDFRef) ctx.delete(ref);
-    for (const k of ['StructParents', 'PieceInfo', 'Metadata', 'Thumb', 'B']) page.node.delete(N(k));
-  }, patches: all, under: kept.filter((k) => k.under && !k.space).map((k) => k.b), marks, share, stats };
+for (const [k] of [...page.node.entries()]) if (!/^\/(Type|Parent|MediaBox|CropBox|BleedBox|TrimBox|ArtBox|Rotate|Resources|Contents|Annots|Group|Tabs)$/.test(k.asString())) page.node.delete(k);
+  }, patches: all, marks, share, stats };
 }
