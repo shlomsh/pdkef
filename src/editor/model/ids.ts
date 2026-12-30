@@ -14,11 +14,12 @@ export function createElementId() {
 let nextId = 0;
 export function uniqueId() { return `el-${nextId++}`; }
 
-export function seedUniqueId(elements?: Array<{ id?: string } | null> | null) {
-  let max = -1;
-  for (const el of elements || []) {
-    const match = /^el-(\d+)$/.exec(el?.id || '');
-    if (match) max = Math.max(max, parseInt(match[1], 10));
+/** Moves the counter past every id in these records, whichever of their own fields holds it (a linked box also names its group), so work that comes back never shares one with what is made next. */
+export function seedUniqueId(records: readonly (object | null)[] = []) {
+  for (const record of records) {
+    for (const value of Object.values(record ?? {})) {
+      const match = typeof value === 'string' && /^el-(\d{1,15})$/.exec(value);
+      if (match) nextId = Math.max(nextId, parseInt(match[1], 10) + 1);
+    }
   }
-  if (max + 1 > nextId) nextId = max + 1;
 }

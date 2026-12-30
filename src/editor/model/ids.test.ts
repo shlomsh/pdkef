@@ -20,4 +20,9 @@ describe('uniqueId', () => {
     const nextId = uniqueId();
     expect(nextId).toBe('el-12');
   });
+
+  it('passes an id in any field, and no number too long to count on from', () => {
+    seedUniqueId([null, { id: 'el-20', repeatGroupId: 'el-31', text: 'not el-900', comment: 'el-9007199254740992', left: 4 }]);
+    expect(uniqueId()).toBe('el-32');
+  });
 });

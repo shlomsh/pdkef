@@ -7,7 +7,7 @@ import {
   type UseEditorDraftPersistenceOptions,
 } from '#editor/workspace/useEditorDraftPersistence.ts';
 import { seedUniqueId } from '#editor/model/ids.ts';
-import type { HistoryElement } from '#editor/model/actionHistory.ts';
+import { recordsIn, type HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
 import { clearDraftHintAttribute } from '#lib/drafts/useDraftLifecycle.ts';
 import { carryOnReload, saveCarried } from '#lib/handoff/carryOnReload.ts';
@@ -371,7 +371,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
         },
         initialize: () => {
           live.initialize({ file: selected, bytes, preset, restored });
-          seedUniqueId(preset.elements);
+          seedUniqueId([...preset.elements, ...recordsIn(preset.actionHistory)]);
           fileBytesRef.current = bytes;
         },
         onDocument: async (doc, isCurrent) => {
