@@ -9,10 +9,12 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
   let container: HTMLElement;
   const file = new File([], 'agreement.pdf');
   let tapped: string[] = [];
+  let shown = 0;
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
     tapped = [];
+    shown = 0;
     container = document.body.appendChild(document.createElement('div'));
   });
   afterEach(() => {
@@ -23,7 +25,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     vi.restoreAllMocks();
   });
   const marks = (count: number, { of = file, busy = false }: { of?: File; busy?: boolean } = {}) =>
-    act(() => render(<FeedbackMoment file={of} marks={count} busy={busy} onTap={(button) => tapped.push(button)} />, container));
+    act(() => render(<FeedbackMoment file={of} marks={count} busy={busy} onShown={() => { shown += 1; }} onTap={(button) => tapped.push(button)} />, container));
   const wait = (seconds: number) => act(() => { vi.advanceTimersByTime(seconds * 1000); });
   const leaveByTheTop = () => act(() => { document.dispatchEvent(new MouseEvent('mouseout', { clientY: -1 })); });
   const invited = () => document.querySelector('dialog[aria-labelledby]') !== null;
@@ -34,6 +36,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     giveUp();
     wait(600);
     expect(invited()).toBe(false);
+    expect(shown).toBe(0);
   });
 
   it('comes when someone who gave up heads for the tabs, and once in 14 days', () => {
@@ -44,6 +47,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     expect(invited()).toBe(false);
     leaveByTheTop();
     expect(invited()).toBe(false);
+    expect(shown).toBe(1);
   });
 
   it.each([['Tell the team', 'tell_team'], ["I'm just browsing", 'just_browsing'], ['Not now', 'not_now'], ['Close', 'close']])('says that %s was tapped, once', (label, name) => {

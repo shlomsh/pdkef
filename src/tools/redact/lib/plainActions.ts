@@ -45,6 +45,8 @@ export type PlainAction =
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
   | { action: 'hide_page' | 'show_page' }
+  /** The window that asks someone leaving for feedback opened by itself. */
+  | { action: 'see_feedback_invite' }
   /** The button tapped in the window that asks someone leaving for feedback; never what they write. */
   | { action: 'answer_feedback'; button: InviteButton };
 

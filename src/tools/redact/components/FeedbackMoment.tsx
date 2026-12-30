@@ -13,19 +13,20 @@ const TAKEN: ReadonlySet<string> = new Set(['download', 'share', 'save_to_drive'
 const PRACTICE = /PDkef practice/;
 
 /**
- * Invites a few words when a person leaves without what they came for (PDK-299), noticed on the page only; opening
- * sends nothing. They had marks on the page for half a minute, took every one off, took no file, and then the mouse goes
+ * Invites a few words when a person leaves without what they came for (PDK-299), noticed on the page only. They had marks on the page for half a minute, took every one off, took no file, and then the mouse goes
  * out through the top of the window, where the tabs are. Marks still on are work not finished yet, which looks the same as
  * giving up, so never then. Never on a phone either: it only says that someone came back, and who is back is not leaving.
  * At most once in 14 days, never once a file was taken on this visit (the tool was useful, and the rating asks there), and never for the practice file:
  * leaving that one, or replacing it with their own, is not giving up.
  */
-export default function FeedbackMoment({ file, marks, busy, onTap }: {
+export default function FeedbackMoment({ file, marks, busy, onShown, onTap }: {
   /** Another file starts the count over. */
   file: File | null;
   marks: number;
   /** A save or a question is on screen. */
   busy: boolean;
+  /** The invitation opened. */
+  onShown: () => void;
   /** Which button of the invitation was tapped. */
   onTap: (button: InviteButton) => void;
 }) {
@@ -49,7 +50,10 @@ export default function FeedbackMoment({ file, marks, busy, onTap }: {
       // Another window is up: never one on top of the other.
       if (document.querySelector('dialog[open]')) return;
       const { markedMs, changedAt } = work.current;
-      if (Date.now() - changedAt >= SETTLED_MS && markedMs >= TRIED_MS && mayInvite()) setOpen(true);
+      if (Date.now() - changedAt >= SETTLED_MS && markedMs >= TRIED_MS && mayInvite()) {
+        setOpen(true);
+        onShown();
+      }
     };
     const listening = new AbortController();
     document.addEventListener('mouseout', (event) => { if (!event.relatedTarget && event.clientY <= 0) leaving(); }, { signal: listening.signal });
