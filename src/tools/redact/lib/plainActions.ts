@@ -4,6 +4,7 @@
  * new event. The fields are in docs/maintenance-telemetry.md. Never a word, a file name, a page number or a place.
  */
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
+import type { UnsupportedBrowser } from '#lib/app/browserSupport.ts';
 import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactElement } from './redactElements.ts';
@@ -27,6 +28,8 @@ interface Marks { kind: MarkKind; way?: MarkWay | 'mixed'; count: number }
 export type PlainAction =
   /** Of the file itself only how long and how big it is, in bands: the exact numbers could tell one file from another. */
   | { action: 'open_file'; source?: FileSource; pages?: string; size?: string }
+  /** The notice that this browser is too old, under the file just chosen; `browser` is the one it names. */
+  | { action: 'see_old_browser_notice'; browser: UnsupportedBrowser['browser'] }
   | { action: 'pick_type'; kind: MarkKind }
   | { action: 'draw_nothing'; kind: MarkKind }
   | ({ action: 'add'; by: 'hand' | 'find' | 'every_page' | 'copy' } & Marks)

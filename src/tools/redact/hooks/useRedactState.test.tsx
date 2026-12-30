@@ -142,6 +142,17 @@ describe('how it is sent', () => {
     expect(JSON.stringify(sent)).not.toContain('secret');
   });
 
+  it('says the old-browser notice was seen, also when the file never opens', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has one user agent.
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1');
+    const sent = recorder.next();
+    open();
+    await sent;
+    agent.mockRestore();
+    expect(await done()).toEqual([{ action: 'see_old_browser_notice', browser: 'iOS', marks: 0 }]);
+    expect((await facts())[0]!.properties).not.toHaveProperty('document');
+  });
+
   it('waits in the page while offline, and leaves the kept list alone', async () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom is always online.
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

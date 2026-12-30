@@ -1,4 +1,5 @@
 import { useReducer, useState } from 'preact/hooks';
+import { unsupportedBrowser } from '#lib/app/browserSupport.ts';
 import { pageBand, sizeBand } from '#lib/telemetry/factBands.ts';
 import { acceptedSource } from '#lib/handoff/fileArrival.ts';
 import { createActionLog, type ActionLog } from '../lib/actionLog.ts';
@@ -22,6 +23,8 @@ export default function useRedactState(): { state: RedactState; dispatch: (actio
         try {
           const before = now;
           now = redactReducer(before, step);
+          const old = step.type === 'FILE_INITIALIZED' && unsupportedBrowser(navigator);
+          if (old) void log.noteWithoutFile({ action: 'see_old_browser_notice', browser: old.browser }); // reason: it catches everything itself
           const did = plainAction(step, before, now);
           const { file } = now.document;
           if (!did || !file) return;

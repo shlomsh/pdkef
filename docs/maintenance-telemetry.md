@@ -75,6 +75,7 @@ Both ids are one-way hashes. The browser makes a random 128-bit secret, keeps it
 | `action` | Also says |
 | --- | --- |
 | `open_file` | `source`, and `pages` and `size`, in the bands of `tool_file_size` |
+| `see_old_browser_notice` | `browser`: a file was chosen in a browser older than the tool supports, and the notice names this one. Sent at once and without `document`, as the file may never open |
 | `pick_type` | `kind`: another type was picked, whether or not anything is drawn |
 | `draw_nothing` | `kind`: a press too small to make a box |
 | `add` | `kind`, `way`, `count`, `by`: `hand`, `find`, `every_page` or `copy` |

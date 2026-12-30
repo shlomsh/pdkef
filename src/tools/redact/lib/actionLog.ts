@@ -3,6 +3,7 @@
  * it, stamped with the moment it happened. Facts wait a moment and go together, in the background; nothing waits for them.
  */
 import { sendTogether, sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { browserId } from '#lib/telemetry/browserTrail.ts';
 import type { TrailIds } from './documentTrail.ts';
 import type { PlainAction } from './plainActions.ts';
 
@@ -18,6 +19,8 @@ interface Waiting { file: File; at: Date; properties: Record<string, unknown> }
 export interface ActionLog {
   /** The person did this in this file, which has this many marks now. */
   note(file: File, action: PlainAction, marks: number): void;
+  /** The person did this, whether or not a file ever opens: it goes at once, with no document. */
+  noteWithoutFile(action: PlainAction): Promise<void>;
   /** The ids of an open file are made, some time after it opened: what waited for them can go. */
   know(file: File, ids: TrailIds): void;
   /** Hands over all that can go; call it inside `sendTogether`. */
@@ -58,6 +61,17 @@ export function createActionLog(): ActionLog {
       // `order` settles two facts of the same millisecond.
       waiting.push({ file, at: new Date(), properties: { tool: 'redact', ...action, marks, order: noted } });
       if (ids.has(file)) soon();
+    },
+    async noteWithoutFile(action) {
+      if (noted >= MAX_ACTIONS) return;
+      noted += 1;
+      const properties = { tool: 'redact', ...action, marks: 0, order: noted, $geoip_disable: true };
+      const at = new Date();
+      try {
+        sendToSink({ name: 'tool_action', properties }, at, await browserId());
+      } catch {
+        // expected: a browser that cannot make the id is not counted
+      }
     },
     know(file, made) {
       ids.set(file, made);
