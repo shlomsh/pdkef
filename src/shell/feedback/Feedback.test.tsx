@@ -43,6 +43,16 @@ describe('private feedback (PDK-299)', () => {
       act(() => render(<ErrorMessage {...props}>It stopped.</ErrorMessage>, container));
     };
 
+    it('keeps its keys from the page behind it', () => {
+      const behind = vi.fn();
+      addEventListener('keydown', behind);
+      fail();
+      press('Tell the team what happened');
+      document.querySelector('#feedback-title')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      removeEventListener('keydown', behind);
+      expect(behind).not.toHaveBeenCalled();
+    });
+
     it('sends a problem without words, says thank you, and shows what goes with it first', async () => {
       fail();
       press('Tell the team what happened');

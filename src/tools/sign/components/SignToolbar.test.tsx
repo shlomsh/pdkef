@@ -1679,13 +1679,15 @@ describe('SignToolbar Component', () => {
       expect(failed.hasAttribute('data-problem')).toBe(true);
     });
 
-    it('ends a failed or not-started check in a way to the private form', () => {
-      for (const state of ['failed', 'not-started'] as const) {
-        const row = mountToolbar({ formDetection: { state, count: 0 } });
-        act(() => query<HTMLButtonElement>(row, 'button').click());
-        expect(document.querySelector('dialog [aria-pressed="true"]')?.textContent).toBe('A problem');
-      }
-      // "Unavailable" is fixed by reopening the page, so it offers no link.
+    it.each(['failed', 'not-started'] as const)('ends a %s check in a way to the private form', (state) => {
+      const row = mountToolbar({ formDetection: { state, count: 0 } });
+      expect(document.querySelector('dialog')).toBeNull();
+      act(() => query<HTMLButtonElement>(row, 'button').click());
+      expect(document.querySelector('dialog [aria-pressed="true"]')?.textContent).toBe('A problem');
+    });
+
+    // "Unavailable" is fixed by reopening the page.
+    it('offers no form for a check that could not load', () => {
       expect(mountToolbar({ formDetection: { state: 'unavailable', count: 0 } }).querySelector('button')).toBeNull();
     });
 

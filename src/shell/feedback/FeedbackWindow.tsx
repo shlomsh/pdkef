@@ -34,6 +34,8 @@ export default function FeedbackWindow({ title, lead, size = 'big', crest = 'fol
   useLayoutEffect(() => { heading.current?.focus(); }, [title]);
   return createPortal(
     <dialog ref={ref} class={`${dialogStyles.dialog} ${dialogStyles.narrow} ${styles.dialog}`} aria-labelledby="feedback-title"
+      // The tool's own shortcuts listen on the page: a key pressed here must not undo or delete the work behind it.
+      onKeyDown={(event) => event.stopPropagation()}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <button type="button" class={`${dialogStyles.close} ${styles.close}`} aria-label={feedbackWords().close} onClick={onX}><X size={18} aria-hidden="true" /></button>
       <div class={styles.top} data-size={size} data-crest={crest}>
