@@ -74,7 +74,7 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, wit
           downloadMenu={drive && <DriveSaveMenu drive={drive} />}
         />
       </div>
-      {downloadFailed && <ErrorMessage title={t.downloadFailedTitle} fullWidth>{downloadFailure}</ErrorMessage>}
+      {downloadFailed && <ErrorMessage title={t.downloadFailedTitle} fullWidth job>{downloadFailure}</ErrorMessage>}
       {doneName && <DownloadDone name={doneName} onClose={() => onCloseDone?.()} />}
     </ToolShell>
   );

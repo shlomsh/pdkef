@@ -7,9 +7,10 @@ import pdfToolStyles from './PdfTool.module.css';
  * everywhere, only the lead-in phrase and the explanation differ per tool
  * (and per failure - Security switches text on WrongPasswordError).
  * An empty title shows the explanation alone (MEM-44's offline line is one sentence). Under a title the person can
- * tell the team (PDK-299); `ownFault` leaves that out where they only have to type something again.
+ * tell the team (PDK-299); `ownFault` leaves that out where they only have to type or choose something again, and `job` says it was the
+ * tool's own job that failed, so a second one invites them to.
  */
-export default function ErrorMessage({ title = "That didn't work.", fullWidth, ownFault, children }: { title?: string; fullWidth?: boolean; ownFault?: boolean; children?: ComponentChildren }) {
+export default function ErrorMessage({ title = "That didn't work.", fullWidth, ownFault, job = false, children }: { title?: string; fullWidth?: boolean; ownFault?: boolean; job?: boolean; children?: ComponentChildren }) {
   const className = fullWidth
     ? `${pdfToolStyles['error-message']} ${pdfToolStyles['error-message--full-width']}`
     : pdfToolStyles['error-message'];
@@ -22,7 +23,7 @@ export default function ErrorMessage({ title = "That didn't work.", fullWidth, o
       </svg>
       <span>
         {title ? <><strong>{title}</strong> </> : null}{children}
-        {title && !ownFault ? <FeedbackInError /> : null}
+        {title && !ownFault ? <FeedbackInError job={job} /> : null}
       </span>
     </div>
   );

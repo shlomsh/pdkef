@@ -58,7 +58,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         {/* Export error - recoverable, so it renders alongside the still-mounted
             workspace instead of replacing it (see handleSavePdf's catch). */}
         {save.at === 'failed' && save.detail && (
-          <ErrorMessage title={t.downloadStopped} fullWidth>
+          <ErrorMessage title={t.downloadStopped} fullWidth job>
             {save.detail}
           </ErrorMessage>
         )}

@@ -1,11 +1,10 @@
-import { X } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { useModalDialog } from '../useModalDialog.ts';
+import { useState } from 'preact/hooks';
 import dialogStyles from '../Dialog.module.css';
 import { feedbackDetails, sendFeedback } from '#lib/telemetry/feedbackReport.ts';
 import { canSendFeedback, FEEDBACK_KINDS, MAX_FEEDBACK_WORDS, type FeedbackKind, type FeedbackMomentName } from '#lib/telemetry/feedbackSchema.ts';
 import type { ToolId } from '#lib/app/toolIds.ts';
 import { feedbackWords } from './feedbackMessages.ts';
+import FeedbackWindow from './FeedbackWindow.tsx';
 import styles from './Feedback.module.css';
 
 /** Words not sent yet: closing the form by a stray click must not lose them while the page is open. */
@@ -17,25 +16,16 @@ let unsent = '';
  */
 export default function FeedbackDialog({ tool, moment, onClose }: { tool: ToolId; moment: FeedbackMomentName; onClose: () => void }) {
   const t = feedbackWords();
-  const ref = useRef<HTMLDialogElement | null>(null);
-  const title = useRef<HTMLHeadingElement | null>(null);
   const [kind, setKind] = useState<FeedbackKind>(moment === 'error' ? 'problem' : 'thought');
   const [details] = useState(feedbackDetails);
   const [words, setWords] = useState(unsent);
   const [phase, setPhase] = useState<'writing' | 'failed' | 'sent'>('writing');
   const sent = phase === 'sent';
   unsent = sent ? '' : words;
-  useModalDialog(ref, true, onClose, { escape: 'cancel' });
-  useEffect(() => { if (sent) title.current?.focus(); }, [sent]);
   const ready = canSendFeedback(kind, words);
 
   return (
-    <dialog ref={ref} class={`${dialogStyles.dialog} ${dialogStyles.narrow} ${styles.dialog}`} aria-labelledby="feedback-title" onClose={onClose}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div class={dialogStyles.header}>
-        <h3 ref={title} id="feedback-title" class={styles.title} tabIndex={-1} autofocus>{sent ? t.thanksTitle : t.titles[kind]}</h3>
-        <button type="button" class={dialogStyles.close} aria-label={t.close} onClick={onClose}><X size={18} aria-hidden="true" /></button>
-      </div>
+    <FeedbackWindow title={sent ? t.thanksTitle : t.titles[kind]} onClose={onClose}>
       {sent ? (
         <>
           <div class={`${dialogStyles.body} ${styles.body}`} role="status">
@@ -76,6 +66,6 @@ export default function FeedbackDialog({ tool, moment, onClose }: { tool: ToolId
           </div>
         </form>
       )}
-    </dialog>
+    </FeedbackWindow>
   );
 }

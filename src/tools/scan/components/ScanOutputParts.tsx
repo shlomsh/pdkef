@@ -55,7 +55,7 @@ export function ScanDraftStatus({ output }: { output: ScanOutput }) {
 export function ScanErrors({ pages, failedIds, buildFailed }: { pages: ScanPage[]; failedIds: number[]; buildFailed: boolean }) {
   return (
     <>
-      {buildFailed && <ErrorMessage>{t.buildFailed}</ErrorMessage>}
+      {buildFailed && <ErrorMessage job>{t.buildFailed}</ErrorMessage>}
       {failedIds.length > 0 && (
         <ErrorMessage>
           {formatMessage(t.pagesFailed, { pages: failedPositions(pages, failedIds) })}

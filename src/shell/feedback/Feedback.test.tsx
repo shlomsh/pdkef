@@ -27,10 +27,10 @@ describe('private feedback (PDK-299)', () => {
     document.documentElement.lang = '';
     history.replaceState(null, '', '/');
   });
-  const button = (text: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+  const button = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
   const press = (text: string) => act(() => button(text).click());
   const write = (words: string) => act(() => {
-    const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    const box = document.querySelector<HTMLTextAreaElement>('textarea')!;
     box.value = words;
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -44,23 +44,27 @@ describe('private feedback (PDK-299)', () => {
     it('sends a problem without words, says thank you, and shows what goes with it first', async () => {
       fail();
       press('Tell the team what happened');
-      expect(container.querySelector<HTMLDialogElement>('dialog')?.open).toBe(true);
-      expect(container.querySelector('dl')?.textContent).toContain('toolsign');
+      expect(document.querySelector<HTMLDialogElement>('dialog')?.open).toBe(true);
+      expect(document.querySelector('dl')?.textContent).toContain('toolsign');
       press('Send to the team');
-      expect(container.textContent).toContain('try again tomorrow');
+      expect(document.body.textContent).toContain('try again tomorrow');
       const [sent] = (await beacons.bodies()) as { name: string; properties: object }[];
       expect(sent).toMatchObject({ name: 'feedback', properties: { kind: 'problem', tool: 'sign', moment: 'error' } });
     });
 
     it('invites by itself only when a later try fails too, and any of the ways out closes it', () => {
-      fail();
-      expect(container.querySelector('dialog')).toBeNull();
-      act(() => render(null, container));
-      act(() => { vi.advanceTimersByTime(2000); });
-      fail();
-      expect(container.querySelector('dialog')?.textContent).toContain('this keeps going wrong');
-      act(() => container.querySelector('dialog')!.click());
-      expect(container.querySelector('dialog')).toBeNull();
+      const again = (props: object) => {
+        fail(props);
+        expect(document.querySelector('dialog')).toBeNull();
+        act(() => render(null, container));
+        act(() => { vi.advanceTimersByTime(2000); });
+      };
+      again({}); // a file that did not open says nothing of the job
+      again({ job: true });
+      fail({ job: true });
+      expect(document.querySelector('dialog')?.textContent).toContain('this keeps going wrong');
+      act(() => document.querySelector('dialog')!.click());
+      expect(document.querySelector('dialog')).toBeNull();
       expect(beacons.calls).toHaveLength(0);
     });
 
@@ -68,12 +72,18 @@ describe('private feedback (PDK-299)', () => {
       fail();
       press('Tell the team what happened');
       write('It stops at page two');
-      act(() => container.querySelector('dialog')!.click());
-      expect(container.querySelector('dialog')).toBeNull();
+      act(() => document.querySelector('dialog')!.click());
+      expect(document.querySelector('dialog')).toBeNull();
       press('Tell the team what happened');
-      expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('It stops at page two');
+      expect(document.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('It stops at page two');
       press('Send to the team');
       press('Done');
+    });
+
+    it('is drawn outside the error, which a screen reader would read out again', () => {
+      fail();
+      press('Tell the team what happened');
+      expect(document.querySelector('dialog')?.closest('[role=alert]')).toBeNull();
     });
 
     it('asks for words with an idea, and keeps them when it could not be sent', () => {
@@ -85,15 +95,15 @@ describe('private feedback (PDK-299)', () => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       press('Send to the team');
-      expect(container.querySelector('dialog [role=alert]')?.textContent).toContain("didn't go through");
-      expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Dark mode');
+      expect(document.querySelector('dialog [role=alert]')?.textContent).toContain("didn't go through");
+      expect(document.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Dark mode');
     });
 
     it('is not offered in the offline line, or when the person only has to type something again', () => {
       fail({ title: '' });
-      expect(container.querySelector('button')).toBeNull();
+      expect(document.querySelector('button')).toBeNull();
       fail({ ownFault: true });
-      expect(container.querySelector('button')).toBeNull();
+      expect(document.querySelector('button')).toBeNull();
     });
 
     it('speaks the language of the page', () => {

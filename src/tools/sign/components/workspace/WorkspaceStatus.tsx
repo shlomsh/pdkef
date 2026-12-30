@@ -10,7 +10,7 @@ import styles from './WorkspaceStatus.module.css';
  * has no toolbar, so the card carries Replace itself (PDK-144). A failed export leaves the pages up, so its card is pinned.
  */
 function ErrorCard({ t, errorDetail, opening }: { t: SignMessages; errorDetail: string | null; opening: OpeningLines | null }) {
-  if (!opening) return <div className={styles.pinned}><ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}</ErrorMessage></div>;
+  if (!opening) return <div className={styles.pinned}><ErrorMessage title={t.signingStoppedLabel} fullWidth job>{errorDetail}</ErrorMessage></div>;
   if (errorDetail) return <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}<FileActions /></ErrorMessage>;
   return (
     <ErrorMessage title={opening.failureLine ? '' : t.pdfDidntOpenTitle} fullWidth>

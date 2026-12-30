@@ -4,8 +4,8 @@
  * nothing that builds the site reads it.
  *
  * What travels is what a person wrote, which tool and moment they were in, and technical facts the form shows them
- * before they send. The facts are names, bands and numbers our own code wrote, so the shapes below leave no room for a
- * file name or a sentence from a document.
+ * before they send. The facts are names, bands and numbers our own code wrote (`pageFacts.ts`, `timeline.ts`), never a
+ * file name or a word from a document; the shapes below also turn away anything with a space in it.
  */
 // Relative and `.js` because `api/report.ts` loads this file in the deployed function (`npm run test:function-imports`).
 import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
