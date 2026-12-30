@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Footer from './Footer.astro';
+import FeedbackOnPage from '../site-lib/FeedbackOnPage.tsx';
+import { documentationHomePath, getDocumentationLocale } from '../i18n/documentationLocales';
+import { getDocumentationShellMessages } from '../i18n/documentationMessages';
+import { FEEDBACK_PAGE_LOCALES, feedbackPageMessages, feedbackPath, type FeedbackPageLocale } from '../i18n/feedbackPageMessages';
+import '../styles/openPage.css';
+
+// PDK-299: where "Report a bug" in the footer and on /contact/ goes. The private form needs JavaScript to send, so it is
+// drawn in the browser only (client:only); the reserved height is about the form's own, so the footer hardly moves. Not a search landing page: noindex.
+interface Props { locale: FeedbackPageLocale }
+const { locale } = Astro.props;
+const words = feedbackPageMessages[locale];
+const record = getDocumentationLocale(locale)!;
+const variants = FEEDBACK_PAGE_LOCALES.map((id) => ({ locale: id, path: feedbackPath(id) }));
+---
+
+<BaseLayout title={words.title} description={words.description} noindex={true} lang={record.id} dir={record.dir}>
+  <header class="mx-auto max-w-[540px] px-4 pb-4 pt-8 text-center">
+    <h1 class="type-hero space-heading-content m-0 text-[var(--color-text)]">{words.h1}</h1>
+  </header>
+
+  <main class="mx-auto mb-8 min-h-[38rem] w-full max-w-[540px] px-4">
+    <FeedbackOnPage client:only="preact" problem={words.problem} home={documentationHomePath(locale)} />
+  </main>
+
+  <Footer locale={locale} labels={getDocumentationShellMessages(locale)} variants={variants} />
+</BaseLayout>

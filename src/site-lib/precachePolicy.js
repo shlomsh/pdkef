@@ -61,9 +61,10 @@ export const PRECACHED_FONTS = [`fonts/${defaultFontEntry.faces.normal}`];
 const RUNTIME_ONLY_IMAGE_DIRS = ['/images/scan-guide/', '/images/redaction-guide/', '/images/practice/', '/images/paper-reader-guide/practice-paper.pdf', '/pdfjs-dist-wasm/'];
 
 // MERGE-25: /drive/ is an optional, online-only Google route. Its page, and so the chunks only it
-// reaches, stay out of the manifest; the Google script is never cached at install.
+// reaches, stay out of the manifest; the Google script is never cached at install. The feedback page (PDK-299) is
+// online-only too: it is there to send a message.
 /** @testSeam */
-export const NEVER_PRECACHED_PAGES = ['drive/index.html'];
+export const NEVER_PRECACHED_PAGES = ['drive/index.html', 'feedback/index.html', 'he/feedback/index.html', 'id/feedback/index.html'];
 
 export function shouldPrecache(relative, { manifestName, workerName }) {
   if (relative === manifestName || relative === workerName) return false;

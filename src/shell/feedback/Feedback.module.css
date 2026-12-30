@@ -11,6 +11,8 @@ dialog.dialog { width: calc(100% - 2rem); max-height: calc(100dvh - 1.5rem); ove
 /* The form, its privacy note included, fits a small laptop and a phone without scrolling (PDK-299). */
 .form { gap: 0.625rem; padding: 0.75rem 1.25rem 1.5rem; }
 dialog.dialog:has(.form) { max-width: 31rem; }
+/* The same form on a page of its own (/feedback/). */
+.card { max-width: 31rem; margin-inline: auto; overflow: clip; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--type-ui-strong); }
 .answers { display: flex; flex-direction: column; gap: 0.5rem; }
 .answers button { min-height: 3rem; }
 .outs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -28,7 +30,7 @@ dialog.dialog:has(.form) { max-width: 31rem; }
 .top[data-size='small'] { display: flex; align-items: center; gap: 0.875rem; padding-block: 0.75rem; padding-inline: 1.25rem; background: radial-gradient(circle at 0% 130%, var(--color-citron), transparent 45%), var(--stage-fill); }
 .top[data-size='small'] .text { color: var(--color-text); font-size: var(--type-ui); line-height: 1.4; }
 .top[data-size='small'] .say { gap: 0.25rem; }
-.top[data-size='small'] .title { padding-inline-end: 2rem; }
+.dialog .top[data-size='small'] .title { padding-inline-end: 2rem; }
 
 .kinds { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .kind {

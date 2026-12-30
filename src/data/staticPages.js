@@ -42,13 +42,14 @@ export const staticPages = [
     slug: 'contact',
     title: 'Contact PDkef',
     description:
-      'How to reach PDkef with a bug report, a feature request, or a question, and why that channel is GitHub rather than a support inbox.',
+      'How to reach PDkef with a bug report, an idea, or a question: a short private form with no account, or an open conversation on GitHub.',
     h1: 'Contact',
     sections: [
       {
         paragraphs: [
           'PDkef is a one-person, open source project, so there is no support ticketing system or call center, just a real way to reach the person who builds it.',
-          'Found something broken? <a href="https://github.com/shlomsh/pdkef/issues/new" target="_blank" rel="noopener noreferrer">Report a bug</a>. Have an idea or a question about how a tool works? Start a thread in <a href="https://github.com/shlomsh/pdkef/discussions" target="_blank" rel="noopener noreferrer">Feedback &amp; ideas</a>. Both are the fastest way to get a response, and keep the conversation visible so the same answer can help the next person who runs into it.',
+          'Found something broken, or something that just felt wrong? <a href="/feedback/">Tell the team</a>. It is private, there is no account, and a real person reads every message.',
+          'Would you like an answer, or have a question about how a tool works? Start a thread in <a href="https://github.com/shlomsh/pdkef/discussions" target="_blank" rel="noopener noreferrer">Feedback &amp; ideas</a>. The conversation stays visible there, so the same answer can help the next person who runs into it.',
           'Think you found a security problem? Please <a href="https://github.com/shlomsh/pdkef/security/advisories/new" target="_blank" rel="noopener noreferrer">report it privately on GitHub</a>, so it can be fixed before it is public.',
         ],
       },
@@ -86,7 +87,7 @@ export const staticPages = [
           'Separately, PDkef sends anonymous, sanitized maintenance telemetry, things like which tool ran, whether it succeeded, and a coded error category, so bugs can be found and fixed. That allowlist explicitly excludes anything that could identify you or your document: no filenames, no text you typed, no signatures, no document or user IDs, and no raw error payloads. This telemetry exists purely to keep the tools working; it is never used to build a profile of you, and it never blocks a tool from working offline. All of it goes to PDkef\'s own addresses, like the error notes below, and we keep it as anonymous counts, with no way to tie one to a person, for a limited time.',
           'Your files stay on your device, even when something breaks.',
           'If PDkef hits an error, it may send a small anonymous note about what went wrong, so it can be fixed for everyone. Nothing in it says who you are or what is in your document, and it is only kept for a limited time.',
-          'If you choose to write to the team from inside a tool, your words go only to PDkef, with technical details you can read before you send them, such as your browser and the last steps you took. Never your file, its name, or anything written in it. A person reads each message, and it is not shared with anyone or shown on the site. The newest 10,000 messages are kept, with the day they came and nothing about who sent them. When Redact asks for feedback as you leave, we also note that it asked and which button you tapped, without your name and never with what you write.',
+          'If you choose to write to the team, from inside a tool or on the <a href="/feedback/">feedback page</a>, your words go only to PDkef, with technical details you can read before you send them, such as your browser, the tool you were in and, from inside a tool, the last steps you took. Never your file, its name, or anything written in it. A person reads each message, and it is not shared with anyone or shown on the site. The newest 10,000 messages are kept, with the day they came and nothing about who sent them. When Redact asks for feedback as you leave, we also note that it asked and which button you tapped, without your name and never with what you write.',
         ],
       },
       {

@@ -139,6 +139,11 @@
       "permanent": true
     },
     {
+      "source": "/feedback",
+      "destination": "/feedback/",
+      "permanent": true
+    },
+    {
       "source": "/licenses",
       "destination": "/licenses/",
       "permanent": true
@@ -319,6 +324,11 @@
       "permanent": true
     },
     {
+      "source": "/he/feedback",
+      "destination": "/he/feedback/",
+      "permanent": true
+    },
+    {
       "source": "/he/how-to-sign-a-pdf-on-android",
       "destination": "/he/how-to-sign-a-pdf-on-android/",
       "permanent": true
@@ -371,6 +381,11 @@
     {
       "source": "/id/sign",
       "destination": "/id/sign/",
+      "permanent": true
+    },
+    {
+      "source": "/id/feedback",
+      "destination": "/id/feedback/",
       "permanent": true
     },
     {

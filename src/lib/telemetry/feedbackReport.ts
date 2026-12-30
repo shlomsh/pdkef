@@ -2,9 +2,8 @@
  * Private feedback (PDK-299), the browser half: the technical details filled in for the person, the beacon, and when
  * this device was last invited. Sent only when a person presses Send, only to `/api/report`, never to the analytics address.
  */
-import type { ToolId } from '../app/toolIds.ts';
 import { readBuildCommit } from './errorReport.ts';
-import { isFeedbackFact, parseFeedbackEvent, type FeedbackKind, type FeedbackMomentName } from './feedbackSchema.ts';
+import { isFeedbackFact, parseFeedbackEvent, type FeedbackKind, type FeedbackMomentName, type FeedbackTool } from './feedbackSchema.ts';
 import { pageFacts } from './pageFacts.ts';
 import { sendBeacon } from './reportBeacon.ts';
 
@@ -27,7 +26,7 @@ export function feedbackDetails(): FeedbackDetails {
 }
 
 /** Hands one message to `/api/report`; false when it did not go (offline, or the browser refused it), so the form can say so and keep the words. */
-export function sendFeedback(tool: ToolId, moment: FeedbackMomentName, kind: FeedbackKind, words: string, { facts, steps }: FeedbackDetails): boolean {
+export function sendFeedback(tool: FeedbackTool, moment: FeedbackMomentName, kind: FeedbackKind, words: string, { facts, steps }: FeedbackDetails): boolean {
   const said = words.trim();
   // Long words take the room of the oldest steps: the last ones say the most.
   for (const kept of [steps, steps.slice(-10), []]) {

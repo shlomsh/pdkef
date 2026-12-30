@@ -97,10 +97,10 @@ Real, indexed static pages that agents and cautious humans check before trusting
 
 - **Parked on purpose: IndexNow (faster Bing/Yandex indexing, low priority).** The private feedback form
   (PDK-299) goes to our own `api/report.ts`, so `connect-src 'self'` stands: `docs/maintenance-telemetry.md`.
-- `/contact/` points at GitHub Issues and Discussions; there is no support inbox and inventing one
-  would be worse than none. The site-wide `Organization` JSON-LD (`src/data/organizationSchema.js`,
+- `/contact/` and the footer's "Report a bug" point at `/feedback/` (also `/he/`, `/id/`; noindex), the private form
+  (PDK-299) on a page of its own; Discussions is for an answer. There is no support inbox. The site-wide `Organization` JSON-LD (`src/data/organizationSchema.js`,
   rendered by `OrganizationSchema.astro` from `BaseLayout`) follows suit: a `ContactPoint` with
-  `contactType` and the Issues URL, no `email`/`telephone`, no `address` until a publishable one exists.
+  `contactType` and the feedback page's URL, no `email`/`telephone`, no `address` until a publishable one exists.
   `organizationSchema.test.js` pins the ContactPoint; `verify-seo.js` fails any page without the schema.
 - `/privacy/` states only what the invariants above say. It makes no legal claim ("GDPR compliant") the
   project cannot back.

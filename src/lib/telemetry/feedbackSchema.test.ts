@@ -15,6 +15,12 @@ describe('parseFeedbackEvent (PDK-299)', () => {
     expect(parse({ kind: 'thought', words: undefined })).toBeNull();
   });
 
+  it('takes a message from the feedback page, with or without a tool, always with words', () => {
+    expect(parse({ moment: 'page', tool: 'site' })?.properties).toMatchObject({ moment: 'page', tool: 'site' });
+    expect(parse({ moment: 'page', kind: 'problem' })?.properties.tool).toBe('redact');
+    expect(parse({ moment: 'page', kind: 'problem', words: ' ' })).toBeNull();
+  });
+
   it.each([
     ['a file name with a space', { facts: { file: 'my contract.pdf' } }],
     ['a fact that is not text', { facts: { file: { name: 'x' } } }],

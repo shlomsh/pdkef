@@ -1,0 +1,10 @@
+---
+import FeedbackPage from '../../components/FeedbackPage.astro';
+import { FEEDBACK_PAGE_LOCALES } from '../../i18n/feedbackPageMessages';
+
+export function getStaticPaths() {
+  return FEEDBACK_PAGE_LOCALES.filter((locale) => locale !== 'en').map((locale) => ({ params: { locale }, props: { locale } }));
+}
+---
+
+<FeedbackPage locale={Astro.props.locale} />

@@ -24,7 +24,7 @@ const { video, lazy = false } = Astro.props;
     loading={lazy ? 'lazy' : undefined}
   />
   <button
-    class="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent"
+    class="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border-0 bg-transparent"
     type="button"
     aria-label={`Play: ${video.label}`}
     data-video-play
@@ -58,7 +58,8 @@ const { video, lazy = false } = Astro.props;
     frame.title = button.dataset.title ?? '';
     frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.className = 'absolute inset-0 h-full w-full rounded-[var(--radius-lg)] border-0';
+    // The same box as the button it takes the place of.
+    frame.className = button.className;
     button.replaceWith(frame);
     frame.focus();
   });

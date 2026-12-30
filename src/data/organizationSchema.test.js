@@ -29,7 +29,7 @@ describe('Organization JSON-LD', () => {
     const contact = staticPages.find((p) => p.slug === 'contact');
     expect(contact).toBeDefined();
     const prose = contact.sections.flatMap((s) => s.paragraphs).join('\n');
-    expect(prose).toContain(`href="${SUPPORT_CONTACT_URL}"`);
+    expect(prose).toContain(`href="${new URL(SUPPORT_CONTACT_URL).pathname}"`);
   });
 
   it('does not claim a postal address it cannot back', () => {

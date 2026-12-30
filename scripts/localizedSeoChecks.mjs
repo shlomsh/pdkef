@@ -176,7 +176,7 @@ export function sitemapIsNoindexed(vercelConfig) {
 }
 
 /** Pages documented as having no Markdown twin: middleware.ts answers them with the Markdown 404 fallback. */
-export const NO_MARKDOWN_TWIN = new Set(['/licenses/', '/open/', '/drive/']);
+export const NO_MARKDOWN_TWIN = new Set(['/licenses/', '/open/', '/drive/', '/feedback/', '/he/feedback/', '/id/feedback/']);
 
 /**
  * What is wrong with a page's `<link rel="alternate" type="text/markdown">`, or null. An indexed page

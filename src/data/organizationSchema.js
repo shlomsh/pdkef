@@ -13,12 +13,12 @@
 export const SITE_URL = 'https://pdkef.com/';
 export const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
 
-// The one real support channel, and the same link /contact/ leads with
-// (src/data/staticPages.js). There is no support inbox or phone line, so
+// The one real support channel, our own private form, and the same link /contact/ leads
+// with (src/data/staticPages.js). There is no support inbox or phone line, so
 // the ContactPoint carries a url and no email/telephone - schema.org
 // requires neither, and inventing one would be worse than omitting it.
 /** @testSeam */
-export const SUPPORT_CONTACT_URL = `${GITHUB_REPO_URL}/issues/new`;
+export const SUPPORT_CONTACT_URL = `${SITE_URL}feedback/`;
 
 export const organization = {
   '@context': 'https://schema.org',
@@ -44,7 +44,7 @@ export const organization = {
     '@type': 'ContactPoint',
     contactType: 'customer support',
     url: SUPPORT_CONTACT_URL,
-    availableLanguage: ['English', 'Hebrew'],
+    availableLanguage: ['English', 'Hebrew', 'Indonesian'],
   },
 };
 

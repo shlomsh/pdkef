@@ -18,7 +18,7 @@ describe('precache manifest delivery policy', () => {
   const names = { manifestName: 'precache-manifest.json', workerName: 'sw.js' };
 
   it('keeps the online-only Drive page out of the install', () => {
-    expect(NEVER_PRECACHED_PAGES).toEqual(['drive/index.html']);
+    expect(NEVER_PRECACHED_PAGES).toEqual(['drive/index.html', 'feedback/index.html', 'he/feedback/index.html', 'id/feedback/index.html']);
     expect(shouldPrecache('merge/index.html', names)).toBe(true);
   });
 

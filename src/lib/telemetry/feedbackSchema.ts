@@ -13,9 +13,13 @@ import { REPORT_BYTE_LIMIT } from './ratingSchema.js';
 
 export const FEEDBACK_KINDS = ['problem', 'idea', 'thought'] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
-/** Where it was opened: at an error, from the window shown on the way out, or with a tool's own Feedback button. */
-const FEEDBACK_MOMENTS = ['error', 'leaving', 'button'] as const;
+/** Where it was opened: at an error, from the window shown on the way out, with a tool's own Feedback button, or on the feedback page. */
+const FEEDBACK_MOMENTS = ['error', 'leaving', 'button', 'page'] as const;
 export type FeedbackMomentName = (typeof FEEDBACK_MOMENTS)[number];
+
+/** The tool it is about, or `site` from the feedback page when the person did not come from a tool. */
+export type FeedbackTool = ToolId | 'site';
+const FEEDBACK_TOOLS: readonly FeedbackTool[] = [...TOOL_IDS, 'site'];
 
 export const MAX_FEEDBACK_WORDS = 1000;
 /** @testSeam */
@@ -31,7 +35,7 @@ export interface FeedbackEvent {
   readonly name: 'feedback';
   readonly properties: {
     readonly kind: FeedbackKind;
-    readonly tool: ToolId;
+    readonly tool: FeedbackTool;
     readonly moment: FeedbackMomentName;
     /** Left out when a person sent a problem without words. */
     readonly words?: string;
@@ -44,8 +48,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v);
 const KEYS = new Set(['kind', 'tool', 'moment', 'words', 'facts', 'steps']);
 
-/** Only a problem may come without words: its facts say something on their own. */
-export const canSendFeedback = (kind: FeedbackKind, words: string): boolean => kind === 'problem' || words.trim() !== '';
+/** Only a problem may come without words, and only from inside a tool: there its facts say something on their own. */
+export const canSendFeedback = (kind: FeedbackKind, moment: FeedbackMomentName, words: string): boolean => (kind === 'problem' && moment !== 'page') || words.trim() !== '';
 
 const isFact = ([name, value]: [string, unknown]) => FACT_NAME.test(name) && typeof value === 'string' && FACT_VALUE.test(value);
 export const isFeedbackFact = (name: string, value: string): boolean => isFact([name, value]);
@@ -54,8 +58,8 @@ export function parseFeedbackEvent(value: unknown): FeedbackEvent | null {
   if (!isObject(value) || value.name !== 'feedback' || Object.keys(value).length !== 2 || !isObject(value.properties)) return null;
   const { kind, tool, moment, words = '', facts, steps } = value.properties;
   if (!Object.keys(value.properties).every((key) => KEYS.has(key))) return null;
-  if (!isOneOf(FEEDBACK_KINDS, kind) || !isOneOf(TOOL_IDS, tool) || !isOneOf(FEEDBACK_MOMENTS, moment)) return null;
-  if (typeof words !== 'string' || words.length > MAX_FEEDBACK_WORDS || !canSendFeedback(kind, words)) return null;
+  if (!isOneOf(FEEDBACK_KINDS, kind) || !isOneOf(FEEDBACK_TOOLS, tool) || !isOneOf(FEEDBACK_MOMENTS, moment)) return null;
+  if (typeof words !== 'string' || words.length > MAX_FEEDBACK_WORDS || !canSendFeedback(kind, moment, words)) return null;
   if (!isObject(facts) || Object.keys(facts).length > MAX_FEEDBACK_FACTS || !Object.entries(facts).every(isFact)) return null;
   if (!Array.isArray(steps) || steps.length > MAX_FEEDBACK_STEPS || !steps.every((s) => typeof s === 'string' && STEP.test(s))) return null;
   const said = words.trim();
