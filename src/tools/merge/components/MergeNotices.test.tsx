@@ -28,9 +28,11 @@ describe('MergeNotices', () => {
         probeSettled
         failedEntry={null}
         failedReason={null}
+        shortage={null}
         otherError={false}
         unlockHref="/unlock/"
         onRemove={() => {}}
+        onTryAgain={() => {}}
         t={englishMergeMessages}
         offlineNotReady="offline line"
         {...props}
@@ -105,9 +107,25 @@ describe('MergeNotices', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('shows the too-large message for any other build error', () => {
+  it('says the merge stopped for any other build error', () => {
     mount({ otherError: true });
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(englishMergeMessages.errorTooLarge);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(englishMergeMessages.errorNotMerged);
+  });
+
+  it('says memory ran out, with one more try, in place of the merge stopping (PDK-163)', () => {
+    const onTryAgain = vi.fn();
+    mount({ shortage: 'no memory', otherError: true, onTryAgain });
+    const alerts = [...container.querySelectorAll('[role="alert"]')];
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].textContent).toContain('no memory');
+    act(() => alerts[0].querySelector('button')!.click());
+    expect(onTryAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the notice of a broken file beside it', () => {
+    mount({ ...broken('bad.pdf'), shortage: 'no memory' });
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(2);
+    expect(container.textContent).toContain('bad.pdf');
   });
 
   describe('in Hebrew', () => {

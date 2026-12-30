@@ -8,6 +8,7 @@ import { renderThumbnail } from '#lib/pdf/thumbnails.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
+import { isOutOfMemory } from '#lib/telemetry/outOfMemory.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { readSourceBytes } from '../lib/sourceBytes.ts';
@@ -123,7 +124,7 @@ function handleInspectFailure(
   if (cause && !offline) reportError('pdf_tool_run', documentFailed('MergeAddFile', cause, { ...placeOf(entry, entriesRef.current), pages: 'unknown' }), 'inspect_pdf');
   amendModel((snapshot) => ({
     ...snapshot,
-    entries: snapshot.entries.map((e) => (e.id === id ? { ...e, error: 'unreadable' as const, offline } : e)),
+    entries: snapshot.entries.map((e) => (e.id === id ? { ...e, error: 'unreadable' as const, offline, outOfMemory: isOutOfMemory(cause) } : e)),
   }));
 }
 

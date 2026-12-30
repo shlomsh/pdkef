@@ -70,7 +70,7 @@ function setup(fileName = 'photo.png', { gateOpen = true, online = true, chunkFa
     optionsRef: { current: { level: 'medium', targetKB: 5, flatten: false } },
     setAnnouncement: setAnnouncement as never,
     offlineNotReady: 'offline line',
-    outOfMemory: 'no memory for {size}',
+    outOfMemory: { file: 'no memory for {size}', files: '', memory: '', memoryUnknown: 'shared' },
     onOffline,
     isOnline: () => online,
     chunkFailureTarget,
@@ -147,7 +147,7 @@ describe('createCompressCallbacks', () => {
     const { callbacks, setAnnouncement } = setup();
     vi.mocked(reportError).mockClear();
     callbacks.fail(new RangeError('Array buffer allocation failed'));
-    expect(setAnnouncement).toHaveBeenCalledExactlyOnceWith('no memory for 100 B');
+    expect(setAnnouncement).toHaveBeenCalledExactlyOnceWith('no memory for 100 B shared');
     expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'CompressPhotoOutOfMemory' }), 'compress');
   });
 

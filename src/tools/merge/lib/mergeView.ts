@@ -1,5 +1,7 @@
 import { MergeFileError } from './merge.js';
 import { mergedTitle } from './mergePlan.ts';
+import { reportableCause } from './reportableCause.ts';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import type { LockedProbe } from '../state/mergeState.ts';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { FileEntry, SortMode } from './mergeModel.ts';
@@ -15,12 +17,19 @@ export interface FailedFile {
 // MERGE-04: which file failed, and why. Inspection catches most cases
 // before a merge is attempted; mergePdfs's MergeFileError is the second line.
 export function failedFileOf(entries: FileEntry[], preparedError: Error | null): FailedFile {
-  const failedEntry = entries.find((e) => e.error)
-    ?? (preparedError instanceof MergeFileError ? entries[preparedError.fileIndex] ?? null : null);
+  // A file there was no memory left for is not a bad one: shortageLineOf speaks for it.
+  const failedEntry = entries.find((e) => e.error && !e.outOfMemory)
+    ?? (preparedError instanceof MergeFileError && !isOutOfMemory(reportableCause(preparedError)) ? entries[preparedError.fileIndex] ?? null : null);
   const failedReason = failedEntry
     ? (failedEntry.offline ? 'offline' as const : failedEntry.error ?? (preparedError instanceof MergeFileError ? preparedError.reason : 'unreadable'))
     : null;
   return { failedEntry, failedReason };
+}
+
+/** PDK-163: the line for a merge, or a file added to it, that the device had no memory left for; null when that is not why. */
+export function shortageLineOf(entries: FileEntry[], preparedError: Error | null, sm: ShellMessages): string | null {
+  if (!entries.some((e) => e.outOfMemory) && !isOutOfMemory(reportableCause(preparedError))) return null;
+  return outOfMemoryLine(sm.outOfMemory, runSizeOf(entries, 0).bytes, { several: entries.length > 1 });
 }
 
 export function draftStatusLabelOf(draftSaveState: MergeDraftSaveState, sm: ShellMessages): string | null {

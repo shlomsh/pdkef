@@ -29,7 +29,8 @@ import { useLockedProbe } from './useLockedProbe.ts';
 import { useLazySurfaces, useRestoreSettling, type LazySurfaceOptions } from './useDraftSurface.ts';
 import { useMergeLifecycle } from './useMergeLifecycle.ts';
 import { useMergeHandlers } from './useMergeHandlers.ts';
-import { draftStatusLabelOf, failedFileOf, runSizeOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
+import { readAgain } from '../lib/readAgain.ts';
+import { draftStatusLabelOf, failedFileOf, shortageLineOf, runSizeOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
 import type MergeHints from '../components/MergeHints.tsx';
 import type { MergeWorkspaceProps } from '../components/MergeWorkspace.tsx';
 import type { MergeDraftPersistenceProps } from '../components/MergeDraftPersistence.tsx';
@@ -154,12 +155,13 @@ export function useMergeTool({
   const prepared = usePreparedMerge({ files: readyFiles, plan, fileIds, addPageNumbers, title, quietPolicy });
 
   const { failedEntry, failedReason } = failedFileOf(entries, prepared.error);
+  const shortage = shortageLineOf(entries, prepared.error, sm);
   const otherError = !failedEntry && prepared.status === 'error';
   const { needsUnlock, probeSettled, lockedView } = useLockedProbe(entries, state.lockedProbe, dispatch);
 
   const downloadFlow = useDownloadFlow({
     prepared, from: 'merge', fileName,
-    blocked: entries.length < 2 ? 'one-file' : (failedEntry || otherError) ? 'error' : null,
+    blocked: entries.length < 2 ? 'one-file' : (failedEntry || shortage || otherError) ? 'error' : null,
     // Page counts still arriving leave the plan empty; that is not "every page skipped".
     nothing: plan.length > 0 && outputPageCount(plan) === 0,
     announce: setAnnouncement,
@@ -229,8 +231,8 @@ export function useMergeTool({
       onPlanChange, announce: setAnnouncement, PageGrid, workspaceReady, layoutRef: setLayoutEl, linkRootRef: setLinkRootEl, documentRef, chipListRef, listRef, stripRef,
       grouped, rearranged, showSortControls: entries.length >= 2 && !rearranged, canReorderFiles, title, fileName,
       detail: downloadDetail(prepared, outputCount, sm, t.dir), outputCount, downloadFlow, prepared,
-      lockedView, needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, draftStatusLabel: state.draftModuleFailed ? t.draftSaverOff : draftStatusLabelOf(state.draftSaveState, sm),
-      onRemove: removeEntry, onRowKeyDown, onRowClick: scrollToCaption, onSortChange, onResetOrder: resetPageOrder, onStartAgain: reset,
+      lockedView, needsUnlock, probeSettled, failedEntry, failedReason, shortage, otherError, unlockHref, draftStatusLabel: state.draftModuleFailed ? t.draftSaverOff : draftStatusLabelOf(state.draftSaveState, sm),
+      onRemove: removeEntry, onTryAgain: () => { if (!readAgain(entries, amendModel, inspectEntry)) prepared.prepareNow(); }, onRowKeyDown, onRowClick: scrollToCaption, onSortChange, onResetOrder: resetPageOrder, onStartAgain: reset,
       onRename: renameOutput, onPageNumbersChange, onRenderedCountChange, onFirstKeyboardFocus, onInstall: requestInstall, t, sm,
     },
     announcement,

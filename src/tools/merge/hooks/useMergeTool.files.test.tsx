@@ -454,6 +454,35 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     });
   });
 
+  describe('a device that runs out of memory (PDK-163)', () => {
+    const noRoom = () => new RangeError('Array buffer allocation failed');
+
+    it('a file there was no memory to read is blamed for nothing, and Try again reads it and merges', async () => {
+      const big = await pdf('big.pdf');
+      Object.defineProperty(big, 'arrayBuffer', { configurable: true, value: () => Promise.reject(noRoom()) });
+      await addAndRead([await pdf('a.pdf'), big]);
+      expect(v().workspace.failedEntry).toBeNull();
+      expect(v().workspace.shortage).toContain('ran out of memory');
+      delete (big as { arrayBuffer?: unknown }).arrayBuffer;
+      await act(async () => { v().workspace.onTryAgain(); });
+      await read();
+      await built();
+      expect(v().workspace.shortage).toBeNull();
+      expect(names()).toEqual(['a.pdf', 'big.pdf']);
+    });
+
+    it('a merge that ran out runs again on Try again', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a device out of memory, which jsdom cannot be.
+      vi.mocked(mergePdfs).mockRejectedValueOnce(noRoom());
+      await addAndRead([await pdf('a.pdf'), await pdf('b.pdf')]);
+      await clockUntil(() => v().workspace.prepared.status === 'error');
+      expect(v().workspace.shortage).toContain('ran out of memory');
+      await act(async () => { v().workspace.onTryAgain(); });
+      await built();
+      expect(v().workspace.shortage).toBeNull();
+    });
+  });
+
   // The one read that can still find a file gone: the read when it is added.
   describe('a file the browser cannot read when it is added', () => {
     const addMoved = async (gone: 'NotFoundError' | 'NotReadableError' = 'NotFoundError') => {

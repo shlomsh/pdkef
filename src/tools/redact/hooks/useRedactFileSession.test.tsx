@@ -43,7 +43,7 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     function Probe() {
       session = useRedactFileSession({
         state, dispatch: vi.fn(), setAnnouncement: vi.fn(), setNeedsUnlock: vi.fn(),
-        resetForNewFile: vi.fn(), shellLines: { offlineNotReady: '', readerNotLoaded: '', outOfMemory: 'no memory for {size}', unknownProtection: '', replacementGone: '', stillOpen: '', replacedKept: '' },
+        resetForNewFile: vi.fn(), shellLines: { offlineNotReady: '', readerNotLoaded: '', outOfMemory: { file: 'no memory for {size}', files: '', memory: '', memoryUnknown: 'shared' }, unknownProtection: '', replacementGone: '', stillOpen: '', replacedKept: '' },
       });
       return null;
     }

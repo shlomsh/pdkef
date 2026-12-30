@@ -1,4 +1,5 @@
 import type { DocumentationLocaleId } from '../i18n/documentationLocales';
+import { englishOutOfMemory, type OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 
 /** What the shared page grid (src/shell/pageGrid/PageGrid.tsx) reads from a
  * tool's messages. */
@@ -65,7 +66,7 @@ export interface ShellMessages {
   /** PDK-177: the part that reads PDFs did not load, after the one automatic reload. The file is fine. */
   readerNotLoaded: string;
   /** PDK-163: opening, saving or compressing a file ran out of memory. Filled by `outOfMemoryLine`. */
-  outOfMemory: string;
+  outOfMemory: OutOfMemoryWords;
   /** PDK-253, for the editors (loadPdf.ts): a protection pdf.js does not know; a replacement that could not be read; where the replaced document is. */
   unknownProtection: string;
   replacementGone: string;
@@ -243,7 +244,7 @@ export const editorLoadLines = ({ offlineNotReady, readerNotLoaded, outOfMemory,
 export const englishShellMessages: ShellMessages = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
-  outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
+  outOfMemory: englishOutOfMemory,
   unknownProtection: "This PDF has a kind of protection PDkef can't open. Open it in the app it came from, save a copy without the protection, then try that copy.",
   replacementGone: '{name} didn’t open. It may have been moved or deleted since you picked it.',
   stillOpen: '{open} is still open.',
@@ -380,7 +381,12 @@ export const englishShellMessages: ShellMessages = {
 export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
   readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קבצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
-  outOfMemory: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת זיכרון גדול פי כמה מזה. סגרו לשוניות ואפליקציות אחרות ונסו שוב. אם זה לא מספיק, השתמשו במכשיר עם יותר זיכרון, או עבדו על חלק קטן יותר של הקובץ.',
+  outOfMemory: {
+    file: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת זיכרון גדול פי כמה מזה.',
+    files: 'נגמר הזיכרון במכשיר הזה. הגודל הכולל של הקבצים שלכם הוא \u2066{size}\u2069, והאיחוד שלהם דורש יותר זיכרון מזה.',
+    memory: 'במכשיר יש בערך \u2066{gb} GB\u2069 זיכרון, והוא מתחלק בין כל מה שפתוח בו. סגירת לשוניות ואפליקציות אחרות מפנה חלק ממנו.',
+    memoryUnknown: 'הזיכרון של המכשיר מתחלק בין כל מה שפתוח בו. סגירת לשוניות ואפליקציות אחרות מפנה חלק ממנו.',
+  },
   unknownProtection: 'ל-PDF הזה יש סוג הגנה ש-PDkef לא יכול לפתוח. פתחו אותו בתוכנה שממנה הוא הגיע, שמרו עותק בלי ההגנה, ונסו את העותק.',
   replacementGone: 'הקובץ \u2068{name}\u2069 לא נפתח. ייתכן שהוא הועבר או נמחק מאז שבחרתם אותו.',
   stillOpen: '\u2068{open}\u2069 עדיין פתוח.',
@@ -511,7 +517,12 @@ export const hebrewShellMessages: ShellMessages = {
 const indonesianShellMessages: ShellMessages = {
   offlineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja tanpa internet. Sambungkan sekali lagi, lalu buka filenya lagi.',
   readerNotLoaded: 'PDkef tidak dapat memuat bagian yang membaca PDF. File Anda baik-baik saja dan tetap di perangkat Anda. Periksa koneksi Anda, lalu muat ulang untuk mencoba lagi.',
-  outOfMemory: 'Perangkat ini kehabisan memori. Ukuran file Anda {size}, dan mengerjakannya butuh memori beberapa kali lipat dari itu. Tutup tab dan aplikasi lain, lalu coba lagi. Jika belum cukup, gunakan perangkat dengan memori lebih besar, atau kerjakan bagian file yang lebih kecil.',
+  outOfMemory: {
+    file: 'Perangkat ini kehabisan memori. Ukuran file Anda {size}, dan mengerjakannya butuh memori beberapa kali lipat dari itu.',
+    files: 'Perangkat ini kehabisan memori. Ukuran semua file Anda {size}, dan menggabungkannya butuh memori lebih dari itu.',
+    memory: 'Perangkat ini punya memori sekitar {gb} GB, dipakai bersama oleh semua yang sedang terbuka. Menutup tab dan aplikasi lain membebaskan sebagian.',
+    memoryUnknown: 'Memori perangkat dipakai bersama oleh semua yang sedang terbuka. Menutup tab dan aplikasi lain membebaskan sebagian.',
+  },
   unknownProtection: 'PDF ini memakai jenis perlindungan yang tidak bisa dibuka PDkef. Buka di aplikasi asalnya, simpan salinan tanpa perlindungan itu, lalu coba salinan tersebut.',
   replacementGone: '{name} tidak dapat dibuka. File itu mungkin sudah dipindahkan atau dihapus sejak Anda memilihnya.',
   stillOpen: '{open} masih terbuka.',

@@ -19,6 +19,8 @@ export type SaveTimings = {
   /** The largest page picture drawn, in megapixels; 0 when none was. */
   canvasMp: number;
   boxes: number;
+  /** Pages with at least one box or deletion. */
+  marked: number;
   blur: boolean;
   deleted: boolean;
   pictures: boolean;
@@ -57,7 +59,7 @@ export type ExportTrace = {
 };
 
 /** A trace of one export. The watchdog owns hidden time (a hidden tab is slowed and may be frozen). */
-export function exportTrace(start: { bytes: number; pages: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
+export function exportTrace(start: { bytes: number; pages: number; elements: number; marked: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
   let covered = 0;
@@ -95,7 +97,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
     close,
     timings() {
       close();
-      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
+      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, marked: start.marked, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; current_drawing = {}; sign(); },

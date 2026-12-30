@@ -65,7 +65,10 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   protectedOwnerOnlyBody: string;
   protectedUnlockIt: string;
   protectedHandoffFailed: string;
-  errorTooLarge: string;
+  errorNotMerged: string;
+  /** On Download, when nothing is merged and no one file is to blame. */
+  notMergedYet: string;
+  tryAgain: string;
   /* GRID-03: the Undo / Redo pair in the document header. */
   undo: string;
   redo: string;
@@ -173,7 +176,7 @@ export const englishMergeMessages: MergeMessages = {
   protectedOwnerOnlyBody: "It opens without a password, but Merge can't change it as it is. Unlock takes the protection off on your device, then you can merge it.",
   protectedUnlockIt: 'Unlock it',
   protectedHandoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
-  errorTooLarge: 'This set is too large for this device to merge in the browser. Try fewer files at a time.',
+  errorNotMerged: 'The merge stopped before it was done. Your files are unchanged.',
   undo: 'Undo',
   redo: 'Redo',
   undoLabel: 'Undo last change',
@@ -233,6 +236,8 @@ export const englishMergeMessages: MergeMessages = {
   savedLabel: 'Saved',
   downloadAgain: 'download again',
   buildFailed: 'Fix the file above to merge',
+  notMergedYet: 'Not merged yet',
+  tryAgain: 'Try again',
   allSkipped: 'Every page is skipped',
   dropAnywhereNote: 'Drop anywhere, or paste',
   emptyHeading: 'Drop PDFs or photos here, or paste',
@@ -290,7 +295,7 @@ export const hebrewMergeMessages: MergeMessages = {
   protectedOwnerOnlyBody: 'הוא נפתח בלי סיסמה, אבל אי אפשר לאחד אותו כמו שהוא. הסרת הנעילה מורידה את ההגנה במכשיר שלכם, ואז אפשר לאחד אותו.',
   protectedUnlockIt: 'הסרת נעילה',
   protectedHandoffFailed: 'לא הצלחנו לפתוח את הקובץ בכלי הסרת הנעילה. פתחו את הכלי ובחרו אותו שם.',
-  errorTooLarge: 'הסט הזה גדול מדי לאיחוד בדפדפן על המכשיר הזה. נסו פחות קבצים בכל פעם.',
+  errorNotMerged: 'האיחוד נעצר לפני שהסתיים. הקבצים שלכם לא השתנו.',
   undo: 'ביטול',
   redo: 'ביצוע מחדש',
   undoLabel: 'ביטול השינוי האחרון',
@@ -347,6 +352,8 @@ export const hebrewMergeMessages: MergeMessages = {
   savedLabel: 'נשמר',
   downloadAgain: 'הורדה שוב',
   buildFailed: 'תקנו את הקובץ למעלה כדי לאחד',
+  notMergedYet: 'הקבצים עוד לא אוחדו',
+  tryAgain: 'נסו שוב',
   allSkipped: 'כל העמודים נסתרים',
   dropAnywhereNote: 'אפשר לגרור לכל מקום, או להדביק',
   emptyHeading: 'גררו לכאן קבצי PDF או תמונות, או הדביקו אותם',
