@@ -16,7 +16,7 @@ import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfjsImportFailed, PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
-import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { englishOutOfMemory, isOutOfMemory, outOfMemoryLine, type OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 import { editorName } from './editorName.ts';
 import { slowOpenReason, type SlowOpen } from '#lib/pdf/slowOpen.ts';
 
@@ -42,7 +42,7 @@ export interface PdfLoadMessages {
   /** PDK-177: the PDF engine did not load online, and the reload path did not take it; the file is fine. */
   readerNotLoaded?: string;
   /** PDK-163: the browser ran out of memory opening the file. */
-  outOfMemory?: string;
+  outOfMemory?: OutOfMemoryWords;
   /** PDK-253: the file is protected in a way pdf.js cannot open, password or not. */
   unknownProtection?: string;
   /** PDK-253: the picked replacement ('{name}') could not be read; the open document ('{open}') stays. */
@@ -62,7 +62,7 @@ const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
-  outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
+  outOfMemory: englishOutOfMemory,
   unknownProtection: "This PDF has a kind of protection PDkef can't open. Open it in the app it came from, save a copy without the protection, then try that copy.",
   replacementGone: '{name} didn’t open. It may have been moved or deleted since you picked it.',
   stillOpen: '{open} is still open.',

@@ -53,7 +53,7 @@ export function MergeRailPinnedSlot({ p, requestReplace }: SlotProps) {
       renderedCount={state.renderedCount}
       renderTotal={p.plan.length}
       outputCount={p.outputCount}
-      hasFailedEntry={!!p.failedEntry}
+      hasFailedEntry={!!p.failedEntry && !p.shortage}
       isOutputNameBeingRenamed={state.isRenamingOutputName}
       onChooseFiles={requestReplace}
       onStartAgain={p.onStartAgain}

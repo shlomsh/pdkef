@@ -7,7 +7,7 @@ import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { placeOf } from '#editor/export/exportPlace.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { isOutOfMemory, outOfMemoryLine, type OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import {
@@ -63,7 +63,7 @@ export interface RunSignExportDeps {
   lifecycleDispatch: (action: SignLifecycleAction) => void;
   messages: SignMessages;
   /** PDK-163: the shell's line for a save that ran out of memory. */
-  outOfMemory?: string;
+  outOfMemory?: OutOfMemoryWords;
   /** Kept up to date with where the run is and how far, for a stall report. */
   whereRef?: { current: Facts };
 }

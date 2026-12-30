@@ -66,7 +66,7 @@ export default function MergeRailPinned({
           totalCount={renderTotal}
           pageCount={outputCount}
           progress={prepared.progress}
-          errorMessage={hasFailedEntry ? undefined : t.buildFailed}
+          errorMessage={hasFailedEntry ? undefined : t.mergeStopped}
           messages={t}
           chooseFilesLabel={sm.chooseFilesMany}
           onChooseFiles={onChooseFiles}

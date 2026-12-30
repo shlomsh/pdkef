@@ -7,7 +7,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { Reportable } from '#lib/telemetry/diagnosedError.ts';
-import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { isOutOfMemory, outOfMemoryLine, type OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
@@ -151,7 +151,7 @@ interface CompressCallbacksInput {
   /** MEM-44: the line a failed PDF-engine fetch shows offline, and how the browser's connection is read (a test supplies it). */
   offlineNotReady?: string;
   /** PDK-163: the shell's line for a build that ran out of memory. */
-  outOfMemory?: string;
+  outOfMemory?: OutOfMemoryWords;
   /** Told the failure the moment it is judged offline, so the card reads that verdict instead of deciding again at render. */
   onOffline?: (err: unknown) => void;
   isOnline?: () => boolean;

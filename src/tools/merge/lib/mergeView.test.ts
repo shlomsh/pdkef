@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { englishMergeMessages } from '../messages';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import { MergeFileError } from './merge.js';
-import { draftStatusLabelOf, failedFileOf, lockedStateOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from './mergeView.ts';
+import { draftStatusLabelOf, failedFileOf, lockedStateOf, mergeSignatureOf, outputTitleOf, readyFilesOf, shortageLineOf, sortOptionsOf } from './mergeView.ts';
 import type { FileEntry } from './mergeModel.ts';
 import type { LockedProbe } from '../state/mergeState.ts';
 
@@ -23,6 +23,26 @@ describe('failedFileOf', () => {
   });
   it('ignores an error that is not a file error', () => {
     expect(failedFileOf([entry(0)], new Error('x')).failedEntry).toBeNull();
+  });
+});
+
+describe('shortageLineOf (PDK-163)', () => {
+  const sized = (id: number, bytes: number, extra?: Partial<FileEntry>) => entry(id, undefined, `${id}.pdf`, { file: new File([new Uint8Array(bytes)], `${id}.pdf`), ...extra });
+  const noRoom = new RangeError('Array buffer allocation failed');
+
+  it.each([
+    ['the merge itself', noRoom],
+    ['reading one of its files', new MergeFileError('x', { fileIndex: 1, reason: 'unreadable', cause: noRoom })],
+  ])('adds up every file when memory ran out in %s', (_where, error) => {
+    expect(shortageLineOf([sized(0, 1000), sized(1, 2000)], error, englishShellMessages)).toContain('Your files are 3.0 KB together');
+  });
+  it('knows a file there was no memory left to read when it was added', () => {
+    expect(shortageLineOf([sized(0, 2000, { error: 'unreadable', outOfMemory: true })], null, englishShellMessages)).toContain('Your file is 2.0 KB');
+  });
+  it('leaves every other failure alone', () => {
+    const entries = [entry(0), entry(1, 'unreadable')];
+    expect(shortageLineOf(entries, null, englishShellMessages)).toBeNull();
+    expect(shortageLineOf(entries, new Error('Invalid PDF structure.'), englishShellMessages)).toBeNull();
   });
 });
 

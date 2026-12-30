@@ -15,6 +15,8 @@ interface MergeNoticesProps {
   probeSettled: boolean;
   failedEntry: FileEntry | null;
   failedReason: 'encrypted' | 'unreadable' | 'moved' | 'offline' | null;
+  /** PDK-163: the device ran out of memory, so no file is to blame: this line is shown alone. */
+  shortage: string | null;
   otherError: boolean;
   unlockHref: string;
   onRemove: (id: number) => void;
@@ -24,7 +26,8 @@ interface MergeNoticesProps {
 }
 
 /** What replaces or precedes the page grid when a file cannot take part. */
-export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, onRemove, t, offlineNotReady }: MergeNoticesProps) {
+export default function MergeNotices({ needsUnlock, probeSettled, failedEntry: failed, failedReason, shortage, otherError, unlockHref, onRemove, t, offlineNotReady }: MergeNoticesProps) {
+  const failedEntry = shortage ? null : failed;
   return (
     <>
       {needsUnlock && (
@@ -87,7 +90,7 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
         <ErrorMessage title="">{offlineNotReady}</ErrorMessage>
       )}
 
-      {!needsUnlock && otherError && <ErrorMessage>{t.errorTooLarge}</ErrorMessage>}
+      {!needsUnlock && (shortage || otherError) && <ErrorMessage>{shortage ?? t.errorNotMerged}</ErrorMessage>}
     </>
   );
 }

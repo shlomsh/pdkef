@@ -32,7 +32,7 @@ import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { isOutOfMemory, outOfMemoryLine, type OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import type { RedactMessages } from '../messages.ts';
 import { announceShareResult } from '../lib/shareResult.ts';
@@ -275,7 +275,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   getFileBytes: () => ArrayBuffer | null;
   /** PDK-163: the shell's line for a save that ran out of memory. */
-  outOfMemory?: string;
+  outOfMemory?: OutOfMemoryWords;
 }) {
   const { file, picturesOnly } = state.document;
   // RED-77: a picture opened is a picture saved, by every exit.

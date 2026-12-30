@@ -20,6 +20,8 @@ export interface FileEntry {
   error: 'encrypted' | 'unreadable' | 'moved' | null;
   /** MEM-44: an `unreadable` entry whose PDF engine could not be fetched offline, not a bad file. */
   offline?: boolean;
+  /** PDK-163: an `unreadable` entry the device had no memory left to read, not a bad file. */
+  outOfMemory?: boolean;
 }
 
 /* Direction A wave 2 (Shlomi): Reverse folded into the Sort select as its

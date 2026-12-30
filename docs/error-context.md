@@ -93,8 +93,9 @@ Reading one, and what to do when it falls short: [error-triage.md](./error-triag
 
 Built (PDK-163, 2026-12-25, the owner's choice: a quick honest message first, bigger changes only if reports show a real
 problem). When the browser says memory ran out (`isOutOfMemory`, `src/lib/telemetry/outOfMemory.ts`), Sign, Redact and Highlight
-say so when a file fails to open or download, and Compress when one file fails: what happened, the file's size as the reason,
-what to do. The same test names the report `*OutOfMemory`, so what is shown is counted. "Draft not saved" says to download before
+say so when a file fails to open or download, Compress when one file fails, and Merge when the merge or a file added to it does: the
+size of the work, and the device's memory where the browser says it. It gives the facts and leaves the conclusion to the person, never
+"use fewer files" or "use another device" (Shlomi, 2026-12-30). The same test names the report `*OutOfMemory`, so what is shown is counted. "Draft not saved" says to download before
 closing the tab, in every tool. Not covered: Highlight's Share, a Compress photo set, and the other tools' own failure lines. A tab
 the browser kills runs no code, so it shows nothing; Redact alone reports it, when the same tab loads again (`RedactTabKilled*`).
 

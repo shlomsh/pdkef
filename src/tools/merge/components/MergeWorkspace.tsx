@@ -53,6 +53,8 @@ export interface MergeWorkspaceProps extends FailedFile {
   lockedView: boolean;
   needsUnlock: ComponentProps<typeof MergeNotices>['needsUnlock'];
   probeSettled: boolean;
+  /** PDK-163: the line shown alone when the device ran out of memory. */
+  shortage: string | null;
   otherError: boolean;
   unlockHref: string;
   draftStatusLabel: string | null;
@@ -166,6 +168,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
             probeSettled={p.probeSettled}
             failedEntry={p.failedEntry}
             failedReason={p.failedReason}
+            shortage={p.shortage}
             otherError={p.otherError}
             unlockHref={p.unlockHref}
             onRemove={p.onRemove}

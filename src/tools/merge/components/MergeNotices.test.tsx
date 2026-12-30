@@ -28,6 +28,7 @@ describe('MergeNotices', () => {
         probeSettled
         failedEntry={null}
         failedReason={null}
+        shortage={null}
         otherError={false}
         unlockHref="/unlock/"
         onRemove={() => {}}
@@ -105,9 +106,17 @@ describe('MergeNotices', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('shows the too-large message for any other build error', () => {
+  it('says the merge stopped for any other build error', () => {
     mount({ otherError: true });
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(englishMergeMessages.errorTooLarge);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(englishMergeMessages.errorNotMerged);
+  });
+
+  it('shows only the shortage when the device ran out of memory, and blames no file (PDK-163)', () => {
+    mount({ ...broken('big.pdf'), shortage: 'no memory' });
+    const alerts = [...container.querySelectorAll('[role="alert"]')];
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].textContent).toContain('no memory');
+    expect(container.textContent).not.toContain('big.pdf');
   });
 
   describe('in Hebrew', () => {

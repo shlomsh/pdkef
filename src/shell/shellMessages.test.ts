@@ -22,10 +22,17 @@ describe('shell messages', () => {
     expect(messages.ratingModalIntro).toBe(intro);
   });
 
-  it('say what happened, the size as the reason, then what to do, when memory runs out (PDK-163)', () => {
-    expect(englishShellMessages.outOfMemory).toBe('This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.');
-    expect(hebrewShellMessages.outOfMemory).toContain('\u2066{size}\u2069'); // the size keeps its own order inside Hebrew
-    expect(getShellMessages('id')!.outOfMemory).toContain('{size}');
+  it.each([['en', englishShellMessages], ['he', hebrewShellMessages], ['id', getShellMessages('id')!]] as const)('give the size and the device\'s memory when memory runs out (PDK-163, %s)', (_locale, { outOfMemory }) => {
+    expect(outOfMemory.file).toContain('{size}');
+    expect(outOfMemory.files).toContain('{size}');
+    expect(outOfMemory.memory).toContain('{gb} GB');
+    expect(outOfMemory.memoryUnknown).not.toContain('{');
+  });
+
+  it('keep the size and the memory in their own order inside Hebrew', () => {
+    expect(hebrewShellMessages.outOfMemory.file).toContain('\u2066{size}\u2069');
+    expect(hebrewShellMessages.outOfMemory.files).toContain('\u2066{size}\u2069');
+    expect(hebrewShellMessages.outOfMemory.memory).toContain('\u2066{gb} GB\u2069');
   });
 
   it('say the approved line for a reader that did not load (PDK-177)', () => {

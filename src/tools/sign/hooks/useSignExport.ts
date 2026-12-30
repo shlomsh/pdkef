@@ -8,6 +8,7 @@ import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import type { OutOfMemoryWords } from '#lib/telemetry/outOfMemory.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
@@ -39,7 +40,7 @@ interface SignExportOptions {
   setAnnouncement: (message: string) => void;
   messages: SignMessages;
   /** PDK-163: the shell's line for a save that ran out of memory. */
-  outOfMemory?: string;
+  outOfMemory?: OutOfMemoryWords;
 }
 
 /**
