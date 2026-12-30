@@ -108,7 +108,20 @@ describe('what is sent', () => {
     ]);
   });
 
+  it('a document left with every mark taken back says how', async () => {
+    const back = { emptied: 'clear_page', had: '2_5', empty_for: 'le30s' } as const;
+    reportTrail(IDS, { stage: 'left', seen: 5, marks: '0', back }, {});
+    const [{ properties }] = await sent();
+    expect(properties).toMatchObject({ stage: 'left', marks: '0', ...back });
+    expect(properties).not.toHaveProperty('back');
+  });
+
+  const back = { emptied: 'undo', had: '1', empty_for: 'le10s' };
   it.each([
+    ['marks taken back with some still on', { stage: 'left', seen: 1, marks: '1', back }],
+    ['another way to take them back', { stage: 'left', seen: 1, marks: '0', back: { ...back, emptied: 'secret words' } }],
+    ['an exact number of them', { stage: 'left', seen: 1, marks: '0', back: { ...back, had: '7' } }],
+    ['an exact time since', { stage: 'left', seen: 1, marks: '0', back: { ...back, empty_for: '7s' } }],
     ['a kind off the list', { stage: 'used', kind: 'secret words' }],
     ['a way off the list', { stage: 'used', kind: 'blur', way: 'secret words' }],
     ['a time that is no number', { stage: 'finished', seen: NaN }],

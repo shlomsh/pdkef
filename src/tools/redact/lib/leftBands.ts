@@ -8,6 +8,8 @@ export function markBand(count: number): MarkBand {
   return count <= 20 ? '6_20' : 'over_20';
 }
 
+export const STAY_BANDS: readonly StayBand[] = ['le10s', 'le30s', 'le2m', 'le10m', 'gt10m'];
+
 /** A closed band for how long a file was in front of the person (PDK-280). Pure. */
 export function stayBand(ms: number): StayBand {
   if (ms <= 10_000) return 'le10s';

@@ -11,6 +11,8 @@
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { browserId, documentId } from '#lib/telemetry/browserTrail.ts';
 import { FILE_SOURCES, MARK_BANDS, MARK_KINDS, SINCES, type FileSource, type MarkBand, type MarkKind, type Since } from '#lib/telemetry/usageEventSchema.ts';
+import { EMPTIED, type TakenBack } from './emptied.ts';
+import { STAY_BANDS } from './leftBands.ts';
 import { MARK_WAYS, type MarkWay } from './usedMarks.ts';
 import { WORDS_BANDS, type WordsBand } from './wordsBand.ts';
 
@@ -30,7 +32,7 @@ export type TrailStage =
   | { stage: 'used'; kind: Exclude<MarkKind, 'mixed'>; way?: MarkWay; repeated?: true }
   | { stage: 'read'; words: WordsBand }
   | { stage: 'pressed' }
-  | { stage: 'left'; seen: number; marks: MarkBand }
+  | { stage: 'left'; seen: number; marks: MarkBand; back?: TakenBack }
   | { stage: 'finished'; seen: number };
 
 interface TrailContext {
@@ -83,6 +85,11 @@ function checked(step: TrailStage, { source, since }: TrailContext): Record<stri
   if (step.stage === 'left') {
     if (!MARK_BANDS.includes(step.marks)) return null;
     props.marks = step.marks;
+    if (step.back) {
+      const { emptied, had, empty_for } = step.back;
+      if (step.marks !== '0' || !EMPTIED.includes(emptied) || !MARK_BANDS.includes(had) || !STAY_BANDS.includes(empty_for)) return null;
+      Object.assign(props, { emptied, had, empty_for });
+    }
   }
   if (step.stage === 'left' || step.stage === 'finished') {
     if (!Number.isFinite(step.seen)) return null;

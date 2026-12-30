@@ -152,6 +152,63 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     recorder.restore();
   });
 
+  it('a document left with every mark taken back says how the last one went, the most there were and the time since', async () => {
+    const lefts = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> })
+      .filter(({ name, properties }) => name === 'tool_document' && properties.stage === 'left').map(({ properties: { marks, emptied, had, empty_for } }) => ({ marks, emptied, had, empty_for }));
+    const opened = () => vi.mocked(sendToSink).mock.calls.filter(([e]) => e.name === 'tool_document' && e.properties.stage === 'opened').length;
+    const recorder = installBeaconRecorder();
+    setReportingEnabledForTests(true);
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const show = (value: 'hidden' | 'visible') => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
+      const tab = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(value);
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (value === 'visible') tab.mockRestore();
+    };
+    const mark = (id: string) => ({ id, pageIndex: 0, type: 'blackout', left: 1, top: 1, width: 5, height: 5 }) as never;
+    const step = (id: string, type: string) => ({ id, type }) as never;
+    const edit = (elements: never[], past: never[]) => { state = { ...state, edits: { ...state.edits, elements, history: { past, future: [] } } }; draw(); };
+    const open = async (more: Uint8Array) => {
+      const file = new File([more as BlobPart], 'secret-name.pdf', { type: 'application/pdf' });
+      (file as any).arrayBuffer = () => Promise.resolve(more.slice().buffer);
+      state = { ...state, document: { ...state.document, file, status: 'editing' }, edits: { ...state.edits, elements: [], history: { past: [], future: [] } } };
+      draw();
+      const before = opened();
+      await act(async () => { await session.handleFilesAdded([file]); });
+      await waitUntil(() => opened() === before + 1);
+    };
+    await open(bytes);
+    edit([mark('a'), mark('b')], [step('1', 'ADD_ELEMENT')]);
+    vi.advanceTimersByTime(20_000);
+    edit([], [step('2', 'CLEAR_PAGE'), step('1', 'ADD_ELEMENT')]);
+    vi.advanceTimersByTime(5_000);
+    show('hidden');
+    vi.advanceTimersByTime(3_600_000);
+    show('visible');
+    // The undo chip going away changes the edits, not how or when they were emptied.
+    state = { ...state, edits: { ...state.edits, undoAction: null } };
+    draw();
+    vi.advanceTimersByTime(20_000);
+    show('hidden');
+    show('visible');
+    edit([mark('c')], [step('3', 'ADD_ELEMENT')]);
+    show('hidden');
+    show('visible');
+    await open(await buildPdf([{ lines: ['another'] }]));
+    show('hidden');
+    expect(lefts()).toEqual([
+      { marks: '0', emptied: 'clear_page', had: '2_5', empty_for: 'le10s' },
+      { marks: '0', emptied: 'clear_page', had: '2_5', empty_for: 'le30s' },
+      { marks: '1' },
+      { marks: '1' },
+      { marks: '0' },
+    ]);
+    show('visible');
+    vi.useRealTimers();
+    setReportingEnabledForTests(false);
+    recorder.restore();
+  });
+
   it('says once whether the open document has words, also when they were read before its ids were made (PDK-281)', async () => {
     const reads = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { properties: Record<string, unknown> }).filter(({ properties }) => properties.stage === 'read');
     const recorder = installBeaconRecorder();

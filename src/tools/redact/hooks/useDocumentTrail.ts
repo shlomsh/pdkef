@@ -3,7 +3,8 @@ import { sourceIdForBytes } from '#lib/drafts/draftStore.ts';
 import { reportTrail, trailIds, type TrailIds, type TrailStage } from '../lib/documentTrail.ts';
 import { acceptedSource } from '#lib/handoff/fileArrival.ts';
 import { pageVisit } from '#lib/telemetry/visitRecency.ts';
-import { markBand } from '../lib/leftBands.ts';
+import { emptiedBy, type TakenBack } from '../lib/emptied.ts';
+import { markBand, stayBand } from '../lib/leftBands.ts';
 import { placedCount, usedMarks } from '../lib/usedMarks.ts';
 import type { WordsBand } from '../lib/wordsBand.ts';
 import type { RedactState } from '../state/redactState.ts';
@@ -25,20 +26,29 @@ interface Trail {
  * hashed twice for this, and nothing waits for it. `onRead` is to be called when the open file's text has been read, which
  * the note under a first mark or Find asks for. `onVisibility` is to be called when the page is hidden or shown.
  */
-export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
+export default function useDocumentTrail({ document: { file }, edits, save }: RedactState): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
+  const { elements } = edits;
   const now = useRef({ file, elements, at: save.at });
   now.current = { file, elements, at: save.at };
   const trail = useRef<Trail | null>(null);
   /** What was said of each document in this page load, so going back to one says nothing twice. */
   const said = useRef(new Map<string, Set<string>>());
-  /** The marks of the open file as last drawn: a new file has replaced them by the time the old one is left. */
-  const marked = useRef(elements);
+  /**
+   * The work on the open file as last drawn: a new file has replaced it by the time the old one is left. With it, the most
+   * marks there were at one time, and how and when (in view) the last one went.
+   */
+  const work = useRef({ file, edits, most: 0, by: null as TakenBack['emptied'] | null, at: 0 });
   /** What the text of a file read as, kept until its ids are made. */
   const read = useRef<{ file: File | null; words: WordsBand } | null>(null);
-  const seen = useRef({ ms: 0, since: null as number | null, left: 0 });
+  const seen = useRef({ ms: 0, since: null as number | null, left: 0, told: 0 });
   /** What the open file does when the page is hidden or shown. */
   const visibility = useRef<(() => void) | null>(null);
 
+  /** Milliseconds in view since the file was opened. */
+  const inView = () => {
+    const { told, ms, since } = seen.current;
+    return told + ms + (since === null ? 0 : performance.now() - since);
+  };
   /** Seconds in view since the last report, and starts counting again. */
   const takeSeen = () => {
     const clock = seen.current;
@@ -46,6 +56,7 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     if (clock.since !== null) clock.ms += t - clock.since;
     if (clock.since !== null) clock.since = t;
     const seconds = clock.ms / 1000;
+    clock.told += clock.ms;
     clock.ms = 0;
     return seconds;
   };
@@ -75,7 +86,9 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
     const clock = seen.current;
     if (!current || current.file !== left || current.said.has('finished') || clock.left >= MAX_LEFT) return;
     clock.left += 1;
-    reportTrail(current.ids, { stage: 'left', seen: takeSeen(), marks: markBand(placedCount(marked.current)) }, current.context);
+    const { edits: { elements: marks }, most, by, at } = work.current;
+    const back = by && !marks.length ? { emptied: by, had: markBand(most), empty_for: stayBand(inView() - at) } : undefined;
+    reportTrail(current.ids, { stage: 'left', seen: takeSeen(), marks: markBand(placedCount(marks)), back }, current.context);
   };
 
   // Read before any file is stored: a stored one reads as an earlier visit.
@@ -85,7 +98,7 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
   useEffect(() => {
     if (!file) return undefined;
     const visible = () => document.visibilityState !== 'hidden';
-    seen.current = { ms: 0, since: visible() ? performance.now() : null, left: 0 };
+    seen.current = { ms: 0, since: visible() ? performance.now() : null, left: 0, told: 0 };
     visibility.current = () => {
       const clock = seen.current;
       if (visible()) {
@@ -103,9 +116,14 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
   }, [file]);
 
   useEffect(() => {
-    marked.current = elements;
+    const last = work.current;
+    if (last.file !== file) work.current = { file, edits, most: placedCount(elements), by: null, at: 0 };
+    else if (last.edits !== edits) {
+      const by = emptiedBy(last.edits, edits);
+      work.current = { file, edits, most: Math.max(last.most, placedCount(elements)), by: by ?? last.by, at: by ? inView() : last.at };
+    }
     catchUp();
-  }, [file, elements, save.at]);
+  }, [file, edits, save.at]);
 
   const follow = async (bytes: ArrayBuffer) => {
     const { file: opening } = now.current;
