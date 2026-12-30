@@ -92,7 +92,7 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
       )}
 
       {!needsUnlock && shortage && (
-        <ErrorMessage>
+        <ErrorMessage title="">
           {shortage}
           {' '}
           <button type="button" class={pdfToolStyles['quiet-link']} onClick={onTryAgain}>
