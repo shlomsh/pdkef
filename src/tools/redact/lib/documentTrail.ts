@@ -100,8 +100,9 @@ export function reportTrail(ids: TrailIds, step: TrailStage, context: TrailConte
     const send = (name: string, as: string, more = {}) => sendToSink({ name, properties: { ...props, ...more, $geoip_disable: true } }, undefined, as);
     if (!send('tool_document', ids.document)) return false;
     sent += 1;
-    // The browser's side of it: that a document was opened or finished, and which, so a return with another one can be told.
-    if (step.stage === 'opened' || step.stage === 'finished') send('tool_browser', ids.browser, { document: ids.document });
+    // The browser's side of it: that a document was opened, marked or finished, and which, so the host can follow one person
+    // over all their visits, and a return with another document can be told.
+    if (step.stage === 'opened' || step.stage === 'used' || step.stage === 'finished') send('tool_browser', ids.browser, { document: ids.document });
     return true;
   } catch {
     // expected: analytics must never alter the document workflow

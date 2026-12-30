@@ -24,6 +24,8 @@ already saved before this began. The per-visit numbers from before counted only 
   further back than `tool_visitor`: before, a visit without a file carried nothing that ties it to the next one.
 - From opening a file on, the key is person, document and tool together, which is the id of `tool_document`. Coming back to the same file continues its journey; another
   person, file or tool is another one. The document is known by its contents, so a rename keeps it and an edited file is new.
+- Group in the query, never when sending: `tool_browser` carries the person (`distinct_id`), `document` and `tool` as separate fields on `opened`, `used` and `finished`, so
+  one event answers per journey, per person or for the whole tool. `used` is on it only from the release that added it; before, take it from `tool_document`, whose `distinct_id` is that `document`.
 
 "On their first visit" counts people too, though its events carry one id per page load: `newtool` is sent once per browser and tool, on its first opening, so each
 person is one page load. Reloads, reopened saved work and later visits are therefore out, and someone who finishes only on a later visit reads as a drop: 2 of the 88

@@ -130,7 +130,7 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     ]);
     expect(new Set(document_().map(({ as }) => as)).size).toBe(1);
     const browser = trail().filter(({ name }) => name === 'tool_browser');
-    expect(browser.map(({ properties }) => properties.stage)).toEqual(['opened', 'opened', 'finished']);
+    expect(browser.map(({ properties }) => properties.stage)).toEqual(['opened', 'used', 'used', 'used', 'opened', 'finished']);
     expect(new Set(browser.map(({ as }) => as)).size).toBe(1);
     expect(browser[0].properties).toMatchObject({ source: 'pick', document: document_()[0].as });
     expect(JSON.stringify(trail())).not.toMatch(/secret-name|sha256/);
