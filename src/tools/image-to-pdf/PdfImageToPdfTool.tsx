@@ -280,7 +280,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ practice, quietPo
       }}
       empty={{ art: <ImageToPdfVerb />, message: t.dropHere, practice }}
       clearAll={{ onClear: reset, summary: fileSummary }}
-      analytics={{ tool: 'image-to-pdf', status }}
+      analytics={{ tool: 'image-to-pdf', status, document: entries[0]?.file }}
       shellMessages={shellMessages}
     >
       <LeftOutNotes refused={rejectedFiles} unreadable={stillListed(unreadableFiles, entries)} t={t} />

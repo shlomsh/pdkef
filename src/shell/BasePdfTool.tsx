@@ -13,9 +13,10 @@ import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { droppedFolderFailed } from './droppedFolderFailed.ts';
 import { useRunLifecycle, type RunSize } from './useRunLifecycle.ts';
-import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
+import type { AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
+import { usePageView } from './usePageView.ts';
 import type { FileSource } from '#lib/telemetry/usageEventSchema.ts';
 import { useWindowFileDrop, leftWindow } from './useWindowFileDrop.ts';
 import { acceptsFile } from './acceptsFile.ts';
@@ -128,6 +129,8 @@ interface BasePdfToolProps {
     pageTool?: AnalyticsTool;
     /** How big the run is, for the report of one that stalls. Without it, the size of `identity.file`. */
     size?: RunSize;
+    /** A list tool's first file, by which its work counts as the same when it is opened again. Without it, `identity.file`. */
+    document?: File | null;
   };
   owns?: {
     shell?: boolean;
@@ -203,16 +206,9 @@ function BasePdfTool({
 
   // This is intentionally based on a tool's coarse public state, never its
   // file, options, error object, or local draft. See ANALYTICS.md.
-  // One page view per mount, sent as soon as the page's tool is known.
-  const pageViewedRef = useRef(false);
-  const viewedTool = pageTool ?? analyticsTool;
-  useEffect(() => {
-    if (!viewedTool || pageViewedRef.current) return;
-    pageViewedRef.current = true;
-    reportToolLifecycleEvent('tool_page_viewed', viewedTool);
-  }, [viewedTool]);
+  usePageView(pageTool ?? analyticsTool);
 
-  useFileAccepted({ analyticsTool, hasFiles, file, multiple });
+  useFileAccepted({ analyticsTool, hasFiles, file, multiple, document: analytics?.document ?? file });
 
   useRunLifecycle(analyticsTool, analyticsStatus, analytics?.size ?? (identity?.file ? { bytes: identity.file.size } : undefined));
 

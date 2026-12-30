@@ -11,7 +11,7 @@ const SLOW_MS = 4000;
 
 const STAGE_BANDS: [upTo: number, band: string][] = [[250, 'le250ms'], [1000, 'le1s'], [2500, 'le2.5s'], [4000, 'le4s'], [10_000, 'le10s'], [30_000, 'le30s'], [60_000, 'le60s']];
 /** A closed band for one step of a save, in milliseconds; upper bounds included. */
-const stageBand = (ms: number) => STAGE_BANDS.find(([upTo]) => ms <= upTo)?.[1] ?? 'gt60s';
+export const stageBand = (ms: number) => STAGE_BANDS.find(([upTo]) => ms <= upTo)?.[1] ?? 'gt60s';
 
 class RedactCodeLoadSlow extends CodeError {
   constructor(facts: DocumentFacts) {
@@ -51,14 +51,21 @@ class RedactCheckSlow extends DocumentError {
 
 const SLOWEST = { load: RedactCodeLoadSlow, open: RedactOpenSlow, draw: RedactDrawSlow, finish: RedactWriteSlow, check: RedactCheckSlow };
 
-/** Reports a made and checked copy that took over 4 seconds, unless the tab was hidden during it. */
-export function reportSlowSave(save: SaveTimings, checkMs: number): void {
+/** The steps of a save with its check, their sum, and the longest one. Render, pixels, encode and blur are part of draw, so they are never added. */
+export function saveSteps(save: SaveTimings, checkMs: number) {
   const ms: Partial<Record<SaveStage | 'check', number>> = { ...save.ms, check: checkMs };
   const steps = ['load', 'open', 'draw', 'finish', 'check'] as const;
-  // Render, pixels, encode and blur are part of draw, so they are never added to the total.
-  const total = steps.reduce((sum, step) => sum + (ms[step] ?? 0), 0);
+  return {
+    ms,
+    total: steps.reduce((sum, step) => sum + (ms[step] ?? 0), 0),
+    slowest: steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst)),
+  };
+}
+
+/** Reports a made and checked copy that took over 4 seconds, unless the tab was hidden during it. */
+export function reportSlowSave(save: SaveTimings, checkMs: number): void {
+  const { ms, total, slowest } = saveSteps(save, checkMs);
   if (total <= SLOW_MS || save.hidden) return;
-  const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
   const Slow = slowest === 'draw' && (ms.encode ?? 0) > (ms.draw ?? 0) / 2 ? RedactEncodeSlow : SLOWEST[slowest];
   // What is left of the drawing once its timed parts are taken out: opening each page and painting the boxes and colours.
   // Embedding the pictures is in it only on the pictures-only path; on the normal PDF path that is in t_finish.

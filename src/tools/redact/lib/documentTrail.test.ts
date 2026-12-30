@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // PDK-281: the ids are one-way, belong to one browser and expire; what goes beside them is a closed list.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_TRAIL_EVENTS, reportTrail, resetTrailForTests, TRAIL_DAYS, trailIds, type TrailStage } from './documentTrail.ts';
+import { MAX_TRAIL_EVENTS, reportTrail, resetTrailForTests, trailIds, type TrailStage } from './documentTrail.ts';
+import { resetBrowserTrailForTests, TRAIL_DAYS } from '#lib/telemetry/browserTrail.ts';
 import { resetSinkForTests } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
@@ -14,6 +15,7 @@ const ids = (fingerprint = FILE, now = NOW) => trailIds(fingerprint, now).then((
 beforeEach(() => {
   localStorage.clear();
   resetTrailForTests();
+  resetBrowserTrailForTests();
 });
 
 describe('the two ids', () => {

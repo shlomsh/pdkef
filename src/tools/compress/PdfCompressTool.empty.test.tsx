@@ -12,9 +12,11 @@ import { installToolHarness, type ToolHarness } from '../../test/harness/toolHar
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
+import { reportDocumentOpened } from '#lib/telemetry/browserTrail.ts';
 import { resetScreen, setScreen } from '../../test/support/screen.ts';
 
 vi.mock('./lib/compressImages.js', { spy: true });
+vi.mock('#lib/telemetry/browserTrail.ts', { spy: true });
 vi.mock('./lib/compress.js', { spy: true });
 vi.mock('./lib/compressImage.js', { spy: true });
 
@@ -152,11 +154,15 @@ describe('PdfCompressTool with nothing picked, and with a pick that needs no eng
     expect(compressImageLib.compressImageToTarget).not.toHaveBeenCalled();
   });
 
-  it('a single photo after a batch goes back to the single-photo view', async () => {
+  it('a single photo after a batch goes back to the single-photo view, and each is counted as one opened document', async () => {
+    const [a, solo] = [photo('a.jpg'), photo('solo.jpg')];
+    const counted = () => vi.mocked(reportDocumentOpened).mock.calls.map(([, file]) => (file === a ? 'a' : file === solo ? 'solo' : 'other'));
     mount();
-    await pick(photo('a.jpg'), photo('b.jpg'));
+    await pick(a, photo('b.jpg'));
     expect(container.querySelector('[data-compress-batch]')).not.toBeNull();
-    await pick(photo('solo.jpg'));
+    expect(counted()).toEqual(['a']);
+    await pick(solo);
+    expect(counted()).toEqual(['a', 'solo']);
     expect(container.querySelector('[data-compress-batch]')).toBeNull();
     expect(container.querySelector('[data-result]')).not.toBeNull();
   });

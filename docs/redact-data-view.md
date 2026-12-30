@@ -10,9 +10,14 @@ already saved before this began. The per-visit numbers from before counted only 
 
 | Chart | Report |
 | --- | --- |
+| Where do people drop off?, and the same by device | Funnel steps, `tool_page_viewed` with `newtool` (redact), `tool_file_accepted` (not `practice` or `restore`), `tool_first_edit` and `tool_result_ready` (neither `practice`), 28 days |
 | Main number: finished within 7 days | Funnel, historical trend by week, `tool_document` `opened` (own file) then `finished`, window 7 days |
 | Which step loses them | Funnel steps, `opened` (own file), `used`, `pressed`, `finished`, window 7 days, breakdown `device` |
 | Do people come back with a file | Retention by week, first time, `tool_browser` `opened` (own file) to the same |
+
+"Where do people drop off?" counts people, though its events carry one id per page load: `newtool` is sent once per browser and tool, on its first opening, so each
+person is one page load. Reloads, reopened saved work and later visits are therefore out, and someone who finishes only on a later visit reads as a drop: 2 of the 88
+who finished in the first two and a half days of `tool_browser` (read December 29, 2026). It works for every tool by changing `tool`; one without edits skips that step.
 
 The first weeks of "Do people come back with a file" take people who knew Redact before for new ones: filter `since` to `first` and `day` for only new ones.
 It counts a return with the same file picked again; the exact count, with another document, needs `properties.document` in SQL.
@@ -67,6 +72,21 @@ FROM (SELECT toDate(ready) + toIntervalDay(days_later) AS day, days_later, wait
   WHERE event = 'tool_result_ready' AND previous = 'tool_operation_started')
 WHERE day <= today() AND day >= toDate('2026-12-01') GROUP BY day ORDER BY day LIMIT 1000
 ```
+
+**How long a save takes, and why some are slow** (five tiles, 7 days, their SQL is in PostHog). They count saves, without Indonesia and Turkey like the chart above.
+
+| Chart | Insight | What it answers |
+| --- | --- | --- |
+| How long do saves take? | `yOqqSfdI` | Ten time buckets, desktop and phone (with tablets) |
+| Do the slow saves make sense? | `QeZ60EUr` | Share over 4 s by the first that fits: over 50 pages, 11 to 50, a file over 10 MB, 4 GB of memory or less, nothing unusual |
+| How long do saves take, by device and number of pages? | `64IVvkkR` | The buckets for each device and document length |
+| Which step makes slow saves slow? | `0oYq67yj` | From the `slow_save` reports with `t_render`: how many saves each step alone held for over 1 s |
+| Every slow save, one by one | `KsvTwcXX` | Each save over 4 s with its document, device, slowest part and build |
+
+- The wait runs from `tool_operation_started` to `tool_result_ready` of one page load, less the time from a held check to `tool_hold_answer`, and is kept inside the
+  `ms` band the page measured itself. Pages, size and memory come from the last `tool_file_size` before the save.
+- A `slow_save` report joins its save on `distinct_id` within 5 seconds. Its `tool` is the page's path (`/redact/`), so filter on `step`, never on `tool = 'redact'`.
+- `tool_save` has one row per copy with its time, slowest step, document, pages with something hidden and elements (maintenance-telemetry.md), from the day it went live. Its `marked_pages` counts pages with any element; the reports' `covered_pages` counts pages turned into pictures, so a page with only a deletion is not in it.
 
 **Slow, or gave up**, by the clock. Documents opened over 7 days ago.
 
@@ -162,6 +182,9 @@ FROM (SELECT device, system, people, sum(people) OVER (PARTITION BY device) AS i
     GROUP BY device, system))
 ORDER BY in_device DESC, device, system = 'Unknown', people DESC LIMIT 20
 ```
+
+**What had people done when they left without a file** (insight aRcDTqfX), from the last `tool_left` of each first visit (`visit` `new`) that chose its own file and got none.
+"Quick look" is `stay` up to 30 seconds and wins over what was marked; "Undid everything" is `reached` `marked` with `marks` `0`. Its SQL is in the insight.
 
 **Finished or abandoned**, people over 28 days. Finished is any own document finished; abandoned is none, and nothing for an hour.
 This and the next two replaced "On phones: who finished, and how much did the others do first" (saved, off the dashboard).
