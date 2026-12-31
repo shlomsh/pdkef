@@ -5,6 +5,8 @@ export type Screen = {
   width: number;
   height: number;
   pointer: 'fine' | 'coarse' | 'none';
+  /** A second pointer, such as a mouse on a tablet. */
+  anyPointer?: 'fine' | 'coarse';
   hover: 'hover' | 'none';
   reducedMotion: boolean;
   displayMode: 'browser' | 'standalone';
@@ -45,6 +47,7 @@ function evalFeature(query: string, name: string, value: string | undefined, s: 
       return actual === px;
     }
     case 'pointer': case 'any-pointer':
+      if (name === 'any-pointer' && s.anyPointer && value === s.anyPointer) return true;
       if (value === undefined) return s.pointer !== 'none';
       if (value !== 'fine' && value !== 'coarse' && value !== 'none') fail(query, `unsupported ${name} "${value}"`);
       return s.pointer === value;

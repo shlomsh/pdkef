@@ -35,7 +35,14 @@ export function useHomeRecents(settled: (ok: boolean) => void) {
     return () => { window.removeEventListener('pageshow', refresh); window.removeEventListener('storage', refresh); };
   }, []);
   const finish = (ok: boolean) => {
-    if (ok) setRecents(readHomeRecents());
+    if (ok) {
+      setRecents(readHomeRecents());
+      try {
+        sessionStorage.removeItem('pdkef:place'); // where it was read at (readingPlace.ts)
+      } catch {
+        // expected: blocked storage holds no place
+      }
+    }
     settled(ok);
   };
   return {

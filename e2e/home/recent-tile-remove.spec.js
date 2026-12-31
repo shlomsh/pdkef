@@ -115,6 +115,9 @@ test('removing a file from its tile takes it and its work off the device', async
   const open = page.getByRole('button', { name: `Open recent file, ${FILE_NAME}` });
   await expect(open).toHaveCount(1);
 
+  // Left by a longer file than this one. Read on this page: the tool forgets it too, when it opens with nothing saved.
+  await page.evaluate(() => sessionStorage.setItem('pdkef:place', JSON.stringify({ tool: 'redact', size: 1, page: 3, at: 0 })));
+
   // Keyboard, so a control only a mouse can reveal fails here.
   const remove = page.getByRole('button', { name: `Remove ${FILE_NAME} from recent files` });
   await remove.focus();
@@ -125,6 +128,7 @@ test('removing a file from its tile takes it and its work off the device', async
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(open).toHaveCount(0);
   await expect(page.locator('[data-home-picker]').first()).toBeFocused();
+  expect(await page.evaluate(() => sessionStorage.getItem('pdkef:place'))).toBeNull();
 
   await page.reload();
   await waitForIsland(page);
@@ -151,4 +155,5 @@ test('removing a file from its tile takes it and its work off the device', async
   const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
   expect(stored).not.toContain(FILE_NAME);
   expect(stored).not.toContain(entryId);
+  expect(stored).not.toContain('pdkef:place');
 });

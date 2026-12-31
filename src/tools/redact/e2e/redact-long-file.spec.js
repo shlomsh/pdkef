@@ -128,8 +128,10 @@ test('a file longer than the device has room for works on every page', async ({ 
     await page.reload();
     await waitForIsland(page);
     await expect(page.locator('[class*="redact-box"]')).toHaveCount(PAGES);
-    await showPage(page, 14);
-    await expect.poll(() => pagePixel(page, 14)).toEqual(paper(14));
+    // A reload comes back to the place being read, until the reader moves on: once it is back, a wheel is the reader.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.mouse.wheel(0, 10);
+    await expect.poll(async () => { await showPage(page, 14); return pagePixel(page, 14); }).toEqual(paper(14));
     expect(await drawnCount(page)).toBeLessThan(8);
   });
 });

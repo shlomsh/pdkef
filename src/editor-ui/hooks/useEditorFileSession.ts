@@ -24,6 +24,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
 import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { useDocumentRetirement } from './useDocumentRetirement.ts';
+import { useReadingPlace } from './useReadingPlace.ts';
 
 /**
  * ARCH-37: the file session Sign and Redact share. One place owns how a PDF gets into an editor:
@@ -330,7 +331,8 @@ function useSlowOpen({ tool, status, reloadPage = () => location.reload() }: Pic
  * document (a damaged or locked file) has no editor to show, so the message it ends with lifts the hiding.
  */
 function revealingEveryEnd<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>): EditorFileSessionOptions<TElement> {
-  // PDK-308: its pages go, and the browser would keep the scroll at the end of what is left, under the tool.
+  // PDK-308: its pages go, and the browser would keep the scroll at the end of what is left, under the tool. iOS can lose
+  // this one; useReadingPlace makes sure once the new file is there.
   const openFileLeaves = () => { if (options.file) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); };
   return {
     ...options,
@@ -361,12 +363,12 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   const [failedOpen, setFailedOpen] = useState<FailedOpen>(null);
   const loadFailure = failedOpen?.why ?? null;
   const retireDocument = useDocumentRetirement(pdfDocument);
+  useReadingPlace(tool, file, status);
   const loadIdRef = useRef(0);
   const loadControllerRef = useRef<PdfLoadController | null>(null);
-  // Whichever of {manual file pick, draft restore} happens first (in call order) wins outright; the
-  // other is skipped entirely. This closes the gap the loadId guard alone doesn't cover: a slow draft
-  // restore that resolves *after* a fast manual pick has already finished editing would otherwise
-  // still be "the newer call" and clobber it.
+  // Whichever of {manual file pick, draft restore} happens first (in call order) wins outright; the other is skipped.
+  // The loadId guard alone doesn't cover a slow draft restore that resolves *after* a fast manual pick has already
+  // finished editing: it would still be "the newer call" and clobber it.
   const loadStartedRef = useRef(false);
   const { readPickedBytes, stillOpenLine } = usePickedBytes(optionsRef, loadStartedRef, setFailedOpen);
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.

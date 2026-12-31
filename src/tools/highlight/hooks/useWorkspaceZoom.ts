@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { clampZoom, NOTES_W, ZOOM_MIN, resolveZoom, stepZoom, type ZoomSetting } from '../lib/zoom/fit.ts';
 import { pageAnchorAt } from '../lib/zoom/pageAnchor.ts';
@@ -46,7 +46,9 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
   const [view, setView] = useState({ width: 0, height: 0, inset: 0 });
   const ready = pages.length > 0;
 
-  useEffect(() => {
+  // Before the pages are painted: until the workspace is measured they stand at their actual size, about twice a phone's
+  // width, and the page a reload came back to moved far away when they shrank (PDK-308).
+  useLayoutEffect(() => {
     const ws = workspaceRef.current;
     if (!ws) return;
     // The full-screen side padding is read here, with the size, never while rendering.
