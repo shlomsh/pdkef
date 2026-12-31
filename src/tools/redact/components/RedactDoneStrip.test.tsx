@@ -88,7 +88,7 @@ describe('RedactDoneStrip', () => {
   it('SavedLead says it is on the device, then the same two lines', () => {
     document.body.appendChild(container);
     act(() => render(<SavedLead facts={facts({ cleaned: 'details' })} />, container));
-    expect(lines()).toEqual(['Saved to your device', t.finish.cleanedDetails, t.finish.lookOver]);
+    expect(lines()).toEqual(['Saved to your device.', t.finish.cleanedDetails, t.finish.lookOver]);
   });
 
   it('hands off and closes', () => {

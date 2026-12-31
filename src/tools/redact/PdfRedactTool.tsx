@@ -99,9 +99,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const { ask, first } = useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details });
   const note = ask && <SaveNote ask={ask} />;
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.
-  // PDK-186: it covers the Saved message, so after a download it says it too.
+  // PDK-186: it covers the Saved message, so after a download it says it too, under the stars.
   const lead = finish.taken === 'download' ? <SavedLead facts={finish.finishFacts} /> : undefined;
-  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow} lead={lead} messages={shell} />;
+  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow} lead={lead} messages={shell} onReview={(did) => dispatch({ type: 'NOTED', did })} />;
   // PDK-179: a copy that came out wrong, shown in the strip (toolbar Download) and in the finish row.
   const hold = details.held?.wrong && <HeldCopy held={details.held} exp={exp} fixHeld={details.fixHeld} followFix={finish.followFix} />;
 

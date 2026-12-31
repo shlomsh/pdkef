@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { toolLabel } from '#lib/app/toolIds.ts';
+import { placeName } from '#lib/text/placeName.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
@@ -11,19 +12,6 @@ import { IN_VIEW, openPlace, stripAim, stripEnds } from './notesStrip';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
-
-const countryName = (code: string, locale: string) => {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
-  } catch {
-    // expected: a code or locale this browser cannot name reads as the code
-    return code;
-  }
-};
-
-// English in every language: the region is a place name as the vote carried it (Latin script), and an approved
-// note's hand-written place is English, so a localized country made the cards read in two formats.
-const placeOf = (n: PinnedNote) => [n.region, countryName(n.country ?? '', 'en')].filter(Boolean).join(', ');
 
 // The direction most of a comment's letters are written in, so "PDF" opening a Hebrew note does not turn it
 // left to right. With no letters (emoji, "10/10") it follows the page.
@@ -120,7 +108,7 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, sid
                 onError={(e) => e.currentTarget.remove()}
               />
             )}
-            {n.place ?? placeOf(n)}
+            {n.place ?? placeName(n)}
           </span>
           {formatMessage(after, { tool: toolLabel(n.tool) })}
         </p>

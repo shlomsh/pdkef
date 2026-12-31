@@ -6,13 +6,12 @@ import { STARS, type Stars } from '#lib/telemetry/ratingSchema.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ShellMessages } from './shellMessages';
 import type { RatingChange } from './RatingModal.tsx';
+import { STAR_PATH } from './RatingStars.tsx';
 
 export type VotedLineMessages = Pick<
   ShellMessages,
   'ratingStarOne' | 'ratingStarOther' | 'ratingVotedLead' | 'ratingVotedTailHigh' | 'ratingVotedTailLow' | 'ratingVotedUnknown' | 'ratingChange' | 'ratingShowWords' | 'ratingWordsNowShown' | 'ratingChangeFailed'
 >;
-
-const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
 
 function MiniStars({ messages, stars }: { messages: VotedLineMessages; stars: Stars }) {
   const label = stars === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(stars) });

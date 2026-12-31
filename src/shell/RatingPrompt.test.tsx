@@ -161,7 +161,7 @@ describe('RatingPrompt', () => {
       act(() => { vi.advanceTimersByTime(1500); });
     };
 
-    it('a dialog tool passes them into the dialog', () => {
+    it('the review window shows them', () => {
       withLead('redact');
       expect(container.querySelector('dialog [data-rating-lead]')!.textContent).toBe('Saved to your device.');
     });

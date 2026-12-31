@@ -313,9 +313,9 @@ describe('PdfRedactTool flows', () => {
     expect(strip()).not.toBeNull();
     expect(asks()).toBe(1);
 
-    // The ask is answered with Not now, then a new box is a new revision, so the next Download is made under the typed name.
-    const notNow = required(Array.from(document.querySelectorAll<HTMLButtonElement>('dialog[aria-labelledby="rating-modal-title"] button')).find((b) => b.textContent?.trim() === 'Not now'), 'Not now button');
-    await act(async () => { notNow.click(); });
+    // The ask is closed, then a new box is a new revision, so the next Download is made under the typed name.
+    const close = required(document.querySelector<HTMLButtonElement>('dialog[aria-labelledby="rating-modal-title"] button[aria-label="Close"]'), 'the close button');
+    await act(async () => { close.click(); });
     await armTool('Blackout');
     await drawBox(drawArea, 60, 220, 220, 520);
     const nameEl = () => query(s.container, '[data-file-identity] [data-output-name] [aria-label][tabindex]');

@@ -55,7 +55,7 @@ test.describe('arming a tool leaves the page still (RED-70)', () => {
       await page.mouse.move(area.x + 260, area.y + 200, { steps: 6 });
       await page.mouse.up();
       await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
-      await page.getByRole('button', { name: 'Not now' }).click({ timeout: 8000 }).catch(() => {});
+      await page.getByRole('dialog', { name: 'How did we do?' }).getByRole('button', { name: 'Close' }).click({ timeout: 8000 }).catch(() => {});
       await expect(page.locator('[data-redact-done-strip]')).toBeVisible();
 
       await toolbar.getByRole('button', { name: 'Blur', exact: true }).hover();
