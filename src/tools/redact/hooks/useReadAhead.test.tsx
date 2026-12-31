@@ -4,16 +4,22 @@ import { act } from 'preact/test-utils';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { buildPdf, openOriginal } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
+import { readSearchablePage } from '../lib/find/readSearchablePage.ts';
 import type { RedactState } from '../state/redactState.ts';
 import useReadAhead from './useReadAhead.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
+/** What every page said, each time the hook told of it. */
+let told: string[][] = [];
+
 function Harness({ state }: { state: RedactState }) {
-  useReadAhead(state);
+  useReadAhead(state, (pages) => { told.push(pages.map(({ text }) => text.text.trim())); });
   return null;
 }
 
@@ -33,6 +39,7 @@ describe('useReadAhead', () => {
   afterEach(async () => {
     act(() => { render(null, container); });
     vi.restoreAllMocks();
+    told = [];
     await close();
   });
 
@@ -85,7 +92,27 @@ describe('useReadAhead', () => {
     vi.unstubAllGlobals();
   });
 
-  it('leaves a page that fails to the check, which reports it', async () => {
+  it('tells what every page says once all are read, also when a save came in between', async () => {
+    const idle: (() => void)[] = [];
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no idle callback, and the test has to choose the moment
+    vi.stubGlobal('requestIdleCallback', (moment: () => void) => idle.push(moment));
+    show();
+    await waitUntil(() => idle.length === 1);
+    idle[0]!();
+    await waitUntil(() => idle.length === 2);
+    show({ at: 'making' });
+    show();
+    await waitUntil(() => idle.length === 3);
+    idle[2]!();
+    await waitUntil(() => idle.length === 4);
+    expect(told).toEqual([]);
+    idle[3]!();
+    await waitUntil(() => told.length > 0);
+    expect(told).toEqual([['one', 'two', 'three']]);
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves a page that fails to the check, which reports it, and tells nothing of the file', async () => {
     vi.mocked(reportError).mockClear();
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a page that fails to read once cannot be provoked from a real file
     getPage.mockRejectedValueOnce(new Error('worker gone'));
@@ -93,5 +120,8 @@ describe('useReadAhead', () => {
     await waitUntil(() => pagesRead().length === 3);
     expect(pagesRead()).toEqual([1, 2, 3]);
     expect(reportError).not.toHaveBeenCalled();
+    await readSearchablePage(await getPdfjs(), doc, 2);
+    await drainPromises();
+    expect(told).toEqual([]);
   });
 });

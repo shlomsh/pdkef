@@ -40,15 +40,18 @@ describe('useRedactEditor over the real reducer', () => {
     m = undefined as never;
   });
 
-  it('reads a long file ahead of the save once it has a mark', async () => {
+  it('reads a long file ahead of the save once it has a mark, and tells how much text it has (PDK-281)', async () => {
+    const told: string[] = [];
     // One page past the length up to which the note under a box reads every page itself.
     const opened = await openOriginal(await buildPdf(Array.from({ length: MAX_PAGES + 1 }, () => ({ lines: ['one'] }))), PDFJS_WASM_URL);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no idle callback, and the pause used without one adds up to seconds here
     vi.stubGlobal('requestIdleCallback', (moment: () => void) => queueMicrotask(moment));
-    m = mountRedactEditor({ numPages: MAX_PAGES + 1, pdfDocument: opened.doc });
+    m = mountRedactEditor({ numPages: MAX_PAGES + 1, pdfDocument: opened.doc, onRead: (words) => { told.push(words); } });
     expect(hasReadPage(opened.doc, 0)).toBe(false);
     draw('blackout');
-    await waitUntil(() => hasReadPage(opened.doc, MAX_PAGES));
+    await waitUntil(() => told.length > 0);
+    expect(hasReadPage(opened.doc, MAX_PAGES)).toBe(true);
+    expect(told).toEqual(['few_words']);
     m.unmount();
     m = undefined as never;
     await opened.close();

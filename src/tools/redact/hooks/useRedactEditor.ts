@@ -7,6 +7,7 @@ import useRedactFind from './useRedactFind.ts';
 import usePlaces, { useOfferPlaces, useReadForPlaces } from './usePlaces.ts';
 import usePlacesLeft, { usePlaceLookup } from './usePlacesLeft.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
+import type { SearchablePage } from '../lib/find/findMatches.ts';
 import { wordsBand, type WordsBand } from '../lib/wordsBand.ts';
 import type { RedactPages } from './useRedactPages.ts';
 
@@ -22,7 +23,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   pages: RedactPages;
-  /** PDK-281: told how much text the document has, once the reading the note under a mark or Find asks for is done. */
+  /** PDK-281: told how much text the document has, once its pages were read: for the note under a mark, for Find, or ahead of the save of a long file. */
   onRead: (words: WordsBand) => void;
 }) {
   // activeStyle is null | 'delete' | 'blackout' | 'blur' | 'whiteout'. Null -
@@ -39,10 +40,11 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
-  useReadAhead(state);
+  const tellRead = (read: SearchablePage[]) => onRead(wordsBand(read, pictureTypeOf(state.document.file) !== null));
+  useReadAhead(state, tellRead);
   const { pages: read } = findKit.find;
   useEffect(() => {
-    if (read) onRead(wordsBand(read, pictureTypeOf(state.document.file) !== null));
+    if (read) tellRead(read);
   }, [read]);
   const lookup = usePlaceLookup(findKit);
   useOfferPlaces({ drawnId, state, dispatch, lookup });

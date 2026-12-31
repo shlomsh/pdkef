@@ -23,7 +23,7 @@ interface Trail {
  * PDK-281: reports each step of the open document once per page load, under an id the same file has on every visit.
  * `onKept` is to be called once the file is stored on the device, when its fingerprint is already made: nothing is read or
  * hashed twice for this, and nothing waits for it. `onRead` is to be called when the open file's text has been read, which
- * the note under a first mark or Find asks for. `onIds` hears the ids of each file, also one already left. `onVisibility` is to be called when the page is hidden or shown.
+ * a first mark or Find asks for. `onIds` hears the ids of each file, also one already left. `onVisibility` is to be called when the page is hidden or shown.
  */
 export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState, onIds: (file: File, ids: TrailIds) => void): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
   const now = useRef({ file, elements, at: save.at });
