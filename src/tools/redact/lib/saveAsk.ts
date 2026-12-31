@@ -13,6 +13,8 @@ import type { HeldAction } from './saveStep.ts';
 export interface SaveAsking {
   action: HeldAction;
   at: 'toolbar' | 'page';
+  /** Save to Drive, which is a hand-off beside the chips for the next tools. */
+  to?: 'drive';
 }
 
 /** What a person does instead of answering. An edit is one too. */

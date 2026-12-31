@@ -1,7 +1,8 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
 import { hebrewShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
@@ -14,11 +15,12 @@ import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
 import { setQuietForTests } from './hooks/useQuiet.ts';
 
+vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 beforeEach(() => setQuietForTests(0));
 afterEach(() => setQuietForTests());
 
 // PDK-179, PDK-186: the whole island, the real export and the real check. A Download with nothing left goes straight
-// through; with places left it asks once, in one small note, and the answer is final. Words nobody could see ask the same way.
+// through, and so does one with places left, which a note in the Saved message tells. Only the next tool's copy asks first.
 
 const query = <T extends Element = HTMLElement>(root: ParentNode, selector: string) => {
   const found = root.querySelector<T>(selector);
@@ -111,7 +113,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   /** The note beside a saved file, and what it says. */
   const ask = () => container.querySelector('[data-redact-save-ask]');
   const asks = (text: string) => settleUntil(`"${text}"`, () => ask()?.textContent?.startsWith(text) ?? false);
-  const answer = (which: 'help' | 'close') => act(async () => { query(container, `[data-redact-ask="${which}"]`).click(); });
+  const answer = (which: 'help' | 'anyway' | 'close') => act(async () => { query(container, `[data-redact-ask="${which}"]`).click(); });
   const badge = () => container.querySelector('[data-export-badge]')?.textContent;
 
   // PDK-238: an attached file goes out with the copy and nothing reads inside it, so the person is told.
@@ -185,6 +187,11 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await act(async () => { compress.click(); });
     expect(ask()!.textContent).toBe('Still in 1 other placeShow meUse it anyway');
     expect(query(container, '[data-redact-done-strip]')).not.toBeNull();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot go to another page; sendHandoff has its own tests
+    vi.mocked(sendHandoff).mockImplementation(async () => true);
+    await answer('anyway');
+    await settleUntil('the hand-off', () => vi.mocked(sendHandoff).mock.calls.length === 1);
+    expect(vi.mocked(sendHandoff).mock.calls[0]![0]).toBe('compress');
   });
 
   it('counts a place once, also when it is on a page where nobody sees it and the check finds it too', async () => {

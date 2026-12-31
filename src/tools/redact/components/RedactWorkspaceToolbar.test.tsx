@@ -301,7 +301,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       mount({ elements: [box('a')], finish: makeFinish({ drive: { available: true, state: 'idle', link: null, save } }), first: holding });
       click(q('[data-drive-arrow]')!);
       click(document.querySelector('[role="menuitem"]')!);
-      expect(asked).toEqual([{ action: 'handoff', at: 'toolbar' }]);
+      expect(asked).toEqual([{ action: 'handoff', at: 'toolbar', to: 'drive' }]);
       expect(save).not.toHaveBeenCalled();
     });
   });

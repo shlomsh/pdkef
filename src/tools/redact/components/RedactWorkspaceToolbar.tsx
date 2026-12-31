@@ -74,7 +74,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
         exporting: isSaving(state.save),
         downloadConfirmed: finish.downloadConfirmed,
         // A new menu when the question comes: the open one would hang over it.
-        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, (...args: Parameters<typeof drive.save>) => { finish.startedIn('toolbar'); return drive.save(...args); }) }} />,
+        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar', to: 'drive' }, (...args: Parameters<typeof drive.save>) => { finish.startedIn('toolbar'); return drive.save(...args); }) }} />,
         left,
       }}
       history={{ entries: state.edits.history.past, undo: editing.undoLast, redo: editing.redoLast, canRedo: canRedoOf(state) }}

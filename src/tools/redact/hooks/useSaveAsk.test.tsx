@@ -79,6 +79,20 @@ describe('useSaveAsk (PDK-186)', () => {
     expect(said).toEqual(['Still in 3 other places.']);
   });
 
+  it('goes on with the save that was pressed, where another hand-off is beside it (Drive and the next tools)', () => {
+    mount({ places: left(1) });
+    const [drive, chip] = [vi.fn(), vi.fn()];
+    let pressDrive = () => {};
+    act(() => {
+      pressDrive = latest.first({ action: 'handoff', at: 'toolbar', to: 'drive' }, drive);
+      latest.first({ action: 'handoff', at: 'toolbar' }, chip);
+    });
+    act(() => pressDrive());
+    act(() => latest.ask!.anyway!.press());
+    expect(drive).toHaveBeenCalledTimes(1);
+    expect(chip).not.toHaveBeenCalled();
+  });
+
   it('goes by the marks as they are at the press, not by the last count', () => {
     mount({ places: null, placesNow: left(1) });
     const save = vi.fn();
@@ -190,6 +204,17 @@ describe('useSaveAsk (PDK-186)', () => {
       press(vi.fn());
       saved();
       expect(latest.ask).toMatchObject({ text: 'Still in a bookmark' });
+    });
+
+    it('a question for the next tool is read out over it, and closed leaves the note as it was', () => {
+      mount({ places: left(1) });
+      press(vi.fn());
+      saved();
+      press(vi.fn(), 'handoff');
+      expect(latest.ask).toMatchObject({ anyway: { label: 'Use it anyway' } });
+      expect(said.at(-1)).toBe('Still in 1 other place.');
+      act(() => latest.ask!.close());
+      expect(latest.ask).toMatchObject({ text: 'Still in 1 other place', anyway: null });
     });
 
     it('says nothing about a clean copy, or one that went to the next tool', () => {

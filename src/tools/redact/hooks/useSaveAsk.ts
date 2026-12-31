@@ -60,13 +60,17 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, lef
 
   /** The save as it is pressed, or the question first. */
   const first = <A extends unknown[]>(asked: SaveAsking, save: (...args: A) => void) => {
-    const control = `${asked.at} ${asked.action}`;
+    const control = `${asked.at} ${asked.to ?? asked.action}`;
     latest.current.set(control, save);
     return (...args: A) => {
-      pressed.current = asked;
-      setClosedFor(null);
-      if (asked.action !== 'handoff' || !leftNow()) { save(...args); return; }
-      goOn.current = () => (latest.current.get(control) as typeof save)(...args);
+      // Only a save that goes on is the last one: a question that is closed leaves the note there was.
+      const go = () => {
+        pressed.current = asked;
+        setClosedFor(null);
+        (latest.current.get(control) as typeof save)(...args);
+      };
+      if (asked.action !== 'handoff' || !leftNow()) { go(); return; }
+      goOn.current = go;
       dispatch({ type: 'SAVE_ASKED', asking: asked });
     };
   };
@@ -128,7 +132,7 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, lef
     // Beside a saved file it comes after what was said about the save, which the person still needs to hear.
     if (ask) setAnnouncement(said.current = `${ask === saved && announcement && announcement !== said.current ? `${announcement} ` : ''}${ask.text}.`);
     else if (said.current === announcement) setAnnouncement('');
-  }, [ask?.text]);
+  }, [ask?.text, ask?.anyway === null]);
 
   // On touch the note, a selected box's controls and the note about the places share the bottom of the screen: it comes
   // to a clear one, and goes when the person picks up something else.
