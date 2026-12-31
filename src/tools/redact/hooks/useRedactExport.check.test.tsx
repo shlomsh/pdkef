@@ -131,7 +131,8 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   describe('the pictures kept for the next save (PDK-301)', () => {
     const marks = marksKey([box]);
     /** The store the build was handed, with the page's picture in it as a real build leaves it. */
-    const keepOne = () => vi.mocked(buildRedactedFile).mockImplementation(async ({ store, source }) => { // oxlint-disable-line landmines/no-test-doubles -- Forced: what the check does with the pictures is the subject; the real build is tested in redact.test.js
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: what the check does with the pictures is the subject; the real build is tested in redact.test.js
+    const keepOne = () => vi.mocked(buildRedactedFile).mockImplementation(async ({ store, source }) => {
       store!.open(source, [0]);
       store!.keep(source, 0, marks, { jpeg: new Uint8Array(4), width: 1, height: 1 });
       return made;
