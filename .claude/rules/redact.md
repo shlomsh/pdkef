@@ -21,12 +21,11 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   check and Fix it also leave out what was skipped). Neither question gets a second rule: with their own, the parts
   disagreed about the same words on one screen. Guard: `hooks/placeReaders.test.tsx`, every kind of cover against the
   note, Download, Find and Fix it; a new one is a new row or column there.
-- **Words left elsewhere are a note, never a blocker** (Shlomi, 2026-12-31), worked out once the marks are left alone for a
-  second (`hooks/useQuiet.ts`).
+- **Words left elsewhere are a note, never a blocker**, counted after a quiet second (`hooks/useQuiet.ts`).
 - **Where a save is, is `state.save`, one step of `lib/saveStep.ts`.** Never a flag or a ref beside it. The document's
   `status` stays `editing` through a save.
 - **A save shows one bar, from the press to the file** (2026-12-29): `lib/saveWork.ts` weighs each part (covering a page, a
-  blur, the check) by the time it takes, so the bar moves steadily; `SaveProgress.tsx` says the box and
+  blur, the check) by the time it takes, so the bar never goes back; `SaveProgress.tsx` says the box and
   page it is on. Long work on the main thread pauses through `lib/breather.ts`, or the bar freezes. **Nothing moves while a file is open** (PDK-249).
 - **A page's picture is reused only for the very same bytes and exactly the same marks** (PDK-301): `lib/pictureStore.ts`.
 - **Predicted wait decides who gets pages drawn ahead** (Shlomi, 2026-12-30: most people never wait, so they never pay). Every
