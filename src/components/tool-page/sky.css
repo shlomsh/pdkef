@@ -11,7 +11,13 @@
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     :is(.rs, .rq) { view-timeline: --sky block; }
-    .rs-cloud { animation: rs-drift linear both; animation-timeline: --sky; }
+    .rs-cloud {
+      animation-name: rs-drift;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --sky;
+    }
     .rs-cloud:nth-of-type(even) { animation-direction: reverse; }
     .rs .rs-cloud { animation-range: cover 0% cover 40%; } /* its sky is only the first part of a long scroll */
   }
