@@ -330,10 +330,19 @@ function useSlowOpen({ tool, status, reloadPage = () => location.reload() }: Pic
  * document (a damaged or locked file) has no editor to show, so the message it ends with lifts the hiding.
  */
 function revealingEveryEnd<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>): EditorFileSessionOptions<TElement> {
+  // PDK-308: its pages go, and the browser would keep the scroll at the end of what is left, under the tool.
+  const openFileLeaves = () => { if (options.file) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); };
   return {
     ...options,
+    initialize: (document) => {
+      openFileLeaves();
+      options.initialize(document);
+    },
     setLoadStatus: (status) => {
-      if (status === 'error') clearDraftHintAttribute();
+      if (status === 'error') {
+        clearDraftHintAttribute();
+        openFileLeaves(); // a picture that could not be opened ends here, before `initialize`
+      }
       options.setLoadStatus(status);
     },
     onNeedsUnlock: (kind) => {

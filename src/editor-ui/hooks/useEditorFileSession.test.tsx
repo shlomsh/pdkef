@@ -233,6 +233,27 @@ describe('useEditorFileSession', () => {
     expect((report.mock.calls[0][1] as Error).name).toBe('SignFileReadOutOfMemory');
   });
 
+  it('goes to the top of the page when a file replaces the open one, and leaves it for the first', async () => {
+    const scrolled = vi.spyOn(window, 'scrollTo');
+    const first = mount();
+    await act(async () => { await first.session().handleFilesAdded([pdf('one.pdf')]); });
+    expect(scrolled).not.toHaveBeenCalled();
+    act(() => render(null, host!));
+    const { session } = mount({ file: pdf('one.pdf'), status: 'editing' });
+    await act(async () => { await session().handleFilesAdded([pdf('two.pdf')]); });
+    expect(scrolled).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+  });
+
+  it('goes to the top for a picture that cannot be opened: the open file leaves, and the message is up there', async () => {
+    const scrolled = vi.spyOn(window, 'scrollTo');
+    const { spies, session } = mount({ file: pdf('one.pdf'), status: 'editing', opensImages: true });
+    const broken = Object.assign(pdf('broken.png'), {});
+    Object.defineProperty(broken, 'type', { value: 'image/png' });
+    await act(async () => { await session().handleFilesAdded([broken]); });
+    expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+    expect(scrolled).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+  });
+
   it('keeps the open document when its replacement cannot be read', async () => {
     const gone = pdf('gone.pdf');
     (gone as any).arrayBuffer = async () => { throw new RangeError('Array buffer allocation failed'); };
