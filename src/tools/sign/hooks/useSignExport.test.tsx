@@ -71,7 +71,7 @@ function Harness({ apiRef, shareRef, preparedExportRef }: {
   shareRef.current = share;
   apiRef.current = useSignExport({
     file,
-    fileBytesRef: { current: fileBytes },
+    editBytesRef: { current: fileBytes },
     elements: [],
     numPages: 1,
     exportRun,

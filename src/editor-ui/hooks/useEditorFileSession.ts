@@ -73,7 +73,9 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
   /**
    * A fresh file with no saved work, before anything else sees it: the tool may hand back other bytes
    * and the document's first elements (Sign reads standard comments back and takes them out of the PDF).
-   * Those bytes are what pdf.js, the export, the draft and recents all get. Not undoable, never logged.
+   * Those bytes are what pdf.js and the export get (`editBytesRef`); the draft and recents keep the source,
+   * or the marks would be lost with no saved work to hold them. Saved work that was read back this way
+   * runs it again for the bytes only. Not undoable, never logged.
    */
   prepareFile?: (bytes: ArrayBuffer, tool: string) => Promise<{ bytes: ArrayBuffer; elements: TElement[] }>;
   /**
@@ -112,6 +114,42 @@ function prepareWatched<TElement extends HistoryElement>(
   const name = editorName(tool);
   const watch = watchStep('pdf_tool_run', 'stall_read_comments', new ReadCommentsStalled(name, bytes.byteLength));
   return prepareFile(bytes, name).finally(() => watch.done());
+}
+
+/** No saved work. Work that was read back stays saved work even when everything imported was deleted. */
+const isFresh = (preset: EditorDraftInitialState<any>) => !preset.readBack && preset.elements.length === 0 && preset.actionHistory.length === 0;
+
+/**
+ * The bytes to edit, with the file's own annotations taken out, and the work to open them with. On a restore the saved
+ * elements win, also where the person deleted some. Null when the load stops here: a newer one took over, or the annotations
+ * of saved work could not be taken out (no reader, no memory). Opened then, every mark would show twice, deleted ones again,
+ * and a download would hold both; the work stays saved for the next try.
+ */
+async function readBackInto<TElement extends HistoryElement>(
+  preset: EditorDraftInitialState<TElement>, bytes: ArrayBuffer, isCurrent: () => boolean,
+  optionsRef: { current: EditorFileSessionOptions<TElement> }, setFailedOpen: SetFailedOpen,
+) {
+  const { prepareFile, tool } = optionsRef.current;
+  const { bytes: editBytes, elements } = await prepareWatched(prepareFile!, bytes, tool);
+  if (!isCurrent()) return null;
+  // `saved: false`: this tool has no work of its own on the file, only what the file came with.
+  if (isFresh(preset)) return { editBytes, preset: { ...preset, elements, saved: false, ...(editBytes !== bytes ? { readBack: true } : {}) } };
+  if (editBytes !== bytes) return { editBytes, preset };
+  showUnreadable(optionsRef, setFailedOpen); // reason: the reader has reported why
+  return null;
+}
+
+/** The open file's bytes: the source, and what pdf.js and the export read. `readBackRef`: its annotations are elements now, saved with its work. */
+function useOpenBytes() {
+  const fileBytesRef = useRef<ArrayBuffer | null>(null);
+  const editBytesRef = useRef<ArrayBuffer | null>(null);
+  const readBackRef = useRef(false);
+  const holdBytes = (source: ArrayBuffer, edit: ArrayBuffer, readBack: boolean) => {
+    fileBytesRef.current = source;
+    editBytesRef.current = edit;
+    readBackRef.current = readBack;
+  };
+  return { fileBytesRef, editBytesRef, readBackRef, holdBytes };
 }
 
 /** Why the last open failed and the size of that file, for the card. */
@@ -310,7 +348,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   const optionsRef = useRef(options);
   optionsRef.current = revealingEveryEnd(options);
 
-  const fileBytesRef = useRef<ArrayBuffer | null>(null);
+  const { fileBytesRef, editBytesRef, readBackRef, holdBytes } = useOpenBytes();
   const [failedOpen, setFailedOpen] = useState<FailedOpen>(null);
   const loadFailure = failedOpen?.why ?? null;
   const retireDocument = useDocumentRetirement(pdfDocument);
@@ -344,23 +382,21 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   ) => {
     const ticket = ++prepareTicketRef.current;
     inRecentsRef.current = false;
-    const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
     await carry(selected, !!preset.saved, async (stored) => {
-      // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
-      let pdfBytes: ArrayBuffer | null = null;
+      let pdfBytes: ArrayBuffer | null = null; // a picture turned into a page, which only pdf.js reads
+      let editBytes = bytes;
       if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
         pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef, setFailedOpen);
         if (!pdfBytes) return;
-      } else if (fresh && optionsRef.current.prepareFile) {
-        const prepared = await prepareWatched(optionsRef.current.prepareFile, bytes, tool);
-        if (ticket !== prepareTicketRef.current) return;
-        bytes = prepared.bytes;
-        preset = { ...preset, elements: prepared.elements };
+      } else if ((preset.readBack || isFresh(preset)) && optionsRef.current.prepareFile) {
+        const read = await readBackInto(preset, bytes, () => ticket === prepareTicketRef.current, optionsRef, setFailedOpen);
+        if (!read) return;
+        ({ editBytes, preset } = read);
       }
       const live = optionsRef.current;
       const m = live.messages;
       await loadEditorPdf({
-        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setSlowOpen,
+        file: selected, bytes: pdfBytes ?? editBytes, restored, loadIdRef, loadControllerRef, retireDocument, setSlowOpen,
         setLoadFailure: (why) => setFailedOpen({ why, size: selected.size }),
         setStatus: live.setLoadStatus,
         setAnnouncement: live.setAnnouncement,
@@ -370,9 +406,9 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
           live.setAnnouncement(kind === 'needs-password' ? m.needsPassword : m.ownerRestricted);
         },
         initialize: () => {
-          live.initialize({ file: selected, bytes, preset, restored });
+          live.initialize({ file: selected, bytes: editBytes, preset, restored });
           seedUniqueId([...preset.elements, ...recordsIn(preset.actionHistory)]);
-          fileBytesRef.current = bytes;
+          holdBytes(bytes, editBytes, !!preset.readBack);
         },
         onDocument: async (doc, isCurrent) => {
           await live.onDocument(doc, isCurrent);
@@ -417,6 +453,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     file,
     fileBytes: fileBytesRef.current,
     ...draft,
+    readBack: readBackRef.current,
     status,
     loadStartedRef,
     loadPdf,
@@ -446,8 +483,10 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     stillOpenLine, // over the open document: its replacement could not be read
     keptLine: keptName && replacedKeptLine(keptName, options.messages.load), // on the card: where the replaced document is
     loadPdf,
-    /** The source PDF's bytes as last loaded: what draft autosave and export read. */
+    /** The source PDF's bytes as last loaded: the file's identity, what the draft and recents hold. */
     fileBytesRef,
+    /** What pdf.js and the export read: the same buffer, unless `prepareFile` took annotations out of it. */
+    editBytesRef,
     loadStartedRef, loadIdRef,
     loadControllerRef,
     isRestoring,

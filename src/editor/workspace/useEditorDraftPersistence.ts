@@ -47,6 +47,8 @@ export interface UseEditorDraftPersistenceOptions<TElement extends HistoryElemen
   skipped?: readonly string[];
   /** SIGN-43: Sign's page turns. Redact passes none. */
   pageTurns?: PageTurns;
+  /** The file's own annotations were read out into elements, so a restore must take them out again. */
+  readBack?: boolean;
   status: string;
   /** Explicitly supplied by the editor's document baseline/revision contract. */
   isDirty: boolean;
@@ -71,7 +73,9 @@ export interface EditorDraftInitialState<TElement extends HistoryElement> {
   skipped?: readonly string[];
   /** SIGN-43: Sign only. */
   pageTurns?: PageTurns;
-  /** Reopened from this tool's saved work, so it is on the device already; absent for a pick and for a hand-off (PDK-144). */
+  /** This work holds annotations read out of the file (see the option of the same name). */
+  readBack?: boolean;
+  /** Reopened from this tool's saved work, so it is on the device already; absent for a pick and for a hand-off (PDK-144). Once the file is read, true only where this tool has work of its own on it. */
   saved?: boolean;
 }
 
@@ -90,6 +94,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
   details,
   skipped,
   pageTurns,
+  readBack,
   status,
   isDirty,
   loadStartedRef,
@@ -125,8 +130,9 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
       ...(details ? { details } : {}),
       ...(skipped ? { skipped } : {}),
       ...(pageTurns ? { pageTurns } : {}),
+      ...(readBack ? { readBack: true } : {}),
     }),
-    [actionHistory, carried, details, skipped, pageTurns],
+    [actionHistory, carried, details, skipped, pageTurns, readBack],
   );
 
   return useDraftPersistence({
@@ -212,6 +218,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
           details: validated.extra?.details ?? {},
           skipped: validated.extra?.skipped ?? [],
           pageTurns: validated.extra?.pageTurns,
+          readBack: validated.extra?.readBack,
           saved: true,
         },
         true,

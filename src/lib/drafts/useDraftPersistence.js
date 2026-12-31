@@ -49,6 +49,12 @@ function useKeptNewer(file, saveState) {
 }
 
 /**
+ * The version a save is stamped with: 4 only where the work needs it, so after a rollback, or in an old tab, all other work still opens.
+ * @param {{ readBack?: boolean } | null | undefined} extra
+ */
+const draftVersionFor = (extra) => (extra?.readBack ? DRAFT_SCHEMA_VERSION : 3);
+
+/**
  * @typedef {object} EditorSnapshot
  * @property {string} tool
  * @property {boolean} enabled
@@ -132,7 +138,7 @@ export function useDraftPersistence({
       elements: elements || [],
       extra: extra || {},
       preview: previewRef.current || undefined,
-      schemaVersion: DRAFT_SCHEMA_VERSION
+      schemaVersion: draftVersionFor(extra)
     };
   };
 

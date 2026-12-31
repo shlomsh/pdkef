@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDocument, PDFName, rgb } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist';
 import PdfSignTool from './PdfSignTool.tsx';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
@@ -9,6 +9,8 @@ import { waitUntil } from '../../test/support/waitUntil.ts';
 import { resetMaintenanceEventsForTests } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
 import '../../test/support/realPdfjs.ts';
+import { DRAFT_SCHEMA_VERSION } from '#editor/registry/draftValidation.ts';
+import { buildHighlightedPdf } from '../../test/support/highlightedPdf.js';
 // The chunks a restore loads lazily, loaded up front so a test's clock measures the open, not the load.
 import '#editor/comments/importAnnotations.ts';
 import '#lib/pdf/pdfLib.js';
@@ -162,5 +164,50 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
     await act(async () => { text.click(); });
     await waitUntil(() => container.querySelector('[data-page-overlay] [aria-hidden="true"]') !== null, { timeout: 2000, dueFakeTimers: true });
     expect(await fieldChecks()).toEqual([{ outcome: 'success', field_count_bucket: 'one_to_five', page_kind: 'vector' }]);
+  });
+});
+
+describe('Sign exporting restored work that was read out of the file', () => {
+  let container: HTMLDivElement;
+  let harness: ToolHarness;
+
+  beforeEach(() => {
+    harness = installToolHarness({ trackIndexedDb: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the stored bytes are copied into jsdom's realm
+    vi.mocked(loadDraft).mockImplementation(async (tool) => {
+      const record = await realLoadDraft(tool);
+      return record?.fileBytes ? { ...record, fileBytes: new Uint8Array(record.fileBytes).slice().buffer } : record;
+    });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: puts the real pdf.js back
+    vi.mocked(getDocument).mockImplementation(realGetDocument);
+  });
+
+  afterEach(async () => {
+    act(() => render(null, container));
+    container.remove();
+    await harness.settle();
+    harness.restore();
+    vi.restoreAllMocks();
+  });
+
+  it('holds each highlight once', async () => {
+    const fileBytes = Uint8Array.from(await buildHighlightedPdf({ lines: [{ text: 'hello' }], highlights: [{ line: 'hello' }] })).buffer;
+    const element = { id: 'h1', type: 'highlight', pageIndex: 0, left: 10, top: 10, width: 30, height: 3, color: '#FFF34D', bands: [{ left: 0, top: 0, width: 100, height: 100 }] };
+    expect(await saveDraft('sign', { fileName: 'marked.pdf', fileType: 'application/pdf', fileBytes, elements: [element], extra: { readBack: true }, schemaVersion: DRAFT_SCHEMA_VERSION })).toBe(true);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => { render(<PdfSignTool />, container); });
+    const button = () => Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Download'));
+    await waitUntil(() => expect(button()?.disabled).toBe(false), { timeout: 4000 });
+    await act(async () => { button()!.click(); });
+    await waitUntil(() => expect(harness.createdBlobs().some((blob) => blob.type === 'application/pdf')).toBe(true), { timeout: 4000 });
+    const blob = harness.createdBlobs().find((made) => made.type === 'application/pdf')!;
+    const bytes = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(blob);
+    });
+    const out = await PDFDocument.load(bytes);
+    expect(out.getPage(0).node.lookupMaybe(PDFName.of('Annots'), PDFArray)?.size()).toBe(1);
   });
 });

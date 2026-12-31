@@ -113,7 +113,7 @@ export interface CommentElement extends ElementBase, BoxGeometry {
 ### Behaviour
 
 - Reducer `DELETE_ELEMENT` also removes comments anchored to the deleted id.
-- Draft load (`migrateDraftRecord`, idempotent at every version, `DRAFT_SCHEMA_VERSION` 3): a highlight
+- Draft load (`migrateDraftRecord`, idempotent at every version, since `DRAFT_SCHEMA_VERSION` 3): a highlight
   with a non-blank `comment` becomes the highlight plus a comment element `id = <highlight id>-comment`,
   anchor `element`, same page and box, same `commentedAt`, placed right after it; the highlight loses the
   two fields. History: `comment`/`commentedAt` keys leave update entries (an emptied entry is dropped),

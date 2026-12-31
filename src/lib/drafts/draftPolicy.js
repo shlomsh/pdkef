@@ -13,8 +13,10 @@ export const MAX_AGE_MS = 28 * 24 * 60 * 60 * 1000; // 28 days
  * `buildRecord`; a record with no `schemaVersion` predates this and is treated
  * as version 0. Lives here, not in the editor, so the draft layer under
  * `src/lib/` imports nothing from `src/editor/` (DEBT-04).
+ * 4: `extra.readBack` work sits over a source PDF that still has its annotations. An older build would
+ * draw them twice and save without the flag, so it must leave the work alone (PDK-195).
  */
-export const DRAFT_SCHEMA_VERSION = 3;
+export const DRAFT_SCHEMA_VERSION = 4;
 
 /**
  * Work saved by a newer release (a rollback, or an old tab still open): older code leaves it as it is (PDK-195).

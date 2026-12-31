@@ -118,7 +118,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
 
   const numPages = pdfDocument?.numPages ?? 0;
   const { parts, identityRename, done, download, downloadFailed, downloadFailure, shareProps, drive } = useHighlightOutput(file, marks.state.documentRevision, {
-    bytes: () => session.fileBytesRef.current, pages: numPages, elements: marks.state.elements, pageTurns: marks.pageTurns,
+    bytes: () => session.editBytesRef.current, pages: numPages, elements: marks.state.elements, pageTurns: marks.pageTurns,
   }, setAnnouncement);
 
   // The revision is read before the export, so marks made while it runs retire the strip.
