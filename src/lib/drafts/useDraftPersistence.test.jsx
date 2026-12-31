@@ -149,8 +149,17 @@ describe('useDraftPersistence - save outcome reporting', () => {
     await stateIs(apiRef, 'saved');
 
     expect(saveDraft).toHaveBeenCalled();
-    expect(vi.mocked(saveDraft).mock.calls[0][1]).toMatchObject({ schemaVersion: DRAFT_SCHEMA_VERSION });
+    expect(vi.mocked(saveDraft).mock.calls[0][1]).toMatchObject({ schemaVersion: 3 });
     expect(hasDraftHint('sign')).toBe(true);
+  });
+
+  it('stamps the newest version only on work read out of the file, so older code still opens the rest', async () => {
+    const props = { ...baseProps(), extra: { readBack: true } };
+    mount(props);
+    renderFirstEdit(apiRef, props, container);
+    await passDebounce();
+    await stateIs(apiRef, 'saved');
+    expect(vi.mocked(saveDraft).mock.calls[0][1]).toMatchObject({ schemaVersion: DRAFT_SCHEMA_VERSION });
   });
 
   it('reports "error", never "saved", when the write fails without throwing', async () => {

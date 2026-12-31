@@ -4,7 +4,7 @@ import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages as RedactPagesHook } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
-import useDrawnPages from '../hooks/useDrawnPages.ts';
+import useDrawnPages from '#editor-ui/pageWindow/useDrawnPages.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import styles from '../PdfRedactTool.module.css';
 import { BoxControlsSlot } from './RedactBoxBar.tsx';
@@ -26,7 +26,7 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
   const { tapOutside, pageSizesPt, sizesRead, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
   const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null);
-  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, sizesRead, pageWrapperRefs, limit: pageLimit, bytes: state.document.file?.size });
+  const drawing = useDrawnPages({ tool: 'redact', pdfDocument, numPages, pageSizes: pageSizesPt, sizesRead, pageWrapperRefs, limit: pageLimit, bytes: state.document.file?.size });
   return (
     <div
       className={`${workspaceStyles['pages-container']} ${styles['pages-column']}`}

@@ -691,7 +691,7 @@ describe('comments split from highlights (SIGN-44)', () => {
 
   it('splits a commented highlight into the highlight and a comment anchored to it', () => {
     const migrated = migrateDraftRecord(v2([goodText, commented])) as Record<string, any>;
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.elements).toEqual([
       goodText,
       highlight,
@@ -749,3 +749,14 @@ describe('comments split from highlights (SIGN-44)', () => {
   });
 });
 
+
+describe('readBack flag', () => {
+  const record = (extra: object) => ({ fileName: 'a.pdf', fileBytes: bytesOf(), schemaVersion: 3, elements: [], extra });
+
+  it('survives migration and validation, and is only ever true or absent', () => {
+    expect(validateDraftRecord(migrateDraftRecord(record({ readBack: true })))!.extra!.readBack).toBe(true);
+    for (const extra of [{}, { readBack: 'yes' }]) {
+      expect(validateDraftRecord(migrateDraftRecord(record(extra)))!.extra).not.toHaveProperty('readBack');
+    }
+  });
+});

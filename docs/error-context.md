@@ -97,7 +97,7 @@ say so when a file fails to open or download, Compress when one file fails, and 
 size of the work, and the device's memory where the browser says it. It gives the facts and leaves the conclusion to the person, never
 "use fewer files" or "use another device" (Shlomi, 2026-12-30). The same test names the report `*OutOfMemory`, so what is shown is counted. "Draft not saved" says to download before
 closing the tab, in every tool. Not covered: Highlight's Share, a Compress photo set, and the other tools' own failure lines. A tab
-the browser kills runs no code, so it shows nothing; Redact alone reports it, when the same tab loads again (`RedactTabKilled*`).
+the browser kills runs no code, so it shows nothing; only Redact and Highlight report it, when the same tab loads again (`RedactTabKilled*`, `HighlightTabKilled*`).
 
 Waiting for data:
 
@@ -151,7 +151,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   (`pdfjsImportDeadline.ts`): a stuck download fails as their open timing out, `stage=pdfjs_import`, step
   `deadline_pdfjs_import`, with these facts about pdf.js itself. Waits on other chunks (a tool's own code) have no time
   limit yet, so nothing reports them.
-- Since 2026-12-21 Redact's `RedactPagesStalled` (no page drawn for 30 s while some wait) says how the drawing stood
+- Since 2026-12-21 Redact's `RedactPagesStalled` (Highlight's is `HighlightPagesStalled`; no page drawn for 30 s while some wait) says how the drawing stood
   (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages`, `softer_pages`, `before_view_pages` and
   `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` means the pages could not be
   costed: with `width_css: 0` the page was never measured on screen, a hang in our code; with a width, not every page size

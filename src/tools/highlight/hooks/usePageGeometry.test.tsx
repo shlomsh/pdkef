@@ -13,8 +13,8 @@ let container: HTMLElement | null = null;
 let api: ReturnType<typeof usePageGeometry>;
 let task: ReturnType<typeof pdfjs.getDocument> | null = null;
 
-function Probe(props: { doc: PDFDocumentProxy; turns: number }) {
-  api = usePageGeometry(props.doc, 0, props.turns);
+function Probe(props: { doc: PDFDocumentProxy; turns: number; drawn?: boolean }) {
+  api = usePageGeometry(props.doc, 0, props.turns, props.drawn ?? false);
   return null;
 }
 
@@ -34,6 +34,22 @@ afterEach(async () => {
 });
 
 describe('usePageGeometry', () => {
+  it('holds the page\'s text only while the page is drawn', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage([600, 800]).drawText('Hello book', { x: 50, y: 700 });
+    task = pdfjs.getDocument({ data: await pdf.save() });
+    const doc = await task.promise as unknown as PDFDocumentProxy;
+    container = document.createElement('div');
+    const show = (drawn: boolean) => act(() => render(<Probe doc={doc} turns={0} drawn={drawn} />, container!));
+    show(false);
+    await vi.waitFor(() => expect(api.geometry).toBeDefined());
+    expect(api.textRunsRef.current).toEqual([]);
+    show(true);
+    await vi.waitFor(() => expect(api.textRunsRef.current.map((run) => run.str)).toEqual(['Hello book']));
+    show(false);
+    expect(api.textRunsRef.current).toEqual([]);
+  });
+
   it('turns the geometry it already holds at once, without reading the page again', async () => {
     const { doc, getPage } = await realDocument();
     container = document.createElement('div');

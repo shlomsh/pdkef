@@ -410,6 +410,8 @@ interface ValidatedDraftRecord<TElement extends HistoryElement = DraftElement> {
     skipped?: string[];
     /** SIGN-43: clockwise quarter turns by page index; Sign only. */
     pageTurns?: PageTurns;
+    /** The elements include annotations read out of the source PDF, which is stored with them still in it. */
+    readBack?: true;
   };
 }
 
@@ -531,7 +533,10 @@ export function validateDraftRecord<TElement extends HistoryElement = DraftEleme
     elements: valid,
     ...(droppedCount || undoSteps ? { dropped: { marks: droppedCount, types: dropped?.types ?? [], checks: dropped?.checks ?? [], undoSteps } } : {}),
     extra: isRecord(record.extra)
-      ? { actionHistory: safeHistory, carried, details, skipped: validateSkipped(record.extra.skipped), pageTurns: validatePageTurns(record.extra.pageTurns) }
+      ? {
+          actionHistory: safeHistory, carried, details, skipped: validateSkipped(record.extra.skipped), pageTurns: validatePageTurns(record.extra.pageTurns),
+          ...(record.extra.readBack === true ? { readBack: true as const } : {}),
+        }
       : undefined,
   };
 }

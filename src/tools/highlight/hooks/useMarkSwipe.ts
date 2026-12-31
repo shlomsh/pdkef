@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { paintMarkDraft } from '../lib/marks/paintMarkDraft.ts';
 import { startHighlightSwipe } from '#editor-ui/highlight/highlightSwipeGesture.ts';
+import { drawnPageCanvas } from '#editor-ui/drawnPageCanvas.ts';
 import type { ElementAction } from '#editor-ui/elementActions.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import type { HistoryLogger } from '#editor/model/actionHistory.ts';
@@ -120,6 +121,9 @@ export function useMarkSwipe(o: MarkSwipeOptions): (event: PointerEvent) => void
     const onMark = !!(event.target as Element | null)?.closest('[data-element-id]');
     if (isMouse && onMark) return;
     const container = event.currentTarget as HTMLElement;
+    const canvas = drawnPageCanvas(container.parentElement);
+    // A page let go shows only its soft copy: nothing to mark, and the finger stays the browser's.
+    if (!canvas && container.parentElement?.querySelector('[data-page-copy] canvas')) return;
     const start = o.getPointerPercent(event, container, o.geometry);
     const origin = { x: event.clientX, y: event.clientY };
     // The pointer's screen offset from the press, for the swipe's own direction.
@@ -127,7 +131,7 @@ export function useMarkSwipe(o: MarkSwipeOptions): (event: PointerEvent) => void
     // A finger that starts off the text moves the page sideways and never marks; the browser keeps the vertical scroll.
     // One reader per press, over the page's own canvas; with no canvas to read (null) the finger is on a line.
     const reader = !isMouse && !onMark
-      ? createSwipeReader(container.parentElement?.querySelector<HTMLCanvasElement>('canvas') ?? null, o.geometry?.height || PAGE_HEIGHT_DEFAULT_PTS, o.directionAt(start))
+      ? createSwipeReader(canvas, o.geometry?.height || PAGE_HEIGHT_DEFAULT_PTS, o.directionAt(start))
       : undefined;
     const pans = !!reader && !reader.onLine(start);
     const scroller = pans ? container.closest<HTMLElement>('[data-workspace]') : null;

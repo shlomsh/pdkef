@@ -10,7 +10,7 @@ import { stayBand } from './leftBands.ts';
 let pages = 0;
 let spentMs = 0;
 let mostKept = 0;
-let onKept: ((bytes: number) => void) | null = null;
+let onKept: (() => void) | null = null;
 
 /** A new file starts over. */
 export function resetWorkAhead(): void {
@@ -29,16 +29,17 @@ export function noteDrawnAhead(ms: number, done: boolean): void {
 export function notePicturesKept(bytes: number): void {
   if (bytes <= mostKept) return;
   mostKept = bytes;
-  onKept?.(bytes);
+  onKept?.();
 }
 
-/** Told each time the pictures take more than ever before, for the note a killed tab leaves (usePageLimit.ts). Returns the way to stop. */
-export function followPicturesKept(follow: (bytes: number) => void): () => void {
-  onKept = follow;
-  return () => { if (onKept === follow) onKept = null; };
-}
-
-export const mostPicturesKept = () => mostKept;
+/** For the note a killed tab leaves (usePageLimit.ts): the most the pictures took, and a call each time it is more than ever before. */
+export const picturesKept = {
+  most: () => mostKept,
+  follow(onMore: () => void): () => void {
+    onKept = onMore;
+    return () => { if (onKept === onMore) onKept = null; };
+  },
+};
 
 /** Empty when nothing was kept or drawn ahead, so everybody else can be told apart. */
 export const workAhead = (): WorkAhead => ({

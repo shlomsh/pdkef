@@ -22,7 +22,8 @@ import type { SignLifecycleAction } from '../state/signState.ts';
 
 interface SignExportOptions {
   file: File | null;
-  fileBytesRef: { current: ArrayBuffer | null };
+  /** The open PDF without the annotations that are elements now, so the export holds each once. */
+  editBytesRef: { current: ArrayBuffer | null };
   /** The picture-only copy a file pdf-lib cannot read is signed from; null means sign the file itself. */
   exportBytes?: (bytes: ArrayBuffer) => Promise<ArrayBuffer | null>;
   elements: EditorElement[];
@@ -47,9 +48,9 @@ interface SignExportOptions {
  * PDK-168: an export still running after a minute is reported. A background one stays quiet: nobody waits on it.
  * `whereRef` is where the run under way says how far it got; `bytesNow` is the size any export report carries.
  */
-function useExportStallWatch(fileBytesRef: SignExportOptions['fileBytesRef'], file: File | null, numPages: number, marks: number) {
+function useExportStallWatch(editBytesRef: SignExportOptions['editBytesRef'], file: File | null, numPages: number, marks: number) {
   const whereRef = useRef<Facts>({});
-  const bytesNow = () => known(fileBytesRef.current?.byteLength ?? file?.size);
+  const bytesNow = () => known(editBytesRef.current?.byteLength ?? file?.size);
   const stall = useStallWatch('sign_export', 'stall_export', () => new SignExportStalled({ limitMs: 60_000, bytes: bytesNow(), pages: known(numPages) }),
     () => ({ bytes: bytesNow(), pages: known(numPages), marks, ...whereRef.current }));
   return { stall, whereRef, bytesNow };
@@ -69,7 +70,7 @@ function reportPreparedDelivery(prepared: SignedExport | null) {
  * file on to another tool. The signing run itself is lib/runSignExport.ts.
  */
 export function useSignExport({
-  file, fileBytesRef, exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
+  file, editBytesRef, exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
   signedExport, share, lifecycleDispatch, setAnnouncement, messages: t, outOfMemory,
 }: SignExportOptions) {
   const { prepare, download, downloadPrepared, sharePrepared } = share;
@@ -80,7 +81,7 @@ export function useSignExport({
   const named = (made: SignedExport | null) => (made && made.name === outputName ? made : null);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
 
-  const { stall, whereRef, bytesNow } = useExportStallWatch(fileBytesRef, file, numPages, elements.length);
+  const { stall, whereRef, bytesNow } = useExportStallWatch(editBytesRef, file, numPages, elements.length);
 
   const runExport = async (
     onSigned: (signedBlob: Blob, filename: string) => void,
@@ -90,7 +91,7 @@ export function useSignExport({
     const release = options.speculative ? () => {} : stall.arm();
     try {
       await runSignExport(
-        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t, outOfMemory, ...(options.speculative ? {} : { whereRef }) },
+        { file, outputName, fileBytes: editBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t, outOfMemory, ...(options.speculative ? {} : { whereRef }) },
         onSigned,
         options,
       );

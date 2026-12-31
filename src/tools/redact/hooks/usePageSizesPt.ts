@@ -2,11 +2,11 @@ import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
+import type { PageSizesPt } from '#editor-ui/pageWindow/pageBudget.ts';
 
-interface PageSizePt { width: number; height: number }
+type PageSizePt = NonNullable<PageSizesPt[number]>;
 
-/** One entry a page, undefined for a page whose size could not be read; empty until every page has been asked. */
-export type PageSizesPt = readonly (PageSizePt | undefined)[];
+export type { PageSizesPt };
 
 const NONE: PageSizesPt = [];
 

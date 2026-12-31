@@ -1,7 +1,7 @@
 import { pageRenderScale, bucketWidth } from '#editor/adapters/pdf/pageRenderScale.js';
 
 /**
- * PDK-165: which pages Redact keeps drawn. A file whose pages all fit the budget keeps every page drawn. A longer one draws
+ * PDK-165: which pages a tool keeps drawn. A file whose pages all fit the budget keeps every page drawn. A longer one draws
  * the pages in view and their neighbours, keeps those already drawn while they fit, and lets go of the farthest first. A page let
  * go leaves a small soft copy, shown until it is drawn again (PagePaper.tsx), and the copies count against the limit too.
  */
@@ -32,6 +32,11 @@ export function drawnPagesBudget(memoryGb: number | undefined, handheld: boolean
   if (!memoryGb || !(memoryGb > 0)) return handheld ? HANDHELD_UNKNOWN_BYTES : MAX_DRAWN_PAGES_BYTES;
   return Math.min(MAX_DRAWN_PAGES_BYTES, memoryGb * GB * DEVICE_SHARE);
 }
+
+interface PageSizePt { width: number; height: number }
+
+/** One entry a page, undefined for a page whose size could not be read; empty until every page has been asked. */
+export type PageSizesPt = readonly (PageSizePt | undefined)[];
 
 type PageAt = { unitWidth: number; unitHeight: number; cssWidth: number; dpr: number };
 

@@ -24,6 +24,11 @@
 .straighten[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 .keep { padding: 0 0.75rem; border: 0; background: transparent; color: var(--color-primary-text); }
 .keep:hover { background: var(--color-primary-tint); }
+/* HeavyFileOffer's card shares this sheet: it can hold two actions, which may wrap. */
+.wrap { flex-wrap: wrap; }
+.second { min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-primary-text); font: inherit; font-size: var(--type-ui); font-weight: 600; cursor: pointer; }
+.second:hover:not([aria-disabled='true']) { background: var(--color-primary-tint); }
+.second[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 
 @keyframes arrive { from { opacity: 0; transform: translateY(-0.4rem); } }
 @keyframes square { from { transform: rotate(-9deg); } }
@@ -32,8 +37,8 @@
 @media (max-width: 640px) {
   .card { position: fixed; top: auto; bottom: calc(0.75rem + env(safe-area-inset-bottom)); inset-inline: 0.75rem; width: auto; }
   .actions { padding-inline-start: 0; }
-  .straighten { flex: 1; }
+  .straighten, .second { flex: 1 0 auto; }
 }
-@media (pointer: coarse) { .straighten, .keep { min-height: 2.75rem; } }
+@media (pointer: coarse) { .straighten, .second, .keep { min-height: 2.75rem; } }
 @media (prefers-reduced-motion: reduce) { .card, .sheet { animation: none; } }
 @media print { .card { display: none; } }

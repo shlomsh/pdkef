@@ -25,9 +25,9 @@ function getImageData(sx: number, sy: number, w: number, h: number) {
 
 /** The press lands at pixel (px, py) of the 300x400 page; the container rect is the page. */
 function setup(px = 30, py = 107, withCanvas = true, direction?: 'ltr' | 'rtl') {
-  const canvas = { width: W, height: H, getContext: () => ({ getImageData }) };
+  const canvas = { width: W, height: H, closest: () => null, getContext: () => ({ getImageData }) };
   const container = {
-    parentElement: { querySelector: () => (withCanvas ? canvas : null) },
+    parentElement: { querySelectorAll: () => (withCanvas ? [canvas] : []) },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }),
   } as unknown as HTMLElement;
   const node = document.createElement('div');

@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
+import { PDFArray, PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../test/support/realPdfjs.ts';
@@ -17,6 +19,9 @@ import * as errorReport from '#lib/telemetry/errorReport.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
+import { readBackAnnotations } from '#editor/comments/readBack.ts';
+import { isEditorElement, DRAFT_SCHEMA_VERSION } from '#editor/registry/draftValidation.ts';
+import { buildHighlightedPdf } from '../../test/support/highlightedPdf.js';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 // Spy-through: the real loader, draft persistence and recents store run (on fake-indexeddb, the shipped pdf.js);
@@ -175,9 +180,12 @@ describe('useEditorFileSession', () => {
     await act(async () => { await session().handleFilesAdded([pdf()]); });
     expect(prepareCalls).toBe(1);
     expect(mockedLoad.mock.calls[0][0].bytes).toBe(prepared);
-    expect(spies.initialize).toHaveBeenCalledWith(expect.objectContaining({ bytes: prepared, preset: { elements: [{ id: 'imported-1' }], actionHistory: [] } }));
-    expect(session().fileBytesRef.current).toBe(prepared);
-    expect(cacheRecentFile).toHaveBeenCalledWith('redact', expect.objectContaining({ fileBytes: prepared }));
+    expect(spies.initialize).toHaveBeenCalledWith(expect.objectContaining({ bytes: prepared, preset: { elements: [{ id: 'imported-1' }], actionHistory: [], saved: false, readBack: true } }));
+    expect(session().editBytesRef.current).toBe(prepared);
+    // The source stays the identity: what recents and the draft hold is the file as picked.
+    expect(session().fileBytesRef.current).not.toBe(prepared);
+    expect(session().fileBytesRef.current?.byteLength).toBe(plainBytes.byteLength);
+    expect(cacheRecentFile).toHaveBeenCalledWith('redact', expect.objectContaining({ fileBytes: session().fileBytesRef.current }));
   });
 
   it('never prepares a file that comes with saved work', async () => {
@@ -746,5 +754,145 @@ describe('useEditorFileSession', () => {
     act(() => render(null, host!));
     expect(cancel).toHaveBeenCalled();
     expect(session().loadIdRef.current).toBe(idBefore + 1);
+  });
+});
+
+describe('annotations read back out of a file, across reopens', () => {
+  const toLocal = (bytes: ArrayBuffer | Uint8Array) => Uint8Array.from(new Uint8Array(bytes as ArrayBuffer)).buffer;
+  const annotCount = async (bytes: ArrayBuffer) => (await PDFDocument.load(toLocal(bytes))).getPage(0).node.lookupMaybe(PDFName.of('Annots'), PDFArray)?.size() ?? 0;
+
+  let marked: Uint8Array;
+  let realLoadDraft: typeof loadDraft;
+  beforeAll(async () => {
+    marked = new Uint8Array(await buildHighlightedPdf({ lines: [{ text: 'hello' }], highlights: [{ line: 'hello' }] }));
+    ({ loadDraft: realLoadDraft } = await vi.importActual<typeof import('#lib/drafts/draftStore.ts')>('#lib/drafts/draftStore.ts'));
+  });
+  beforeEach(() => {
+    // fake-indexeddb hands bytes back from Node's realm, which pdf.js and pdf-lib refuse under jsdom (a browser has one realm).
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the stored bytes are copied into jsdom's realm
+    vi.mocked(loadDraft).mockImplementation(async (tool) => {
+      const record = await realLoadDraft(tool);
+      return record?.fileBytes ? { ...record, fileBytes: toLocal(record.fileBytes) } : record;
+    });
+  });
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: puts the real store back
+  afterEach(() => { vi.mocked(loadDraft).mockImplementation(realLoadDraft); });
+
+  const noHistory: never[] = []; // one identity: a new array each render reads as a new edit
+  function mountEditor(prepareFile: NonNullable<EditorFileSessionOptions<any>['prepareFile']> = readBackAnnotations) {
+    const api = { elements: [] as any[], session: null as Session | null, status: '', savedWork: null as boolean | null, edit: (_next: any[]) => {} };
+    function Probe() {
+      const [file, setFile] = useState<File | null>(null);
+      const [status, setStatus] = useState('idle');
+      const [elements, setElements] = useState<any[]>([]);
+      const [dirty, setDirty] = useState(false);
+      api.elements = elements;
+      api.status = status;
+      api.edit = (next) => { setElements(next); setDirty(true); };
+      api.session = useEditorFileSession<any>({
+        tool: 'highlight-pdf', file, pdfDocument: null, status,
+        setLoadStatus: setStatus, setAnnouncement: () => {}, onNeedsUnlock: () => {}, onDocument: () => {},
+        messages: { invalidPdf: '', needsPassword: '', ownerRestricted: '' },
+        prepareFile,
+        initialize: ({ file: selected, preset }) => { setFile(selected); setElements(preset.elements); setDirty(false); api.savedWork = !!preset.saved; },
+        draft: { elements, actionHistory: noHistory, isDirty: dirty, isElement: isEditorElement },
+      });
+      return null;
+    }
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    act(() => render(<Probe />, host!));
+    return api;
+  }
+  const unmount = () => { act(() => render(null, host!)); host!.remove(); host = null; };
+  const opened = () => waitUntil(() => mockedLoad.mock.calls.length > 0 && mockedLoad.mock.settledResults.at(-1)?.type === 'fulfilled', { timeout: 4000 });
+  const stored = () => waitUntil(() => vi.mocked(cacheRecentFile).mock.settledResults.at(-1)?.value === true, { timeout: 4000 });
+  const saved = (api: ReturnType<typeof mountEditor>) => waitUntil(() => api.session!.draftSaveState === 'saved', { timeout: 4000 });
+  const shownBytes = () => mockedLoad.mock.calls.at(-1)![0].bytes;
+
+  async function pick(api: ReturnType<typeof mountEditor>) {
+    await act(async () => { await api.session!.handleFilesAdded([pdf('marked.pdf', marked)]); });
+    await stored();
+  }
+  async function reopen(prepareFile?: NonNullable<EditorFileSessionOptions<any>['prepareFile']>) {
+    unmount();
+    mockedLoad.mockClear();
+    const api = mountEditor(prepareFile);
+    await opened();
+    return api;
+  }
+
+  it('brings the mark back after a reload with no edit, and stores the file as it was', async () => {
+    const first = mountEditor();
+    await pick(first);
+    expect(first.elements).toHaveLength(1);
+    const api = await reopen();
+    await waitUntil(() => api.elements.length === 1);
+    expect(await annotCount((await realLoadDraft('highlight-pdf'))!.fileBytes as ArrayBuffer)).toBe(1);
+    expect(await annotCount(shownBytes())).toBe(0);
+  });
+
+  it('shows each mark once after an edit is saved and reopened', async () => {
+    const first = mountEditor();
+    await pick(first);
+    await act(async () => { first.edit([{ ...first.elements[0], color: '#FF0000' }]); });
+    await saved(first);
+    const api = await reopen();
+    await waitUntil(() => api.elements.length > 0);
+    expect(api.elements).toHaveLength(1);
+    expect(api.elements[0].color).toBe('#FF0000');
+    expect(await annotCount(shownBytes())).toBe(0);
+    expect(await annotCount(api.session!.editBytesRef.current!)).toBe(0);
+    expect(await annotCount(api.session!.fileBytesRef.current!)).toBe(1);
+  });
+
+  it('keeps a deleted imported mark deleted', async () => {
+    const first = mountEditor();
+    await pick(first);
+    await act(async () => { first.edit([]); });
+    await saved(first);
+    const api = await reopen();
+    expect(api.elements).toEqual([]);
+    expect(await annotCount(shownBytes())).toBe(0);
+  });
+
+  it('opens saved work from before the flag with its bytes untouched', async () => {
+    const element = { id: 'h1', type: 'highlight', pageIndex: 0, left: 1, top: 1, width: 10, height: 2, color: '#FFF34D', bands: [{ left: 0, top: 0, width: 100, height: 100 }] };
+    expect(await saveDraft('highlight-pdf', { fileName: 'marked.pdf', fileType: 'application/pdf', fileBytes: toLocal(marked), elements: [element], extra: {}, schemaVersion: 3 })).toBe(true);
+    const api = mountEditor();
+    await opened();
+    await waitUntil(() => api.elements.length > 0);
+    expect(api.elements).toEqual([element]);
+    expect(await annotCount(shownBytes())).toBe(1);
+    expect(api.session!.editBytesRef.current).toBe(api.session!.fileBytesRef.current);
+  });
+
+  it('does not open saved work when the reader cannot take its marks out of the file, and keeps the work', async () => {
+    const element = { id: 'h1', type: 'highlight', pageIndex: 0, left: 1, top: 1, width: 10, height: 2, color: '#FFF34D', bands: [{ left: 0, top: 0, width: 100, height: 100 }] };
+    const record = { fileName: 'marked.pdf', fileType: 'application/pdf', fileBytes: toLocal(marked), elements: [element], extra: { readBack: true }, schemaVersion: DRAFT_SCHEMA_VERSION };
+    expect(await saveDraft('highlight-pdf', record)).toBe(true);
+    // Opened, the marks would show twice, deleted ones again, and a download would hold both.
+    const api = mountEditor(async (bytes) => ({ bytes, elements: [] }));
+    await waitUntil(() => api.status === 'error');
+    expect(mockedLoad).not.toHaveBeenCalled();
+    expect((await realLoadDraft('highlight-pdf'))!.elements).toEqual([element]);
+    unmount();
+    const again = mountEditor();
+    await waitUntil(() => again.elements.length === 1);
+    expect(await annotCount(shownBytes())).toBe(0);
+  });
+
+  it('tells the tool whether the file came with work of its own', async () => {
+    const first = mountEditor();
+    await pick(first);
+    expect(first.savedWork).toBe(false);
+    const unedited = await reopen();
+    await waitUntil(() => unedited.elements.length === 1);
+    expect(unedited.savedWork).toBe(false);
+    await act(async () => { unedited.edit([{ ...unedited.elements[0], color: '#FF0000' }]); });
+    await saved(unedited);
+    const edited = await reopen();
+    await waitUntil(() => edited.elements[0]?.color === '#FF0000');
+    expect(edited.savedWork).toBe(true);
   });
 });

@@ -25,12 +25,12 @@ function getImageData(sx: number, sy: number, w: number, h: number) {
 }
 
 function makeOverlay(withCanvas = true) {
-  const canvas = { width: W, height: H, getContext: () => ({ getImageData }) };
+  const canvas = { width: W, height: H, closest: () => null, getContext: () => ({ getImageData }) };
   return {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H, right: W, bottom: H }),
     closest: () => null,
     querySelectorAll: () => [],
-    parentElement: { querySelector: () => (withCanvas ? canvas : null) },
+    parentElement: { querySelectorAll: () => (withCanvas ? [canvas] : []) },
   } as unknown as HTMLElement;
 }
 

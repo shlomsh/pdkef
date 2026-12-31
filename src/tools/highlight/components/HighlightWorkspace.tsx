@@ -1,9 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useCallback, useRef } from 'preact/hooks';
+import { useCallback } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import StillOpenNote from '#editor-ui/StillOpenNote.tsx';
 import ReadingCapsule from './capsule/ReadingCapsule.tsx';
-import useCurrentPage from '#editor-ui/hooks/useCurrentPage.js';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import type { useHighlightMarks } from '../hooks/useHighlightMarks.ts';
 import type { WorkspaceZoom } from '../hooks/useWorkspaceZoom.ts';
@@ -27,6 +26,7 @@ import { useMarkerArming } from '../hooks/useMarkerArming.ts';
 import { useMarkPanel } from '../hooks/useMarkPanel.ts';
 import type { Marker } from '../lib/marker/markerState.ts';
 import { useScrollDeltas } from '../hooks/useScrollDeltas.ts';
+import { usePageWindow } from '../hooks/usePageWindow.ts';
 import { useWorkspacePrint } from '../hooks/useWorkspacePrint.ts';
 import UndoChip from '#shell/UndoChip.tsx';
 import { markCommands } from '../lib/marks/markCommands.ts';
@@ -43,6 +43,10 @@ interface HighlightWorkspaceProps {
   /** Why the file picked to replace this one did not open. */
   stillOpenLine?: string | null;
   numPages: number;
+  /** The most memory drawn pages may take, in bytes (usePageLimit.ts). */
+  pageLimit: number;
+  /** The open file's size, for the report of a drawing that stalls. */
+  fileSize?: number;
   fileName: string;
   zoom: WorkspaceZoom;
   marks: ReturnType<typeof useHighlightMarks>;
@@ -77,13 +81,12 @@ interface HighlightWorkspaceProps {
 }
 
 /** The page column: the card at its own width, or in full screen a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, numPages, pageLimit, fileSize, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const t = useHighlightMessages();
   const editorT = useHighlightEditorMessages();
   const shellT = useHighlightShellMessages();
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const { pageRefs, currentPage, drawing, wrapperRef } = usePageWindow({ pdfDocument, zoom, limit: pageLimit, bytes: fileSize, numPages, workspaceRef, fullscreen });
   const { scrollEvents, pagePressEvents } = useScrollDeltas(workspaceRef, fullscreen);
-  const currentPage = useCurrentPage({ active: fullscreen, rootRef: workspaceRef, pageRefs, numPages });
 
   // The comments view measures the workspace's width to choose the margin rail or the bottom note pane.
   const commentsContainer = comments.containerRef;
@@ -167,7 +170,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
           <HighlightPage
             key={i} pdfDocument={pdfDocument} pageIndex={i} widthPx={box.width * zoom.zoom}
             elements={marks.state.elements} marker={marks.marker} rearm={marks.rearm} dispatch={dispatch} logAction={marks.logAction}
-            setAnnouncement={setAnnouncement} armed={touch.armed} pickedId={panel.markId} openMarks={openMarks} onPickMark={pickMark} cardRef={(el) => { pageRefs.current[i] = el; }} chrome={zoom.chrome} rail={comments.rail(i, (box.height * zoom.zoom) / zoom.chrome)}
+            setAnnouncement={setAnnouncement} armed={touch.armed} pickedId={panel.markId} openMarks={openMarks} onPickMark={pickMark} cardRef={(el) => { pageRefs.current[i] = el; }} wrapperRef={wrapperRef(i)} drawing={drawing} chrome={zoom.chrome} rail={comments.rail(i, (box.height * zoom.zoom) / zoom.chrome)}
             pageTurns={marks.pageTurns} onComment={commands.comment} onRemoved={removal.show} onRotate={(geometry) => { dispatch(rotatePageAction(i, geometry, editorT)); recordAction('rotate'); }}
             onClear={() => { const actions = clearPageActions(marks.state.elements, i, editorT); actions.forEach((a) => dispatch(a)); if (actions.length) recordAction('delete_mark'); }}
           />

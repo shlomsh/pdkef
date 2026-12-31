@@ -174,7 +174,7 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, editBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -235,7 +235,7 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
   useElementClipboard({ dispatch, elements, activeElementId, logAction, setAnnouncement, messages: t });
 
   const { runExport, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, handoffBusy, outputName, identityRename } = useSignExport({
-    file, fileBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
+    file, editBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
     signedExport, share, lifecycleDispatch, setAnnouncement, messages: t, outOfMemory: shellMessages?.outOfMemory,
   });
 

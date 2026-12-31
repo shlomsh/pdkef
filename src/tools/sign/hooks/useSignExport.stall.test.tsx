@@ -22,7 +22,7 @@ describe('useSignExport stall watch (PDK-168)', () => {
   function Probe() {
     const exportRun = useLatestRun(() => [file]);
     api = useSignExport({
-      file, fileBytesRef: { current: new ArrayBuffer(10) }, elements: [], numPages: 3, exportRun,
+      file, editBytesRef: { current: new ArrayBuffer(10) }, elements: [], numPages: 3, exportRun,
       activeExportSpeculativeRef: { current: false }, documentRevisionRef: { current: 0 }, preparedExportRef: { current: null },
       signedExport: null, share: usePdfShare(), lifecycleDispatch: vi.fn(), setAnnouncement: vi.fn(), messages: englishSignMessages,
     });
@@ -82,7 +82,7 @@ describe('useSignExport stall watch (PDK-168)', () => {
     function Handoff() {
       const exportRun = useLatestRun(() => [file]);
       api = useSignExport({
-        file, fileBytesRef: { current: new ArrayBuffer(10) }, elements: [], numPages: 1, exportRun,
+        file, editBytesRef: { current: new ArrayBuffer(10) }, elements: [], numPages: 1, exportRun,
         activeExportSpeculativeRef: { current: false }, documentRevisionRef: { current: 0 },
         preparedExportRef: { current: { blob: unreadable, name: 'signed_form.pdf', revision: 0 } },
         signedExport: null, share: usePdfShare(), lifecycleDispatch, setAnnouncement: vi.fn(), messages: englishSignMessages,

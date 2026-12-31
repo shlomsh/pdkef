@@ -3,9 +3,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { isDeviceTrouble } from '../lib/pageLimit.ts';
-import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesToDraw, type ShownPages } from '../lib/pageBudget.ts';
-import type { PageSizesPt } from './usePageSizesPt.ts';
+import { ERROR_PREFIX, REPORT_AREA, isDeviceTrouble, type PageWindowTool } from './pageLimit.ts';
+import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesToDraw, type PageSizesPt, type ShownPages } from './pageBudget.ts';
 
 const NO_PAGES: ReadonlySet<number> = new Set();
 const START: ShownPages = { first: 0, last: 0 };
@@ -13,11 +12,11 @@ const START: ShownPages = { first: 0, last: 0 };
 const A4 = { width: 595, height: 842 };
 
 /** Pages are waiting to be drawn and none has been for a while. Reported, which also lowers the limit (usePageLimit.ts). */
-class RedactPagesStalled extends DocumentError {
+class PagesStalled extends DocumentError {
   declare readonly limitMs: number;
 
-  constructor({ limitMs }: { limitMs: number }) {
-    super('RedactPagesStalled', 'pages are waiting to be drawn and none has been for a while', { bytes: 'unknown', pages: 'unknown' }, { limitMs });
+  constructor(tool: PageWindowTool, { limitMs }: { limitMs: number }) {
+    super(`${ERROR_PREFIX[tool]}PagesStalled`, 'pages are waiting to be drawn and none has been for a while', { bytes: 'unknown', pages: 'unknown' }, { limitMs });
   }
 }
 
@@ -56,7 +55,8 @@ function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, sizesRe
  * PDK-165: decides which pages are drawn, within a fixed amount of memory (pageBudget.ts). It watches which pages are on
  * screen; the viewport is the observer's root, which also holds in full screen, where the workspace scrolls instead.
  */
-export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesRead, pageWrapperRefs, limit, bytes }: {
+export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, sizesRead, pageWrapperRefs, limit, bytes, widths }: {
+  tool: PageWindowTool;
   pdfDocument: PDFDocumentProxy | null;
   numPages: number;
   pageSizes: PageSizesPt;
@@ -67,13 +67,15 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesR
   limit: number;
   /** The open file's size, for the stall report. */
   bytes?: number;
+  /** Each page's CSS width, where pages differ. Without it the first page is measured on screen and stands for all. */
+  widths?: readonly number[];
 }) {
   const [view, setView] = useState<{ document: PDFDocumentProxy | null; shown: ShownPages; width: number }>({ document: null, shown: START, width: 0 });
   const [refused, setRefused] = useState<{ document: PDFDocumentProxy | null; softer: ReadonlySet<number> }>({ document: null, softer: NO_PAGES });
   const doneRef = useRef(new Set<number>()); // pages drawn, or that could not be
   // Read when the time is up, so it says how the drawing stood then. The watch keeps its first callback, hence the ref.
   const factsRef = useRef<() => Facts>(() => ({}));
-  const stall = useStallWatch('redact', 'stall_draw_pages', () => new RedactPagesStalled({ limitMs: 30_000 }), () => factsRef.current());
+  const stall = useStallWatch(REPORT_AREA[tool], 'stall_draw_pages', () => new PagesStalled(tool, { limitMs: 30_000 }), () => factsRef.current());
   const watchedRef = useRef(false);
 
   useEffect(() => {
@@ -102,35 +104,40 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesR
     for (const wrapper of wrappers) if (wrapper) seen.observe(wrapper);
 
     // Whole pixels, as the canvas reads its own width (clientWidth), so both pick the same sharpness.
-    const sized = new ResizeObserver(([entry]) => update({ width: Math.round(entry.contentRect.width) }));
-    sized.observe(firstWrapper);
+    const sized = widths ? null : new ResizeObserver(([entry]) => update({ width: Math.round(entry.contentRect.width) }));
+    sized?.observe(firstWrapper);
     return () => {
       seen.disconnect();
-      sized.disconnect();
+      sized?.disconnect();
     };
-  }, [pdfDocument, numPages]);
+  }, [pdfDocument, numPages, !!widths]);
 
   const current = view.document === pdfDocument;
   const softer = refused.document === pdfDocument ? refused.softer : NO_PAGES;
   const width = current ? view.width : 0;
   const place = pageSizes.find(Boolean);
-  const costs = place && width > 0
-    ? pageSizes.map((size) => {
+  /** A page's width on screen; 0 while it is not measured yet. */
+  const widthOf = (index: number) => (widths ? widths[index] ?? 0 : width);
+  const costs = place && pageSizes.every((_, index) => widthOf(index) > 0)
+    ? pageSizes.map((size, index) => {
       const { width: unitWidth, height: unitHeight } = size ?? place;
-      return drawnPageBytes({ unitWidth, unitHeight, cssWidth: width, dpr: window.devicePixelRatio });
+      return drawnPageBytes({ unitWidth, unitHeight, cssWidth: widthOf(index), dpr: window.devicePixelRatio });
     })
     : null;
   const shown = current ? view.shown : START;
-  const drawn = pagesToDraw({
+  const near = pagesToDraw({
     costs,
     count: numPages,
     shown,
     drawn: doneRef.current,
     limit,
   });
+  const heldRef = useRef<number | null>(null);
+  const held = heldRef.current;
+  const drawn = held !== null && doneRef.current.has(held) && !near.has(held) ? new Set([...near, held]) : near;
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
-  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width, sized: costs !== null, sizesRead: sizesRead.current, softer, limit });
+  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width: widthOf(shown.first), sized: costs !== null, sizesRead: sizesRead.current, softer, limit });
 
   /** Watches for silence: every page that gets done starts the wait again. A re-render does not. */
   const watch = useCallback((again: boolean) => {
@@ -152,6 +159,20 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesR
   }, []);
   const handleReleased = useCallback((index: number) => { doneRef.current.delete(index); }, []);
 
+  const isPainted = useCallback((index: number) => doneRef.current.has(index), []);
+
+  /** Keeps a page drawn while the press on it lasts: a mark reads the page it is drawn on, wherever the scroll goes meanwhile. */
+  const hold = useCallback((index: number) => {
+    heldRef.current = index;
+    const release = () => {
+      heldRef.current = null;
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  }, []);
+
   /** A page the device had no room for is tried once more, less sharply. One the file itself spoils would only fail again. */
   const handlePaintFailed = useCallback((index: number, error: unknown) => {
     handlePainted(index);
@@ -165,12 +186,13 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesR
   /** The shape each page's drawing will have, so a page holds it before it is drawn and after it is let go. */
   const shapeOf = (index: number) => {
     const size = pageSizes[index] ?? place ?? A4;
-    if (!(width > 0)) return `${size.width} / ${size.height}`;
-    const pixels = drawnPagePixels({ unitWidth: size.width, unitHeight: size.height, cssWidth: softer.has(index) ? 0 : width, dpr: window.devicePixelRatio });
+    const cssWidth = widthOf(index);
+    if (!(cssWidth > 0)) return `${size.width} / ${size.height}`;
+    const pixels = drawnPagePixels({ unitWidth: size.width, unitHeight: size.height, cssWidth: softer.has(index) ? 0 : cssWidth, dpr: window.devicePixelRatio });
     return `${pixels.width} / ${pixels.height}`;
   };
 
-  return { drawn, softer, shapeOf, copyPixels: pageCopyPixels(numPages, limit), handlePainted, handleReleased, handlePaintFailed };
+  return { drawn, softer, shapeOf, copyPixels: pageCopyPixels(numPages, limit), isPainted, hold, handlePainted, handleReleased, handlePaintFailed };
 }
 
 export type DrawnPages = ReturnType<typeof useDrawnPages>;

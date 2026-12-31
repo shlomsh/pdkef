@@ -16,6 +16,7 @@ import type { Band } from '#lib/pageLayout/bands.ts';
 import type { ReadingDirection } from '#lib/pageLayout/bands.ts';
 import { createSwipeReader, paintHighlightDraft } from '#lib/pageLayout/swipeReader.ts';
 import { highlightGeometry } from '#lib/pageLayout/swipe.ts';
+import { drawnPageCanvas } from '../drawnPageCanvas.ts';
 import type { ElementAction } from '../elementActions.ts';
 
 type PointerPercent = (event: MouseEvent | TouchEvent, container: HTMLElement, geometry?: PageGeometry) => { x: number; y: number };
@@ -56,7 +57,7 @@ export function startHighlightSwipe(deps: HighlightSwipeDeps, target: HighlightS
   const given = deps.reader;
   const { pageIndex, container, id, newEl, start, getElementNode } = target;
   const reader = given !== undefined ? given : createSwipeReader(
-    container.parentElement?.querySelector<HTMLCanvasElement>('canvas') ?? null, pageGeometry?.height || PAGE_HEIGHT_DEFAULT_PTS, direction,
+    drawnPageCanvas(container.parentElement), pageGeometry?.height || PAGE_HEIGHT_DEFAULT_PTS, direction,
   );
   const color = newEl.type === 'highlight' ? newEl.color : '';
   const paint = (node: HTMLElement, geometry: NonNullable<ReturnType<typeof highlightGeometry>> | null) => {

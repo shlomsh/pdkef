@@ -37,7 +37,7 @@ let redrawFullscreen: (on: boolean) => void = () => {};
 
 function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; fullscreenSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
   const zoomAt = (level: number) => ({
-    zoom: level, setting: 'width', pages: [], board: { boardWidth: 0, slack: 0 },
+    zoom: level, setting: 'width', pages: [], sizes: [], board: { boardWidth: 0, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
   } as unknown as Parameters<typeof HighlightWorkspace>[0]['zoom']);
   const marks = {
@@ -49,7 +49,7 @@ function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; f
   document.body.appendChild(container);
   const draw = (level: number) => act(() => render(
     <Harness
-      pdfDocument={{} as PDFDocumentProxy} numPages={0} fileName="a.pdf" zoom={zoomAt(level)} marks={marks} undo={vi.fn()} redo={vi.fn()}
+      pdfDocument={{} as PDFDocumentProxy} numPages={0} pageLimit={1024 ** 3} fileName="a.pdf" zoom={zoomAt(level)} marks={marks} undo={vi.fn()} redo={vi.fn()}
       setAnnouncement={vi.fn()} onDownload={vi.fn()} workspaceRef={{ current: null }} columnRef={{ current: null }}
       onToggleFullscreen={onToggleFullscreen} {...view}
     />,
@@ -226,7 +226,7 @@ function mountNoted(elements: EditorElement[], workspaceWidth: number, extra: Re
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no ResizeObserver that reports; this one reports once on observe
   vi.stubGlobal('ResizeObserver', class { constructor(private cb: () => void) {} observe() { this.cb(); } disconnect() {} });
   const zoom = {
-    zoom: zoomValue, chrome, setting: 'width', pages: [{ width: 600, height: 800, textLeft: 0, textRight: 600 }], board: { boardWidth: 600, slack: 0 },
+    zoom: zoomValue, chrome, setting: 'width', pages: [{ width: 600, height: 800, textLeft: 0, textRight: 600 }], sizes: [{ width: 600, height: 800 }], board: { boardWidth: 600, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
   } as unknown as Parameters<typeof HighlightWorkspace>[0]['zoom'];
   const marks = {
@@ -239,7 +239,7 @@ function mountNoted(elements: EditorElement[], workspaceWidth: number, extra: Re
   document.body.appendChild(container);
   act(() => render(
     <Harness
-      pdfDocument={{ getPage: () => (page ? Promise.resolve(page) : new Promise(() => {})) } as unknown as PDFDocumentProxy} numPages={1} fileName="a.pdf" zoom={zoom} marks={marks} undo={vi.fn()} redo={vi.fn()}
+      pdfDocument={{ getPage: () => (page ? Promise.resolve(page) : new Promise(() => {})) } as unknown as PDFDocumentProxy} numPages={1} pageLimit={1024 ** 3} fileName="a.pdf" zoom={zoom} marks={marks} undo={vi.fn()} redo={vi.fn()}
       setAnnouncement={vi.fn()} onDownload={vi.fn()} workspaceRef={workspaceRef} columnRef={{ current: null }}
       onToggleFullscreen={vi.fn()} fullscreen={full} pseudoFullscreen={false}
     />,
