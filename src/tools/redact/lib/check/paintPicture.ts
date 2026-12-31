@@ -89,7 +89,6 @@ export async function paintPicture(
     if (!ctx) return null;
     const { width, height } = canvas;
     const rects = areas.map((area) => pixelsOf(area, width, height)).filter((rect) => rect.width > 0 && rect.height > 0);
-    const data = new Uint8ClampedArray(width * height * 4);
     ctx.beginPath();
     for (const rect of rects) ctx.rect(rect.x, rect.y, rect.width, rect.height);
     ctx.clip();
@@ -97,12 +96,8 @@ export async function paintPicture(
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(decoded.source, 0, 0, decoded.width, decoded.height, 0, 0, Math.round(pageWidth) || 1, Math.round(pageHeight) || 1);
-    for (const rect of rects) {
-      const read = ctx.getImageData(rect.x, rect.y, rect.width, rect.height).data;
-      for (let row = 0; row < rect.height; row += 1) {
-        data.set(read.subarray(row * rect.width * 4, (row + 1) * rect.width * 4), ((rect.y + row) * width + rect.x) * 4);
-      }
-    }
+    // Read once for all the areas: each read can make the browser draw the whole picture again (PDK-249). The clip left the rest empty.
+    const { data } = ctx.getImageData(0, 0, width, height);
     return { data, width, height };
   } catch {
     // expected: a picture or canvas the browser refuses; pdf.js draws the page instead, and names its own failure
