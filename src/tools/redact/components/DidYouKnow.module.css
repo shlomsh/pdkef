@@ -42,6 +42,7 @@
 .reason[aria-pressed='false']:hover { background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)); }
 .words { box-sizing: border-box; width: 100%; padding: 0.75rem 1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; resize: vertical; }
 .send { justify-self: start; padding-inline: 1.125rem; background: var(--color-primary); color: var(--color-surface); }
+.card:dir(rtl) .send { justify-self: end; }
 .send:disabled { opacity: 0.5; cursor: default; }
 
 /* Quieter than the answers. */

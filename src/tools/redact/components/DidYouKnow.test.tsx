@@ -105,7 +105,7 @@ describe('the "Did you know?" card', () => {
     setScreen({ pointer: 'coarse', hover: 'none' });
     noteCleared(false);
     page(null);
-    expect(card()!.textContent).toContain('This file is gone from Redact');
+    expect(card()!.textContent).toContain('Cleared from Redact');
     expect(card()!.textContent).toContain('What would have helped you?');
     act(() => render(null, container));
     page(null);

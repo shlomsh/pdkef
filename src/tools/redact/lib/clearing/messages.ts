@@ -36,7 +36,7 @@ export const englishClearingMessages: ClearingMessages = {
       never: { title: 'Your file was never sent anywhere', body: 'Turn off your Wi-Fi, and Redact still works.' },
       succeeded: { title: 'We never saw your file', body: 'It was never sent to our servers. The code is open, so anyone can check.' },
     },
-    clearedTitle: 'This file is gone from Redact',
+    clearedTitle: 'Cleared from Redact',
     clearedBody: {
       never: 'And it was never sent anywhere.',
       succeeded: 'It never reached our servers. Copies you saved or shared are still yours.',
