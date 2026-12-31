@@ -103,7 +103,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 - Offline the facts wait in the page and go once it is back online; closing it before that loses them.
 - Lost: what was done in a file the browser could not store, or left before it was stored.
 
-**What someone does on the Redact page before a file is open (PDK-302).** About one new person in five opens no file, and until December 31, 2026 nothing said how long they stayed or what they saw. `tool_page_action` says each thing as it happens (`src/tools/redact/lib/pageActions.ts`), and stops for good once a file is open: from then on `tool_left` and `tool_action` tell the rest. It goes under the page load's id, as `tool_page_viewed` and `tool_file_accepted` do, so it reads beside where the person came from (`ref`) and whether this was their first visit (`newtool`). All carry `tool` and `order`, the place in the page load.
+**What someone does on the Redact page before a file is open (PDK-302).** About one new person in five opens no file, and until December 31, 2026 nothing said how long they stayed or what they saw. `tool_page_action` says each thing as it happens (`src/tools/redact/lib/pageActions.ts`), and stops for good once a file is open: from then on `tool_left` and `tool_action` tell the rest. It goes under the page load's id, as `tool_page_viewed` and `tool_file_accepted` do, so it reads beside where the person came from (`ref`) and whether this browser opened Redact for the first time (`newtool`). All carry `tool` and `order`, the place in the page load.
 
 | `action` | Also says |
 | --- | --- |
@@ -114,7 +114,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `show_page` | |
 
 - `seen` starts when the tool starts working, a moment after the page shows. A section someone jumps past to reach a link further down can count as reached. `other_tools`, the last one, never gets that high in a window taller than about 1,090 pixels, so read it as too low on big screens.
-- Never sent: which other site a link opens, the query of an address, or anything typed. At most 100 in a page load.
+- Never sent: which other site a link opens, the query of an address, or anything typed. At most 100 in a page load, apart from the 40 usage events.
 
 ## Star ratings
 

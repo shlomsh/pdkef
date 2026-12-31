@@ -18,5 +18,10 @@
     "file": "src/tools/redact/hooks/useDrawnPages.ts",
     "includes": "new IntersectionObserver(",
     "reason": "PDK-165: watches Redact's pages to decide which ones near the view get drawn. Every page is already in the DOM in its place, white or showing its soft copy; nothing JS hid is revealed."
+  },
+  {
+    "file": "src/tools/redact/hooks/usePageActions.ts",
+    "includes": "new IntersectionObserver(",
+    "reason": "PDK-302: watches the parts of the page under the first screen only to say that each was reached. It shows or hides nothing."
   }
 ]
