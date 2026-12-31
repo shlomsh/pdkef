@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { toolLabel } from '#lib/app/toolIds.ts';
-import { isMeaningfulComment, STARS, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
+import { isMeaningfulComment, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
 import { markWordsKept, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import type { ShellMessages } from './shellMessages';
+import { FiveStars } from './RatingStars.tsx';
 import dialogStyles from './Dialog.module.css';
 import modalStyles from './RatingModal.module.css';
 import styles from './RatingWords.module.css';
@@ -15,8 +16,6 @@ export type RatingWordsMessages = Pick<
   | 'ratingWordsAsk' | 'ratingWordsSendShow' | 'ratingWordsSendPrivate' | 'ratingWordsClose' | 'ratingWordsNowShown' | 'ratingWordsKeptPrivate'
   | 'ratingSendFailed' | 'ratingWordsUnclear' | 'ratingDone'
 >;
-
-const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
 
 /** As in RatingPrompt: how long a press can still belong to the button that was just there. */
 const SETTLE_MS = 500;
@@ -42,9 +41,7 @@ function WordsNote({ tool, words, starsLabel, messages, onWords }: {
         onInput={(event) => onWords((event.currentTarget as HTMLTextAreaElement).value)}
       />
       <div class={styles.rate}>
-        <svg class={styles.stars} viewBox="0 0 120 24" role="img" aria-label={starsLabel}>
-          {STARS.map((n) => <path key={n} d={STAR_PATH} transform={`translate(${(n - 1) * 24} 0)`} />)}
-        </svg>
+        <FiveStars className={styles.stars} label={starsLabel} />
         <time class={styles.when} dateTime={today}>{noteDay(today, document.documentElement.lang || 'en')}</time>
       </div>
       <div class={styles.by}>
@@ -91,7 +88,7 @@ export default function RatingWords({ tool, stars, starsLabel, messages, storage
     if (!isMeaningfulComment(words)) return setProblem('unclear');
     if (!reportRatingComment(tool, stars, words, share, voteKey(storage))) return setProblem('failed');
     // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
-    if (!share) markWordsKept(storage);
+    if (!share) markWordsKept(storage, tool);
     setSent(share ? 'shown' : 'private');
   };
   const answerClass = `${dialogStyles.button} ${dialogStyles.secondary} ${styles.answer}`;

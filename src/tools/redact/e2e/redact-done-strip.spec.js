@@ -108,8 +108,8 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
   // The bottom row has no before-download caption once saved.
   await expect(page.locator('[data-redact-count]')).toHaveCount(0);
 
-  // Not now leaves the dialog without rating; the page underneath is usable again.
-  await rating.getByRole('button', { name: 'Not now' }).click();
+  // The X leaves the dialog without rating; the page underneath is usable again.
+  await rating.getByRole('button', { name: 'Close' }).click();
   await expect(rating).toHaveCount(0);
   await strip.getByRole('button', { name: 'Close' }).click();
   await expect(strip).toHaveCount(0);

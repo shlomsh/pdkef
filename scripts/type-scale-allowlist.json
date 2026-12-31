@@ -85,6 +85,21 @@
     "reason": "A visitor's words, set as a handwritten note"
   },
   {
+    "path": "src/shell/ReviewWindow.module.css",
+    "value": "1.6rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
+    "path": "src/shell/ReviewWindow.module.css",
+    "value": "1.2rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
+    "path": "src/shell/ReviewWindow.module.css",
+    "value": "1.75rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
     "path": "src/shell/pageGrid/PageGrid.module.css",
     "value": "1.1rem",
     "reason": "A lock glyph, not text"

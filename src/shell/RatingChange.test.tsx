@@ -101,6 +101,13 @@ describe('changing your own vote on a later visit (PDK-143)', () => {
     expect(container.textContent).not.toContain(englishShellMessages.ratingWordsNowShown);
   });
 
+  it('shows words that were sent from another tool than the vote under the tool they came from', async () => {
+    vote(5, { 'pdkef:my-words-kept': 'redact' });
+    show();
+    act(() => button(/^Show my words$/)!.click());
+    expect(await events()).toEqual([{ name: 'tool_rating_change', properties: { tool: 'redact', key: KEY, share: true } }]);
+  });
+
   it('five stars with no kept words shows no link', () => {
     vote(5);
     show();
@@ -117,7 +124,7 @@ describe('changing your own vote on a later visit (PDK-143)', () => {
     const key = localStorage.getItem('pdkef:my-vote-key')!;
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect(localStorage.getItem('pdkef:my-vote-tool')).toBe('merge');
-    expect(localStorage.getItem('pdkef:my-words-kept')).toBe('1');
+    expect(localStorage.getItem('pdkef:my-words-kept')).toBe('merge');
     const sent = (await events()).filter((e) => e.name !== 'rating_asked'); // the vote and the words, not the ask
     expect(sent.map((e) => e.name)).toEqual(['tool_rating', 'tool_rating_comment']);
     expect(sent.map((e) => e.properties.key)).toEqual([key, key]);

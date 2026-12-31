@@ -4,6 +4,7 @@
  * new event. The fields are in docs/maintenance-telemetry.md. Never a word, a file name, a page number or a place.
  */
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
+import type { ReviewDid } from '#shell/ReviewWindow.tsx';
 import type { UnsupportedBrowser } from '#lib/app/browserSupport.ts';
 import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import type { CardButton, CardMoment } from '../components/DidYouKnow.tsx';
@@ -54,7 +55,9 @@ export type PlainAction =
   | { action: 'see_did_you_know'; after: CardMoment; asks: boolean }
   | { action: 'tap_did_you_know'; after: CardMoment; button: CardButton }
   /** A ready answer that was sent, one of these for each. Words sent beside them go only to the feedback list. */
-  | { action: 'answer_did_you_know'; after: CardMoment; reason: LeaveReason };
+  | { action: 'answer_did_you_know'; after: CardMoment; reason: LeaveReason }
+  /** The rating window opened after a file was taken, or words were sent from it (PDK-303). */
+  | ReviewDid;
 
 function marksOf(elements: readonly RedactElement[]): Marks {
   const used = usedMarks(elements);

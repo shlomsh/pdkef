@@ -1,6 +1,5 @@
 import { FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
-import OpeningLogo from '#shell/OpeningLogo.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactDone.module.css';
@@ -47,12 +46,12 @@ export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: 
   );
 }
 
-/** PDK-186: the same over the question that follows a download, which covers the strip: saved, look it over, how did we do. */
+/** PDK-186: the same under the stars of the question that follows a download, which covers the strip. */
 export function SavedLead({ facts }: { facts: FinishFacts }) {
   const t = useRedactMessages();
   return (
     <div class={styles.result}>
-      <p class={styles.saved}><OpeningLogo size={40} />{t.finish.savedToDevice}</p>
+      <p class={styles.line}>{t.finish.savedToDevice}.</p>
       <DoneNotes facts={facts} />
     </div>
   );

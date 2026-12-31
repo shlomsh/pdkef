@@ -49,8 +49,20 @@ export function ownStars(storage: RatingStorage | null): Stars | null {
  * shown any rating prompt in the last 14 days. A garbage asked-at value counts as absent.
  */
 export function shouldAsk(storage: RatingStorage | null, _tool: RatingTool, now: number): boolean {
+  return !hasRated(storage) && quietLongEnough(storage, now);
+}
+
+/**
+ * True on a device that gave five stars and never sent any words (any tool), once 14 days have passed since a rating window was
+ * last shown on it, that one included. Anyone who wrote once is never asked for words again.
+ */
+export function shouldAskForWords(storage: RatingStorage | null, now: number): boolean {
+  return ownStars(storage) === 5 && !hasWritten(storage) && quietLongEnough(storage, now);
+}
+
+function quietLongEnough(storage: RatingStorage | null, now: number): boolean {
   try {
-    if (storage === null || hasRated(storage)) return false;
+    if (storage === null) return false;
     const askedAt = Number(storage.getItem(ASKED_AT_KEY));
     const valid = storage.getItem(ASKED_AT_KEY) !== null && Number.isFinite(askedAt);
     return !valid || now - askedAt >= RATING_ASK_GAP_MS;
@@ -73,6 +85,26 @@ export function markAsked(storage: RatingStorage | null, now: number): void {
 const VOTE_KEY_KEY = 'pdkef:my-vote-key';
 const VOTE_TOOL_KEY = 'pdkef:my-vote-tool';
 const WORDS_KEPT_KEY = 'pdkef:my-words-kept';
+/** Set once this browser sent any words with a rating, shown or not. Words sent before 2027 left only `WORDS_KEPT_KEY`, and only when private. */
+const WROTE_KEY = 'pdkef:my-words-sent';
+
+/** Whether this browser ever sent words with a rating. Blocked storage reads as yes: nobody is asked over and over. */
+function hasWritten(storage: RatingStorage | null): boolean {
+  try {
+    return storage === null || storage.getItem(WROTE_KEY) !== null || storage.getItem(WORDS_KEPT_KEY) !== null;
+  } catch {
+    // expected: blocked storage has nothing to read
+    return true;
+  }
+}
+
+function markWritten(): void {
+  try {
+    localStorage.setItem(WROTE_KEY, '1');
+  } catch {
+    // expected: blocked storage only means the request for words can come back
+  }
+}
 
 /** The stored vote key; made (16 random bytes as hex) and stored on first use. Undefined when storage is null or blocked. */
 export function voteKey(storage: RatingStorage | null): VoteKey | undefined {
@@ -89,10 +121,10 @@ export function voteKey(storage: RatingStorage | null): VoteKey | undefined {
   }
 }
 
-/** Remember that this browser's words were sent private, so a later visit can offer to show them. */
-export function markWordsKept(storage: RatingStorage | null): void {
+/** Remember that this browser's words were sent private, and from which tool, so a later visit can offer to show them. */
+export function markWordsKept(storage: RatingStorage | null, tool: RatingTool): void {
   try {
-    storage?.setItem(WORDS_KEPT_KEY, '1');
+    storage?.setItem(WORDS_KEPT_KEY, tool);
   } catch {
     // expected: blocked storage only means no "Show my words" link later
   }
@@ -100,20 +132,24 @@ export function markWordsKept(storage: RatingStorage | null): void {
 
 export function clearWordsKept(storage: RatingStorage | null): void {
   try {
+    storage?.setItem(WROTE_KEY, '1');
     storage?.removeItem(WORDS_KEPT_KEY);
   } catch {
     // expected: blocked storage has nothing to clear
   }
 }
 
-/** This browser's own vote, or null unless the key, a valid tool and the stars are all present (a legacy vote has no key). */
-export function ownVote(storage: RatingStorage | null): { tool: RatingTool; key: VoteKey; stars: Stars; wordsKept: boolean } | null {
+const isRatingTool = (v: unknown): v is RatingTool => (RATING_TOOLS as readonly unknown[]).includes(v);
+
+/** This browser's own vote, with the tool its private words were sent from (not always the tool it voted on; an old mark says only that they were), or null unless the key, a valid tool and the stars are all present (a legacy vote has no key). */
+export function ownVote(storage: RatingStorage | null): { tool: RatingTool; key: VoteKey; stars: Stars; wordsKept: RatingTool | null } | null {
   try {
     const key = storage?.getItem(VOTE_KEY_KEY);
     const tool = storage?.getItem(VOTE_TOOL_KEY);
     const stars = ownStars(storage);
-    if (!isVoteKey(key) || stars === null || !(RATING_TOOLS as readonly (string | null | undefined)[]).includes(tool)) return null;
-    return { tool: tool as RatingTool, key, stars, wordsKept: storage?.getItem(WORDS_KEPT_KEY) === '1' };
+    if (!isVoteKey(key) || stars === null || !isRatingTool(tool)) return null;
+    const kept = storage?.getItem(WORDS_KEPT_KEY);
+    return { tool, key, stars, wordsKept: isRatingTool(kept) ? kept : kept === '1' ? tool : null };
   } catch {
     // expected: blocked storage has nothing to read
     return null;
@@ -176,7 +212,7 @@ if (typeof window !== 'undefined') {
   sendKeptRatings();
 }
 
-/** Hands one rating to `/api/report` by beacon; false when invalid or not sent (offline, it is kept and sent later). Never throws. */
+/** Hands one rating to `/api/report` by beacon; false when invalid or not sent (offline, it is kept and sent later). Never throws. @testSeam */
 export function reportRating(tool: RatingTool, stars: Stars, key?: VoteKey): boolean {
   const event = parseRatingEvent({ name: 'tool_rating', properties: { tool, stars, ...(key ? { key } : {}) } });
   if (event === null) return false;
@@ -188,7 +224,16 @@ export function reportRating(tool: RatingTool, stars: Stars, key?: VoteKey): boo
 /** Hands the optional comment to `/api/report` by beacon; false when invalid (empty, too long) or not sent. Never throws. `share` is the person's OK to show it. */
 export function reportRatingComment(tool: RatingTool, stars: Stars, comment: string, share = false, key?: VoteKey): boolean {
   const event = parseRatingCommentEvent({ name: 'tool_rating_comment', properties: { tool, stars, comment, ...(key ? { key } : {}), ...(share ? { share } : {}) } });
-  return event !== null && sendBeacon(event);
+  const sent = event !== null && sendBeacon(event);
+  if (sent) markWritten();
+  return sent;
+}
+
+/** One rating, sent and remembered on this device under its vote key. */
+export function rate(storage: RatingStorage | null, tool: RatingTool, stars: Stars): void {
+  const key = voteKey(storage);
+  reportRating(tool, stars, key);
+  markRated(storage, tool, stars, key);
 }
 
 /** PDK-143: changes this browser's own vote (new stars, or a yes to showing its kept words) by beacon; false when invalid or not sent. Never throws. */

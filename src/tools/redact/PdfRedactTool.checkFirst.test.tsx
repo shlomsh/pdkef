@@ -337,7 +337,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
       await act(async () => { toolbarButton('Download')!.click(); });
       await answer('anyway');
       await cardAfter('the download');
-      expect(query(container, '[data-rating-lead]').textContent).toBe("Saved to your deviceLook it over before you share. I can't read words inside pictures.");
+      expect(query(container, '[data-rating-lead]').textContent).toBe("Saved to your device.Look it over before you share. I can't read words inside pictures.");
       expect(query(container, '#rating-modal-title').textContent).toBe('How did we do?');
     });
 
