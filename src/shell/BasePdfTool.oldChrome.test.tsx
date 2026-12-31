@@ -42,6 +42,11 @@ describe('BasePdfTool', () => {
       expect(text()).not.toContain('needs Chrome 109');
     });
 
+    it('is skipped for a tool that never loads pdf.js (needsPdfjs false)', () => {
+      mount({ hasFiles: true, intake: { needsPdfjs: false } });
+      expect(text()).not.toContain('needs Chrome 109');
+    });
+
     it('appears once a file is added, naming the version to update to', () => {
       mount({ hasFiles: true });
       expect(text()).toContain('needs Chrome 109 or newer');

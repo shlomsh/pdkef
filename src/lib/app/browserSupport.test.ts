@@ -36,22 +36,16 @@ describe('unsupportedBrowser', () => {
     expect(unsupportedBrowser({ userAgent: SAFARI('26.0') })).toBeNull();
   });
 
-  it('judges every browser on iOS by the iOS version, since they are all WebKit', () => {
-    expect(unsupportedBrowser({ userAgent: IPHONE('17_5') })).toEqual({ browser: 'iOS', minimum: 18.4 });
-    expect(unsupportedBrowser({ userAgent: IPHONE('18_4') })).toBeNull();
-    expect(
-      unsupportedBrowser({ userAgent: IPHONE('17_5', 'CriOS/120.0.0.0 Mobile/15E148 Safari/604.1') }),
-    ).toEqual({ browser: 'iOS', minimum: 18.4 });
-    expect(
-      unsupportedBrowser({ userAgent: IPHONE('26_0', 'CriOS/140.0.0.0 Mobile/15E148 Safari/604.1') }),
-    ).toBeNull();
+  it('never warns an iPhone or iPad, whatever its version or browser (opened 2026-12-31)', () => {
+    expect(unsupportedBrowser({ userAgent: IPHONE('15_8') })).toBeNull();
+    expect(unsupportedBrowser({ userAgent: IPHONE('17_5') })).toBeNull();
+    expect(unsupportedBrowser({ userAgent: IPHONE('17_5', 'CriOS/108.0.0.0 Mobile/15E148 Safari/604.1') })).toBeNull();
   });
 
-  it('judges iPadOS that reports a Mac user agent by its Safari version', () => {
-    expect(unsupportedBrowser({ userAgent: SAFARI('17.6'), platform: 'MacIntel', maxTouchPoints: 5 })).toEqual({
-      browser: 'iOS',
-      minimum: 18.4,
-    });
+  it('never warns an iPad that calls itself a Mac, while the same Safari on a Mac is still warned', () => {
+    const nav = { userAgent: SAFARI('17.6'), platform: 'MacIntel' };
+    expect(unsupportedBrowser({ ...nav, maxTouchPoints: 5 })).toBeNull();
+    expect(unsupportedBrowser({ ...nav, maxTouchPoints: 0 })).toEqual({ browser: 'Safari', minimum: 18.4 });
   });
 
   it('stays quiet for an agent it cannot place', () => {
