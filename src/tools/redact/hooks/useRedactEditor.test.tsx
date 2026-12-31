@@ -46,7 +46,7 @@ describe('useRedactEditor over the real reducer', () => {
     const opened = await openOriginal(await buildPdf(Array.from({ length: MAX_PAGES + 1 }, () => ({ lines: ['one'] }))), PDFJS_WASM_URL);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no idle callback, and the pause used without one adds up to seconds here
     vi.stubGlobal('requestIdleCallback', (moment: () => void) => queueMicrotask(moment));
-    m = mountRedactEditor({ numPages: MAX_PAGES + 1, pdfDocument: opened.doc, onRead: (words) => { told.push(words); } });
+    m = mountRedactEditor({ numPages: MAX_PAGES + 1, pdfDocument: opened.doc, onRead: (_, words) => { told.push(words); } });
     expect(hasReadPage(opened.doc, 0)).toBe(false);
     draw('blackout');
     await waitUntil(() => told.length > 0);

@@ -25,7 +25,7 @@ interface Trail {
  * hashed twice for this, and nothing waits for it. `onRead` is to be called when the open file's text has been read, which
  * a first mark or Find asks for. `onIds` hears the ids of each file, also one already left. `onVisibility` is to be called when the page is hidden or shown.
  */
-export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState, onIds: (file: File, ids: TrailIds) => void): { onKept: (bytes: ArrayBuffer) => void; onRead: (words: WordsBand) => void; onVisibility: () => void } {
+export default function useDocumentTrail({ document: { file }, edits: { elements }, save }: RedactState, onIds: (file: File, ids: TrailIds) => void): { onKept: (bytes: ArrayBuffer) => void; onRead: (file: File | null, words: WordsBand) => void; onVisibility: () => void } {
   const now = useRef({ file, elements, at: save.at });
   now.current = { file, elements, at: save.at };
   const trail = useRef<Trail | null>(null);
@@ -121,8 +121,9 @@ export default function useDocumentTrail({ document: { file }, edits: { elements
   };
   return {
     onKept: (bytes) => { void follow(bytes); }, // reason: follow handles its own failures
-    onRead: (words) => {
-      read.current = { file: now.current.file, words };
+    onRead: (file, words) => {
+      if (file !== now.current.file) return; // another file took its place while it was read
+      read.current = { file, words };
       catchUp();
     },
     onVisibility: () => visibility.current?.(),

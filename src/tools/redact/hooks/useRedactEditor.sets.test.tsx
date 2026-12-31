@@ -44,7 +44,7 @@ describe('useRedactEditor: repeated and found sets', () => {
 
   it('says how much text the document has once a box is on it, not before (PDK-281)', async () => {
     const said: string[] = [];
-    const m = mount({ numPages: 3, onRead: (words) => said.push(words) });
+    const m = mount({ numPages: 3, onRead: (_, words) => said.push(words) });
     expect(m.editor().findKit.find.summary.reading).toBeNull();
     run(m, (e) => e.editing.commitDrawn(0, 'blackout', { left: 10, top: 20, width: 30, height: 10 }));
     expect(m.editor().findKit.find.summary.reading).not.toBeNull();

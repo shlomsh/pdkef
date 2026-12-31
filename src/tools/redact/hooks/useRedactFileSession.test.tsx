@@ -162,11 +162,11 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     (file as any).arrayBuffer = () => Promise.resolve(bytes.slice().buffer);
     state = { ...state, document: { ...state.document, file, status: 'editing' } };
     draw();
-    act(() => session.onRead('some_pages'));
+    act(() => session.onRead(file, 'some_pages'));
     expect(reads()).toEqual([]);
     await act(async () => { await session.handleFilesAdded([file]); });
     await waitUntil(() => reads().length === 1);
-    act(() => session.onRead('some_pages'));
+    act(() => session.onRead(file, 'some_pages'));
     expect(reads()).toMatchObject([{ name: 'tool_document', properties: { tool: 'redact', words: 'some_pages' } }]);
 
     // The next file has not been read yet: it is not given the last one's words.
@@ -178,7 +178,11 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     draw();
     await act(async () => { await session.handleFilesAdded([second]); });
     await waitUntil(() => opened() === 2);
+    // Nor when the last one's reading ends only now, and its own still counts after that.
+    act(() => session.onRead(file, 'none'));
     expect(reads()).toHaveLength(1);
+    act(() => session.onRead(second, 'every_page'));
+    expect(reads().map(({ properties }) => properties.words)).toEqual(['some_pages', 'every_page']);
     setReportingEnabledForTests(false);
     recorder.restore();
   });

@@ -24,7 +24,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   fileBytes: ArrayBuffer | null;
   pages: RedactPages;
   /** PDK-281: told how much text the document has, once its pages were read: for the note under a mark, for Find, or ahead of the save of a long file. */
-  onRead: (words: WordsBand) => void;
+  onRead: (file: File | null, words: WordsBand) => void;
 }) {
   // activeStyle is null | 'delete' | 'blackout' | 'blur' | 'whiteout'. Null -
   // nothing armed - is the resting state, exactly as it is in the Sign tool: a
@@ -40,7 +40,8 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
-  const tellRead = (read: SearchablePage[]) => onRead(wordsBand(read, pictureTypeOf(state.document.file) !== null));
+  const { file } = state.document;
+  const tellRead = (read: SearchablePage[]) => onRead(file, wordsBand(read, pictureTypeOf(file) !== null));
   useReadAhead(state, tellRead);
   const { pages: read } = findKit.find;
   useEffect(() => {
