@@ -158,7 +158,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(statusText()).toContain('0%');
       act(() => { exp.progress.set(0.2); exp.progress.set(0.4); vi.advanceTimersByTime(SHOW_EVERY_MS - 1); });
       expect(statusText()).toContain('0%');
-      act(() => vi.advanceTimersByTime(1));
+      act(() => { vi.advanceTimersByTime(1); });
       expect(statusText()).toContain('40%');
       act(() => { exp.progress.set(0.75); vi.advanceTimersByTime(SHOW_EVERY_MS); });
       expect(statusText()).toContain('75%');
