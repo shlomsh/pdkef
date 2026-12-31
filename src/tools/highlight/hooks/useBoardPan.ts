@@ -50,7 +50,7 @@ export function useBoardPan({ workspaceRef, fullscreen, enabled }: {
       if (e.button !== 0 || e.pointerType === 'touch') return;
       const cards = [...ws.querySelectorAll('[data-editor-page-card]')].map((c) => c.getBoundingClientRect());
       const onPage = cards.some((r) => inRect(r, e.clientX, e.clientY));
-      const onControl = (e.target as HTMLElement).closest('button, a, input, select, textarea, [role="menu"], [role="toolbar"]');
+      const onControl = (e.target as HTMLElement).closest('button, a, input, select, textarea, [role="menu"], [role="toolbar"], [role="slider"]');
       if (onControl || (onPage && !space)) return;
       swallowMouseDown = true;
       if (space) e.stopPropagation();
