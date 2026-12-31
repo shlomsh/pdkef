@@ -12,7 +12,7 @@ afterEach(() => {
   host = null;
 });
 
-function show(props: { onDismiss?: () => void; tone?: 'danger' | 'neutral' }, calls: string[]) {
+function show(props: { onDismiss?: () => void; tone?: 'danger' | 'neutral'; closeLabel?: null }, calls: string[]) {
   host = document.createElement('div');
   document.body.append(host);
   act(() => render(
@@ -45,5 +45,13 @@ describe('ConfirmDialog', () => {
     act(() => { button('Close dialog').click(); });
     act(() => { dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(calls).toEqual(['cancel', 'cancel']);
+  });
+
+  it('has no X when closeLabel is null, and a click outside still closes it', () => {
+    const calls: string[] = [];
+    const { dialog } = show({ closeLabel: null }, calls);
+    expect([...dialog.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Choose another file', 'Continue']);
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(calls).toEqual(['cancel']);
   });
 });
