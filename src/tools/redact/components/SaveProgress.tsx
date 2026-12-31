@@ -14,7 +14,6 @@ export default function SaveProgress({ progress, fileName }: { progress: ExportP
       <p class={styles.title}><span class={styles.name}>{title}</span> <span class={styles.pct}>{pct}</span></p>
       <div class={styles.track} role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(now.fraction * 100)} aria-valuetext={`${pct}, ${detail}`}>
         <span class={styles.fill} style={{ transform: `scaleX(${now.fraction})` }} />
-        <span class={styles.sheen} />
       </div>
       <p class={styles.detail}>{detail}</p>
     </div>
