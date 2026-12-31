@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
 import { known } from '#lib/telemetry/failed.ts';
+import { onceSettled } from './settledView.ts';
 import { ERROR_PREFIX, REPORT_AREA, isDeviceTrouble, type PageWindowTool } from './pageLimit.ts';
 import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesForNow, pagesToDraw, type PageSizesPt, type ShownPages } from './pageBudget.ts';
 
@@ -43,7 +44,7 @@ function stallFacts({ bytes, numPages, wanted, done, shown, width, sized, sizesR
     // Where the view is, banded too: an exact place would tell the page count the band hides.
     before_view_pages: shown.first,
     in_view_pages: shown.last - shown.first + 1,
-    // Whether a page on screen was still waiting, or only pages further on. A page that failed to draw counts as done.
+    // In the view last drawn for (settledView.ts), whether a page on screen was still waiting, or only pages further on. A page that failed to draw counts as done.
     in_view_waiting_pages: waiting.filter((page) => page >= shown.first && page <= shown.last).length,
     width_css: width,
     sized,
@@ -100,6 +101,7 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
     });
 
     const onScreen = new Set<number>();
+    const settled = onceSettled((shown) => update({ shown }));
     const pages = new Map(wrappers.map((wrapper, index) => [wrapper as Element | null, index]));
     const seen = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -108,7 +110,7 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
         else onScreen.delete(index);
       }
       // Past the last page (the questions under the tool, say) the pages last seen stay drawn.
-      if (onScreen.size > 0) update({ shown: { first: Math.min(...onScreen), last: Math.max(...onScreen) } });
+      if (onScreen.size > 0) settled.see({ first: Math.min(...onScreen), last: Math.max(...onScreen) });
     });
     for (const wrapper of wrappers) if (wrapper) seen.observe(wrapper);
 
@@ -116,6 +118,7 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
     const sized = widths ? null : new ResizeObserver(([entry]) => update({ width: Math.round(entry.contentRect.width) }));
     sized?.observe(firstWrapper);
     return () => {
+      settled.stop();
       seen.disconnect();
       sized?.disconnect();
     };

@@ -235,7 +235,7 @@ describe('the order pages are drawn in, where all of them fit', () => {
   });
 });
 
-describe('a page under the pointer', () => {
+describe('pages the view passes', () => {
   const host = document.createElement('div');
   const wrappers = Array.from({ length: 30 }, () => document.createElement('div'));
   const file = {} as PDFDocumentProxy;
@@ -247,7 +247,10 @@ describe('a page under the pointer', () => {
     drawing = useDrawnPages({ tool: 'highlight', pdfDocument: file, numPages: 30, pageSizes: sizes, sizesRead: { current: 30 }, pageWrapperRefs: { current: wrappers }, limit: 1, widths });
     return null;
   }
+  /** The view has been still long enough to draw what it shows. */
+  const settle = () => act(() => { vi.advanceTimersByTime(200); });
   beforeEach(() => {
+    vi.useFakeTimers();
     let shown = 0;
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no IntersectionObserver.
     vi.stubGlobal('IntersectionObserver', class {
@@ -259,16 +262,62 @@ describe('a page under the pointer', () => {
     });
     act(() => render(<Probe />, host));
   });
-  afterEach(() => { act(() => render(null, host)); vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => render(null, host)); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  it('stays drawn while the press lasts, however far the scroll goes, and is let go after it', () => {
+  it('are not drawn: only the one where it stops is, so it does not wait behind the rest', () => {
+    scrollTo(0);
+    act(() => drawing.handlePainted(0));
+    const asked = new Set<number>();
+    for (let page = 1; page <= 20; page += 1) {
+      scrollTo(page);
+      act(() => { vi.advanceTimersByTime(40); });
+      drawing.drawn.forEach((each) => asked.add(each));
+    }
+    expect([...asked].filter((page) => page > 2), 'passed at 40 ms a page').toEqual([]);
+    settle();
+    expect(drawing.drawn.has(20)).toBe(true);
+    expect([...drawing.drawn].filter((page) => page > 2 && page < 18)).toEqual([]);
+  });
+
+  it('are drawn once a second on a long scroll that never rests, so it is not blank to its end', () => {
+    scrollTo(0);
+    const firstAsked: number[] = [];
+    for (let page = 1; page <= 29; page += 1) {
+      scrollTo(page);
+      act(() => { vi.advanceTimersByTime(100); });
+      if (drawing.drawn.has(page)) firstAsked.push(page);
+    }
+    expect(firstAsked.length).toBeGreaterThanOrEqual(2);
+    // Twice in 2.9 seconds, each time with the page after it: far from all 29.
+    expect(firstAsked.length).toBeLessThanOrEqual(6);
+  });
+
+  it('are drawn where the view turns back to before it was still', () => {
+    scrollTo(0);
+    scrollTo(20);
+    settle();
+    scrollTo(5);
+    act(() => { vi.advanceTimersByTime(80); });
+    scrollTo(20);
+    settle();
+    expect(drawing.drawn.has(20)).toBe(true);
+    expect(drawing.drawn.has(5)).toBe(false);
+  });
+
+  it('are drawn at once where the file opens', () => {
+    expect(drawing.drawn.has(0)).toBe(true);
+  });
+
+  it('include the one under the pointer, which stays drawn while the press lasts, however far the scroll goes, and is let go after it', () => {
     scrollTo(0);
     act(() => drawing.handlePainted(0));
     drawing.hold(0);
     scrollTo(20);
+    settle();
     expect(drawing.drawn.has(0)).toBe(true);
     window.dispatchEvent(new Event('pointerup'));
     scrollTo(21);
+    settle();
     expect(drawing.drawn.has(0)).toBe(false);
   });
 });
