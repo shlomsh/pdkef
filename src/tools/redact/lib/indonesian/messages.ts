@@ -23,7 +23,6 @@ export const indonesianRedactMessages: RedactMessages = {
     clearFile: {
       button: 'Bersihkan', title: 'Bersihkan file ini dari browser ini', question: 'Bersihkan file ini?',
       body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari browser ini. Salinan yang sudah Anda unduh tidak berubah.',
-      inList: 'File ini juga ada di Merge yang tersimpan di sini, dan Merge itu ikut terhapus.',
       confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
     },
     didYouKnow: {

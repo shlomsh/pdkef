@@ -27,7 +27,6 @@ export const hebrewRedactMessages: RedactMessages = {
     clearFile: {
       button: 'ניקוי', title: 'ניקוי הקובץ מהדפדפן הזה', question: 'לנקות את הקובץ הזה?',
       body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו מהדפדפן הזה. עותקים שהורדתם לא ישתנו.',
-      inList: 'הוא נמצא גם במיזוג ששמור כאן, וגם המיזוג הזה יימחק.',
       confirm: 'ניקוי', failed: 'זה לא הצליח. נסו שוב.',
     },
     didYouKnow: {

@@ -9,8 +9,6 @@ export interface ClearingMessages {
     question: string;
     /** `{name}` is the file. */
     body: string;
-    /** Added when a saved Merge holds the file too: it goes, with the other files in it. */
-    inList: string;
     confirm: string;
     failed: string;
   };
@@ -33,7 +31,6 @@ export const englishClearingMessages: ClearingMessages = {
   clearFile: {
     button: 'Clear', title: 'Clear this file from this browser', question: 'Clear this file?',
     body: '{name} and your work on it will be gone from this browser. Copies you downloaded are not touched.',
-    inList: 'It is also in a Merge you saved here, and that Merge will go too.',
     confirm: 'Clear', failed: "That didn't work. Please try again.",
   },
   didYouKnow: {
