@@ -10,9 +10,9 @@ export const setQuietForTests = (ms: number = QUIET_MS) => { quietMs = ms; };
 /**
  * `value` as it was when things last went quiet (Shlomi, 2026-12-31): while a box is being adjusted, nothing that reads
  * the words is worked out again. A press that is still down is not quiet. `now` says when the value cannot wait, and
- * another `of` is taken at once too: what was quiet about one document says nothing about the next.
+ * `settle` takes it on request; another `of` is taken at once too: what was quiet about one document says nothing about the next.
  */
-export default function useQuiet<T>(value: T, { of, now }: { of: unknown; now: (settled: T) => boolean }): T {
+export default function useQuiet<T>(value: T, { of, now }: { of: unknown; now: (settled: T) => boolean }): [settled: T, settle: () => void] {
   const settled = useRef({ value, of });
   const [, showSettled] = useState({});
   if (now(settled.current.value) || quietMs === 0 || settled.current.of !== of) settled.current = { value, of };
@@ -32,5 +32,5 @@ export default function useQuiet<T>(value: T, { of, now }: { of: unknown; now: (
     window.addEventListener('pointercancel', wait, options);
     return () => { clearTimeout(timer); listening.abort(); };
   }, [value, of]);
-  return settled.current.value;
+  return [settled.current.value, () => { settled.current = { value, of }; showSettled({}); }];
 }

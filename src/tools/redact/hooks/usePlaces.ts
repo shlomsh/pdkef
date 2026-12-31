@@ -127,6 +127,9 @@ export default function usePlaces({ state, quiet, dispatch, setAnnouncement, fil
   const waitingIds = waitingPlaces(walked).map(({ id }) => id);
 
   const run = (action: PlacesAction) => {
+    // The box was moved or stretched a moment ago: the first press shows what is under it now, and acts on nothing else.
+    const isStale = quiet.elements.find(({ id }) => id === mark.id) !== mark;
+    if (isStale && (action === 'cover' || action === 'coverAll')) return quiet.settle();
     switch (action) {
       case 'show': case 'next': {
         const waiting = nextStop(walked);

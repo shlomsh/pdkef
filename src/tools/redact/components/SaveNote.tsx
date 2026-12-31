@@ -13,7 +13,7 @@ import styles from './SaveNote.module.css';
  * the note beside a box (PlacesNote): under the Download that was pressed with a mouse, as a row of the Saved message
  * when that shows, and the same bar at the bottom of the screen on touch.
  */
-export default function SaveNote({ ask: { text, at, help, anyway, close }, inStrip = false }: { ask: SaveAsk; /** A row of the Saved message under the toolbar, which is showing. */ inStrip?: boolean }) {
+export default function SaveNote({ ask: { text, at, help, fix, anyway, close }, inStrip = false }: { ask: SaveAsk; /** A row of the Saved message under the toolbar, which is showing. */ inStrip?: boolean }) {
   const t = useRedactMessages();
   const host = useOverlayHost();
   const dock = useCoarsePointer() ? host : null;
@@ -30,6 +30,7 @@ export default function SaveNote({ ask: { text, at, help, anyway, close }, inStr
       <div className={noteStyles.head}><span className={noteStyles.text}>{text}</span></div>
       <span className={noteStyles.actions}>
         {help && <button type="button" className={`${noteStyles.action} ${noteStyles.primary}`} onClick={answer(help.press)} data-redact-ask="help">{help.label}</button>}
+        {fix && <button type="button" className={noteStyles.action} onClick={answer(fix.press)} data-redact-ask="fix">{fix.label}</button>}
         {anyway && <button type="button" className={noteStyles.action} onClick={answer(anyway.press)} data-redact-ask="anyway">{anyway.label}</button>}
       </span>
       <button

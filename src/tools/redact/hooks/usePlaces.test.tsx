@@ -124,22 +124,52 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     });
   });
 
-  it('waits for a quiet moment to count a box that is still being fitted, and counts an answer in the note at once', async () => {
+  it('counts a new box once at once, waits for a quiet moment while it is being fitted, and counts an answer in the note at once', async () => {
+    const left = () => m.editor().placesLeft.left?.count;
     mount();
     await drawAndRead();
-    act(() => m.dispatch({ type: 'ESCAPED' }));
-    expect(m.editor().placesLeft.left?.count).toBe(2);
+    m.dispatch({ type: 'ESCAPED' });
+    expect(left()).toBe(2);
     setQuietForTests(200);
     act(() => { m.editor().editing.commitDrawn(1, 'blackout', { left: 0, top: 0, width: 100, height: 100 }); });
+    expect(left()).toBe(1);
+    const { id } = boxes()[1]!;
+    act(() => m.editor().editing.updateElement(id, { left: 90, top: 90, width: 5, height: 5 }));
+    expect(left()).toBe(1);
     act(() => m.editor().editing.undoLast());
-    act(() => { m.editor().editing.commitDrawn(1, 'blackout', { left: 0, top: 0, width: 100, height: 100 }); });
-    expect(m.editor().placesLeft.left?.count).toBe(2);
-    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().placesLeft.left?.count).toBe(1); });
+    act(() => m.editor().editing.redoLast());
+    expect(left()).toBe(1);
+    await vi.waitFor(async () => { await act(async () => {}); expect(left()).toBe(2); });
+    act(() => m.editor().editing.undoLast());
+    await vi.waitFor(async () => { await act(async () => {}); expect(left()).toBe(1); });
 
     act(() => m.editor().placesLeft.left!.show());
     setQuietForTests(60_000);
     press('cover');
     expect(m.editor().placesLeft.left).toBeNull();
+  });
+
+  it('acts on nothing while the box was only just moved: the first press shows what is under it now', async () => {
+    mount();
+    await drawAndRead();
+    expect(words()).toBe('Also on pages 2 and 3');
+    setQuietForTests(60_000);
+    const [box] = boxes();
+    act(() => m.editor().editing.updateElement(box!.id, boxAroundLine(0, 62)));
+    press('coverAll');
+    expect(boxes()).toHaveLength(1);
+    expect(words()).toBe('On every page, in the same spot');
+  });
+
+  it('counts the marks as they are for a press that decides on them, before the quiet second is over', async () => {
+    mount();
+    await drawAndRead();
+    m.dispatch({ type: 'ESCAPED' });
+    setQuietForTests(60_000);
+    act(() => m.editor().editing.undoLast());
+    expect(m.editor().placesLeft.left?.count).toBe(2);
+    expect(boxes()).toEqual([]);
+    expect(m.editor().placesLeft.leftNow()).toBeNull();
   });
 
   describe('what is left, over everything covered (PDK-186)', () => {

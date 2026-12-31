@@ -7,8 +7,9 @@ import useQuiet from './useQuiet.ts';
 describe('useQuiet: what a person left, once they stopped changing it', () => {
   let container: HTMLElement;
   let quiet: string;
+  let settle: () => void;
   function Probe({ value, of, now }: { value: string; of: string; now: boolean }) {
-    quiet = useQuiet(value, { of, now: () => now });
+    [quiet, settle] = useQuiet(value, { of, now: () => now });
     return null;
   }
   const show = (value: string, { of = 'file', now = false } = {}) => act(() => render(<Probe value={value} of={of} now={now} />, container));
@@ -47,6 +48,15 @@ describe('useQuiet: what a person left, once they stopped changing it', () => {
     show('drawn', { now: true });
     expect(quiet).toBe('drawn');
     show('drawn');
+    expect(quiet).toBe('drawn');
+  });
+
+  it('takes it when asked to, and waits again for the next change', () => {
+    show('drawn');
+    act(() => settle());
+    expect(quiet).toBe('drawn');
+    show('moved');
+    wait(999);
     expect(quiet).toBe('drawn');
   });
 

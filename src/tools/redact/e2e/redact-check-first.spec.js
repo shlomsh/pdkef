@@ -57,16 +57,19 @@ test('Download on a long file never waits for an answer: the note comes with the
   await page.setViewportSize({ width: 1440, height: 900 });
   const { names, question } = watchSaves(page);
   const toolbar = await coverFirstName(page, await pagesNamingDana({ pages: 51 }));
-  await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
+  const download = toolbar.getByRole('button', { name: 'Download', exact: true });
+  // Its pages are read in idle moments, and then a long file has its count too.
+  await expect(download.locator('[data-export-badge]')).toHaveText('1 left', { timeout: 20_000 });
+  await download.click();
   await expect.poll(() => names).toEqual(['redacted_letter.pdf']);
-  // Pressed before its pages are read, the check of the copy names the page; after, the count does.
-  await expect(question).toContainText(/Still (on page 2|in 1 other place)/);
+  await expect(question).toContainText('Still in 1 other place');
   await expectInViewport(page, question, 'the note');
   const saved = page.locator('[data-redact-done-strip]');
   await expect(saved.locator('[data-redact-done-result]')).toContainText('Saved');
   await expect(saved.locator('[data-redact-save-ask]'), 'one card, not one over the other').toHaveCount(1);
 
-  await question.getByRole('button', { name: /Cover it too|Show me/ }).click();
+  await question.getByRole('button', { name: 'Show me' }).click();
+  await expect(page.locator('[data-redact-places]')).toContainText('2 of 2');
   await expect(question).toHaveCount(0);
 });
 

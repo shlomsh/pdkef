@@ -38,12 +38,12 @@ describe('useSaveAsk (PDK-186)', () => {
     root.remove();
   });
 
-  function mount(given: { places?: PlacesLeft | null; held?: RedactDetails['held']; wordsInSaved?: RedactDetails['wordsInSaved']; uncounted?: 'all' | [] } = {}) {
+  function mount(given: { places?: PlacesLeft | null; placesNow?: PlacesLeft | null; held?: RedactDetails['held']; wordsInSaved?: RedactDetails['wordsInSaved']; uncounted?: 'all' | [] } = {}) {
     function Probe() {
       const [current, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
       state = current;
       dispatchAction = dispatch;
-      latest = useSaveAsk({ state: current, dispatch, setAnnouncement, left: given.places ?? null, uncounted: given.uncounted ?? [], exp: { answerHold }, finish: { followFix }, details: { held: given.held ?? null, fixHeld, wordsInSaved: given.wordsInSaved ?? null, fixSaved } });
+      latest = useSaveAsk({ state: current, dispatch, setAnnouncement, left: given.places ?? null, leftNow: () => (given.placesNow === undefined ? given.places ?? null : given.placesNow), uncounted: given.uncounted ?? [], exp: { answerHold }, finish: { followFix }, details: { held: given.held ?? null, fixHeld, wordsInSaved: given.wordsInSaved ?? null, fixSaved } });
       return null;
     }
     act(() => render(<Probe />, root));
@@ -79,6 +79,18 @@ describe('useSaveAsk (PDK-186)', () => {
     expect(said).toEqual(['Still in 3 other places.']);
   });
 
+  it('goes by the marks as they are at the press, not by the last count', () => {
+    mount({ places: null, placesNow: left(1) });
+    const save = vi.fn();
+    press(save, 'handoff');
+    expect(save).not.toHaveBeenCalled();
+    expect(state.asking).not.toBeNull();
+    act(() => render(null, root));
+    mount({ places: left(1), placesNow: null });
+    press(save, 'handoff');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('counts one place as one', () => {
     mount({ places: left(1) });
     press(vi.fn(), 'handoff');
@@ -102,7 +114,8 @@ describe('useSaveAsk (PDK-186)', () => {
       expect(latest.ask).toBeNull();
       saved();
       expect(latest.ask).toMatchObject({ text: 'Still in 3 other places', at: 'toolbar', help: { label: 'Show me' }, anyway: null });
-      expect(said).toEqual(['Still in 3 other places.']);
+      expect(said, 'after what was said about the save').toEqual(['Saved. Still in 3 other places.']);
+      expect(latest.told).toBe(true);
       expect(state.skippedPlaces).toEqual([]);
     });
 
@@ -151,11 +164,25 @@ describe('useSaveAsk (PDK-186)', () => {
       expect(latest.ask).toMatchObject({ help: null, anyway: null });
     });
 
-    it('counts what the check found with what is left on the pages', () => {
+    it('says what the check found beside what is left on the pages, with a way out for each', () => {
       mount({ places: left(2), wordsInSaved: inBookmark() });
       press(vi.fn());
       saved();
-      expect(latest.ask).toMatchObject({ text: 'Still in 3 other places', help: { label: 'Show me' } });
+      expect(latest.ask).toMatchObject({ text: 'Still in 2 other places. Still in a bookmark', help: { label: 'Show me' }, fix: { label: 'Remove it' } });
+      act(() => latest.ask!.fix!.press());
+      expect(savedAgain).toEqual(['download']);
+    });
+
+    it('comes to a clear screen, and goes when a box is picked', () => {
+      mount({ places: left(1) });
+      act(() => dispatchAction({ type: 'BOX_SELECTED', id: 'b1' }));
+      press(vi.fn());
+      saved();
+      expect(state.selection.selectedBoxId).toBeNull();
+      expect(latest.ask).not.toBeNull();
+      act(() => dispatchAction({ type: 'BOX_SELECTED', id: 'b1' }));
+      expect(latest.ask).toBeNull();
+      expect(state.selection.selectedBoxId).toBe('b1');
     });
 
     it('goes by the check alone when the words were read too late to count', () => {
@@ -170,6 +197,7 @@ describe('useSaveAsk (PDK-186)', () => {
       press(vi.fn());
       saved();
       expect(latest.ask).toBeNull();
+      expect(latest.told).toBe(false);
       act(() => render(null, root));
       mount({ places: left(1) });
       press(vi.fn(), 'handoff');

@@ -11,6 +11,7 @@ import type { RedactPages } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
+import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import useClearFile from '../hooks/useClearFile.tsx';
 import type { SaveAskState } from '../hooks/useSaveAsk.ts';
@@ -148,7 +149,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             facts={facts}
             handoffBusy={exp.handoffBusy}
             handoffFailed={state.handoffFailed}
-            onHandoff={(tool) => { finish.startedIn('toolbar'); void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
+            onHandoff={first({ action: 'handoff', at: 'toolbar' }, (tool: RedactHandoffTarget) => { finish.startedIn('toolbar'); void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ })}
             onClose={closeDone}
             note={ask}
             picture={exp.picture}

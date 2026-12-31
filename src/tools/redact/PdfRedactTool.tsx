@@ -90,13 +90,13 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages, onRead });
-  const { arming, editing, findKit, places, placesLeft: { left, uncounted } } = editor;
+  const { arming, editing, findKit, places, placesLeft: { left, leftNow, uncounted } } = editor;
   const details = useRedactDetails({
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, uncounted, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, savedCheck: details.savedCheck, held: details.held });
-  const { ask, first, told } = useSaveAsk({ state, dispatch, setAnnouncement, left, uncounted, exp, finish, details });
+  const { ask, first, told } = useSaveAsk({ state, dispatch, setAnnouncement, left, leftNow, uncounted, exp, finish, details });
   const note = ask && <SaveNote ask={ask} inStrip={finish.showStrip && finish.finishFacts.phase === 'saved'} />;
   const closeDone = () => { finish.closeStrip(); ask?.close(); };
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { letGoIds, undecided, type Uncounted } from '../lib/checkHold.ts';
-import { countSpots, heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
+import { heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
 import { copyOf } from '../lib/saveStep.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -21,6 +21,8 @@ export interface SaveAsk {
   at: SaveAsking['at'];
   /** Show me, or what takes the words out; null where nothing here can. */
   help: AskButton | null;
+  /** Takes out what only the check found, where Show me leads to the rest. */
+  fix?: AskButton | null;
   /** The way on; null once the file is saved, when there is nothing to go on with. */
   anyway: AskButton | null;
   close: () => void;
@@ -32,11 +34,13 @@ export interface SaveAsk {
  * it: going ahead decides on all the places, and closing the question makes nothing. The status line is emptied when it
  * goes, so the same words are read out when they are said again.
  */
-export default function useSaveAsk({ state, dispatch, setAnnouncement, left, uncounted, exp, finish, details: { held, fixHeld, wordsInSaved, fixSaved } }: {
+export default function useSaveAsk({ state, dispatch, setAnnouncement, left, leftNow, uncounted, exp, finish, details: { held, fixHeld, wordsInSaved, fixSaved } }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   left: PlacesLeft | null;
+  /** The same with the marks as they are this moment, for the press of a save. */
+  leftNow: () => PlacesLeft | null;
   uncounted: Uncounted;
   exp: Pick<ReturnType<typeof useRedactExport>, 'answerHold'>;
   finish: Pick<RedactFinishState, 'followFix'>;
@@ -61,7 +65,7 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, unc
     return (...args: A) => {
       pressed.current = asked;
       setClosedFor(null);
-      if (!left || asked.action !== 'handoff') { save(...args); return; }
+      if (asked.action !== 'handoff' || !leftNow()) { save(...args); return; }
       goOn.current = () => (latest.current.get(control) as typeof save)(...args);
       dispatch({ type: 'SAVE_ASKED', asking: asked });
     };
@@ -102,29 +106,43 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, unc
     if (state.save.at !== 'saved' || state.save.waitsFor || copy === null || copy.blob === closedFor || action === 'handoff') return null;
     // With no words read in time the check looked everywhere, so it has these places too.
     const seen = uncounted === 'all' ? null : left;
-    if (!seen && !wordsInSaved) return null;
-    toldFor.current = copy.blob;
     const close = () => setClosedFor(copy.blob);
-    const found = wordsInSaved && heldAskView(wordsInSaved.outcome, wordsInSaved.fix, t);
-    if (seen) {
-      return {
-        // A place on a page where nobody sees it is one of these, and the check speaks of it as well.
-        text: stillInText(seen.count + (wordsInSaved ? countSpots(undecided(wordsInSaved.outcome, [], seen.ids)) : 0), t), at, anyway: null, close,
-        help: { label: t.places.showMe, press: () => { close(); seen.show(); } },
-      };
-    }
+    // A place on a page where nobody sees it can be one of those left, and the check speaks of it as well.
+    const outcome = wordsInSaved && (seen ? undecided(wordsInSaved.outcome, [], seen.ids) : wordsInSaved.outcome);
+    const found = outcome?.results.some(({ findings }) => findings.length > 0) ? heldAskView(outcome, wordsInSaved!.fix, t) : null;
+    if (!seen && !found) return null;
+    toldFor.current = copy.blob;
+    const fix = found?.help ? { label: found.help, press: () => { finish.followFix(); void fixSaved(action); /* reason: the export catches and reports its own failure */ } } : null;
+    if (!seen) return { text: found!.text, at, anyway: null, close, help: fix };
     return {
-      text: found!.text, at, anyway: null, close,
-      help: found!.help === null ? null : { label: found!.help, press: () => { finish.followFix(); void fixSaved(action); /* reason: the export catches and reports its own failure */ } },
+      text: [stillInText(seen.count, t), found?.text].filter(Boolean).join('. '), at, anyway: null, close, fix,
+      help: { label: t.places.showMe, press: () => { close(); seen.show(); } },
     };
   };
 
-  const ask = aboutLeft() ?? aboutHeld() ?? aboutSaved();
+  const saved = aboutSaved();
+  const ask = aboutLeft() ?? aboutHeld() ?? saved;
   const said = useRef<string | null>(null);
   useEffect(() => {
-    if (ask) setAnnouncement(said.current = `${ask.text}.`);
-    else if (said.current === state.view.announcement) setAnnouncement('');
+    const { announcement } = state.view;
+    // Beside a saved file it comes after what was said about the save, which the person still needs to hear.
+    if (ask) setAnnouncement(said.current = `${ask === saved && announcement && announcement !== said.current ? `${announcement} ` : ''}${ask.text}.`);
+    else if (said.current === announcement) setAnnouncement('');
   }, [ask?.text]);
+
+  // On touch the note, a selected box's controls and the note about the places share the bottom of the screen: it comes
+  // to a clear one, and goes when the person picks up something else.
+  const { selectedBoxId } = state.selection;
+  const wasUp = useRef(false);
+  useEffect(() => {
+    const isUp = saved !== null;
+    const came = isUp && !wasUp.current;
+    wasUp.current = isUp;
+    if (!isUp || (selectedBoxId === null && state.places === null)) return;
+    if (!came) { saved.close(); return; }
+    dispatch({ type: 'SELECTION_CLEARED' });
+    dispatch({ type: 'PLACES_CLOSED' });
+  }, [saved !== null, selectedBoxId, state.places !== null]);
   const copy = copyOf(state.save);
   /** Whoever was told that words are left has something to go back to, so nothing else is asked about that copy. */
   return { ask, first, told: copy !== null && toldFor.current === copy.blob };

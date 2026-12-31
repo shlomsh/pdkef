@@ -61,8 +61,6 @@ const spotsOf = ({ results }: Pick<CheckOutcome, 'results'>) => new Map(results.
   [finding.kind === 'in-place' ? `place-${finding.placeIndex}` : `page-${finding.pageIndex}`, finding]
 )));
 
-export const countSpots = (outcome: Pick<CheckOutcome, 'results'>) => spotsOf(outcome).size;
-
 /** The note for a copy with words left in it: where they still are, and what would take them out. */
 export function heldAskView(outcome: Pick<CheckOutcome, 'results'>, fix: FixCounts, messages: RedactMessages = englishRedactMessages): { text: string; help: string | null } {
   const spots = spotsOf(outcome);

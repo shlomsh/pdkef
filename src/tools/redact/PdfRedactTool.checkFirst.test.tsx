@@ -163,7 +163,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(downloads).toHaveLength(1);
     expect(ask()!.textContent).toBe('Still in 1 other placeShow me');
     expect(container.querySelector('[data-redact-done-strip]')).not.toBeNull();
-    expect(said()).toBe('Still in 1 other place.');
+    expect(said()).toBe('Saved. Download started. Still in 1 other place.');
 
     await answer('close');
     expect(ask()).toBeNull();
@@ -174,6 +174,17 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(ask()).toBeNull();
     expect(note()!.textContent).toContain('2 of 2');
     expect(document.activeElement).toBe(query(container, '[data-places-action]'));
+  });
+
+  it('asks before the next tool gets the file, from the Saved message too', async () => {
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    await noteThere();
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await asks('Still in 1 other place');
+    const compress = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-redact-done-strip] button')).find((b) => b.textContent!.includes('Compress'))!;
+    await act(async () => { compress.click(); });
+    expect(ask()!.textContent).toBe('Still in 1 other placeShow meUse it anyway');
+    expect(query(container, '[data-redact-done-strip]')).not.toBeNull();
   });
 
   it('counts a place once, also when it is on a page where nobody sees it and the check finds it too', async () => {
