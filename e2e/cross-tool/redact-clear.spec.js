@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { waitForIsland } from '../../../../e2e/support/tool.js';
-import { makeAnnotatedAttachmentPdf } from '../../../../e2e/support/pdf.js';
+import { waitForIsland } from '../support/tool.js';
+import { makeAnnotatedAttachmentPdf } from '../support/pdf.js';
 
 // jsdom cannot reload a page, and the reload is what empties the page's memory: the whole of Clear, on a phone.
 // Sign takes the file's comment out before it keeps it, so it holds a copy of its own.

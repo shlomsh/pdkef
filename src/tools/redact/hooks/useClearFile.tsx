@@ -29,7 +29,8 @@ export default function useClearFile({ file, getFileBytes, onDone }: {
     if (!file || step === 'clearing') return;
     setStep('clearing');
     // Looked for again: the file may have been opened in another tool while the question stood.
-    const found = await findKeptCopies(getFileBytes(), file.name).catch(() => null); // expected: a copy that cannot be read, said below
+    // expected: a copy that cannot be read fails the clearing, which the dialog says
+    const found = await findKeptCopies(getFileBytes(), file.name).catch(() => null);
     if (found?.inList && !copies?.inList) {
       setCopies(found);
       return setStep('asking');
@@ -48,7 +49,8 @@ export default function useClearFile({ file, getFileBytes, onDone }: {
     looking.current = true;
     onDone({ action: 'press_clear' });
     // Before the question, which has to say when more than this file would go.
-    setCopies(await findKeptCopies(getFileBytes(), file.name).catch(() => null)); // expected: looked for again on yes
+    // expected: a failed look only leaves the Merge line out; it is looked for again on yes
+    setCopies(await findKeptCopies(getFileBytes(), file.name).catch(() => null));
     looking.current = false;
     setStep('asking');
   };
