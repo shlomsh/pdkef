@@ -7,7 +7,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
-const SLOW_MS = 4000;
+export const SLOW_MS = 4000;
 
 const STAGE_BANDS: [upTo: number, band: string][] = [[250, 'le250ms'], [1000, 'le1s'], [2500, 'le2.5s'], [4000, 'le4s'], [10_000, 'le10s'], [30_000, 'le30s'], [60_000, 'le60s']];
 /** A closed band for one step of a save, in milliseconds; upper bounds included. */

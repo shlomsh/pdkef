@@ -197,6 +197,21 @@ function cutStroke({ canvas: blurred, sx, sy }, stroke) {
 }
 
 /**
+ * The pictures pdf.js unpacked for this page alone, in megapixels: a scan is one page-sized picture. One that several pages share is not in it.
+ * @param {PDFPageProxy} pdfjsPage
+ */
+function imagesMpOn(pdfjsPage) {
+  try {
+    let pixels = 0;
+    for (const [, object] of /** @type {Iterable<[string, any]>} */ (pdfjsPage.objs)) if (object?.bitmap || object?.data) pixels += (object.width * object.height) || 0;
+    return pixels / 1e6;
+  } catch {
+    // expected: only a figure for the report of a slow save, which never stops the save
+    return 0;
+  }
+}
+
+/**
  * Renders one covered page, paints its boxes, and returns the picture as JPEG
  * bytes with the page's geometry.
  * @param {PDFPageProxy} pdfjsPage
@@ -209,12 +224,14 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted)
   const size = pdfjsPage.getViewport({ scale: 1 });
   trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
   const picture = await rasterizePageToJpeg(pdfjsPage, {
-    paint: (ctx, viewport, canvas) => {
+    paint: (ctx, viewport, canvas, renderMs) => {
+      // Now and not at the end, so a page that fails or hangs after this still says it.
+      trace?.rendered(renderMs);
+      trace?.images(imagesMpOn(pdfjsPage));
       trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
       return paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace, onPainted);
     },
   });
-  trace?.rendered(picture.renderMs);
   trace?.encoded(picture.encodeMs);
   return picture;
 }
@@ -281,8 +298,14 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
   // Blackout used to paste the original, blurred, back over it: it sampled
   // the page before any box, secret included. Now a blur only ever sees
   // what the solid boxes left, and a solid box always ends on top.
+  /** @type {OnPainted} */
+  const painted = async (boxes, blurred) => {
+    const started = performance.now();
+    await onPainted?.(boxes, blurred);
+    trace?.paused(performance.now() - started);
+  };
   paintSolids();
-  await onPainted?.(solids.length, false);
+  await painted(solids.length, false);
   if (blurs.length > 0) {
     // A blur box's radius is a fraction of its OWN height (blurStrength.ts),
     // so boxes can't share one page-wide blurred canvas. One snapshot, taken
@@ -313,7 +336,7 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
         ctx.restore();
       }
       releaseCanvas(blur.canvas);
-      await onPainted?.(1, true);
+      await painted(1, true);
     }
     releaseCanvas(source);
     paintSolids();

@@ -95,6 +95,16 @@ FROM events WHERE event = '$exception' AND properties.step = 'slow_save' AND tim
 GROUP BY 1, 2, 3, 4, 5 ORDER BY n DESC
 ```
 
+The bands say which step; the exact times are in `breakdown`, on the save's own event (`tool_save`; `tool_save_unfinished` for one that failed or was still going after a minute),
+under the same `distinct_id`. Read one save at a time, from `total` down to the largest part, then compare `pages.slowest` with `pages.middle`
+(one heavy page or all of them), `images` (a scan or text); `tool_save_computer` says whether the computer is slow or has no graphics card:
+
+```sql
+SELECT timestamp, distinct_id, event, properties.build, properties.device, properties.memory, properties.nth, toString(properties.breakdown) AS breakdown
+FROM events WHERE event IN ('tool_save', 'tool_save_unfinished') AND notEmpty(toString(properties.breakdown)) AND timestamp > now() - INTERVAL 7 DAY
+ORDER BY timestamp DESC
+```
+
 1. Take the slowest step from the report. Do not start from the code that looks slow.
 2. Build a matching file and time that step **in a real browser**, then time the stages inside it until one of them holds the time.
 3. Look first for work repeated per mark, per word or per page that could be done once. It hides on small files and grows with both.

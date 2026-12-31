@@ -30,7 +30,7 @@ import type { RedactElement } from '../lib/redactElements.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { drawnPageMs } from '../lib/pageClock.ts';
 import { createPictureStore, type PictureStore } from '../lib/pictureStore.ts';
-import { reportSave } from '../lib/saveEvent.ts';
+import { reportSave, reportUnfinishedSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
@@ -59,10 +59,12 @@ class RedactExportStalled extends DocumentError {
 function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
-  const arm = (source: ArrayBuffer | File, elements: { type: string; pageIndex: number }[], pictures: boolean, pages: number) => {
+  const arm = (source: ArrayBuffer | File, elements: { type: string; pageIndex: number }[], pictures: boolean, pages: number, isCurrent: () => boolean) => {
     const count = (...types: string[]) => elements.filter((el) => types.includes(el.type)).length;
     const [blurs, deletions] = [count('blur', 'blurStroke'), count('delete')];
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, marked: new Set(elements.map((el) => el.pageIndex)).size, pictures, blurs, solids: elements.length - blurs - deletions, pageMs: drawnPageMs(), deleted: deletions > 0 });
+    const trace: ExportTrace = traceRef.current = exportTrace({
+      onLate: () => { if (isCurrent()) reportUnfinishedSave(trace, 'late'); },
+      bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, marked: new Set(elements.map((el) => el.pageIndex)).size, pictures, blurs, solids: elements.length - blurs - deletions, pageMs: drawnPageMs(), deleted: deletions > 0 });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };
@@ -330,6 +332,12 @@ async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, is
   });
 }
 
+/** A failed export, named for its report. Beside it goes where the save's time went until then. */
+function failedExport(err: unknown, trace: ExportTrace) {
+  reportUnfinishedSave(trace, 'failed');
+  return documentFailed('RedactExport', err, trace.facts());
+}
+
 /**
  * Why a save failed, for the person. A tab left open across a deploy asks for chunks the new deploy no longer serves, so
  * a retry fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
@@ -424,7 +432,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
     const share = makingShare({ elements, undrawn: undrawnOf(kept, sourceBytes, elements, pictures), pages: state.document.numPages, pictures, picture: picture !== null });
-    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages);
+    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages, run.isCurrent);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
@@ -444,7 +452,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       return saved;
     } catch (err) {
       kept.clear();
-      reportError('redact', documentFailed('RedactExport', err, trace.facts()), 'export');
+      reportError('redact', failedExport(err, trace), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate
       // miss), but the person gets the way on rather than a Try again that can never work.

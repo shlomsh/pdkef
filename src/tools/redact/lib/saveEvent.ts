@@ -6,14 +6,18 @@ import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { deviceFor } from '#lib/telemetry/clientBuckets.ts';
 import { deviceLimits } from '#lib/telemetry/deviceLimits.ts';
 import { memoryBand, pageBand, sizeBand } from '#lib/telemetry/factBands.ts';
-import type { SaveTimings } from './exportTrace.ts';
+import type { ExportTrace, SaveTimings } from './exportTrace.ts';
 import { PRE_WARM_POLICY } from './preWarmPolicy.ts';
+import { computerSpeed } from './computerSpeed.ts';
 import { decidePreWarm, predictWait, type Measured, type SaveFacts } from './predictedWait.ts';
-import { saveSteps, stageBand } from './slowSave.ts';
+import { saveBreakdown } from './saveBreakdown.ts';
+import { saveSteps, SLOW_MS, stageBand } from './slowSave.ts';
 
 /** @testSeam */
 export const MAX_SAVE_EVENTS = 30;
 let sent = 0;
+/** Saves finished, failed or late in this page load. */
+let saves = 0;
 let lastSave: Measured['lastSave'];
 
 /** Finer than a step's bands: most pages take well under a quarter of a second. */
@@ -44,13 +48,25 @@ function prediction(facts: SaveFacts, pageMs: number | null) {
 /** @testSeam */
 export function resetSaveEventsForTests(): void {
   sent = 0;
+  saves = 0;
+  computerAsked = false;
   lastSave = undefined;
+}
+
+/** Once the save is over, and once in a page load: it takes the computer a moment, and a slow save has waited enough. */
+const AFTER_THE_FILE_MS = 1500;
+let computerAsked = false;
+function tellComputer(): void {
+  if (computerAsked) return;
+  computerAsked = true;
+  setTimeout(() => sendToSink({ name: 'tool_save_computer', properties: { tool: 'redact', ...computerSpeed() } }), AFTER_THE_FILE_MS);
 }
 
 /** Sends one made copy by beacon, a PDF once it is checked and a picture, which has no check, as it is, in the background; never throws and never more than the page's cap. */
 export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLimits.memory_gb): void {
   try {
     if (sent >= MAX_SAVE_EVENTS) return;
+    saves += 1;
     const { total, slowest } = saveSteps(save, checkMs);
     // Only what had to be drawn: a page used again costs nothing (PDK-301).
     const { covered, blurs, solids } = save.reused;
@@ -73,8 +89,29 @@ export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLi
       hidden: save.hidden,
       reused_pages: pageBand(covered),
       ...predicted,
+      ...(total > SLOW_MS ? { nth: saves, breakdown: saveBreakdown(save, checkMs) } : {}),
     };
     if (sendToSink({ name: 'tool_save', properties })) sent += 1;
+    if (total > SLOW_MS) tellComputer();
+  } catch {
+    // expected: analytics must never alter the document workflow
+  }
+}
+
+/** A save that failed, or is still going after a minute: where its time went until now. Its error is a report of its own. */
+export function reportUnfinishedSave(trace: ExportTrace, how: 'failed' | 'late'): void {
+  try {
+    if (sent >= MAX_SAVE_EVENTS) return;
+    const now = trace.soFar();
+    // A copy that was made and checked is counted already; what failed was passing it on.
+    if (!now) return;
+    const { save, checkMs } = now;
+    // One that is late still ends, and is counted then.
+    if (how === 'failed') saves += 1;
+    const properties = { tool: 'redact', how, at: checkMs > 0 ? 'check' : trace.facts().phase, nth: how === 'late' ? saves + 1 : saves, hidden: save.hidden, breakdown: saveBreakdown(save, checkMs) };
+    if (sendToSink({ name: 'tool_save_unfinished', properties })) sent += 1;
+    // Never in the middle of a save.
+    if (how === 'failed') tellComputer();
   } catch {
     // expected: analytics must never alter the document workflow
   }
