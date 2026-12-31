@@ -94,7 +94,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `no_file` | `why`: `check`, `closed`, `error`, `unreadable` or `edited` |
 | `hide_page`, `show_page` | |
 | `press_clear` | Clear was pressed in the toolbar; it asks first |
-| `clear_file` | the answer was yes and the file is gone from this browser. The last event of its `document`: documents opened in that browser from then on get new ids, so the same file opened again counts as a new one |
+| `clear_file` | the answer was yes and the file is gone from this browser. Of its `document` only `hide_page` and `tool_document`'s `left` can follow it: documents opened in that browser from then on get new ids, so the same file opened again counts as a new one |
 | `see_did_you_know` | the "Did you know?" card opened by itself, `after`: `undo` (every mark taken back, computers only, once on a device) or `clear`. `asks`: whether it also asked what the person needed. After `clear` it has no `document`, and neither do the two below |
 | `answer_did_you_know` | `reason`, the ready answer tapped on that card: `privacy`, `find` (the right button), `easier` (marking), `result` (how a cover looks), `another_job` (to edit, sign or merge), `trying` or `other`. Only from people who never got a file from any tool |
 | `tap_did_you_know` | `button`: `learn_more` or `close` |

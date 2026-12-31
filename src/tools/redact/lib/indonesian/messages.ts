@@ -19,28 +19,30 @@ export const indonesianRedactMessages: RedactMessages = {
   undo: 'Urungkan',
   toolbarLabel: 'Sensor PDF',
   emptyMessage: 'Pilih atau seret PDF atau gambar yang ingin disensor',
-  clearFile: {
-    button: 'Bersihkan', title: 'Bersihkan file ini dari browser ini', question: 'Bersihkan file ini?',
-    body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari browser ini. Salinan yang sudah Anda unduh tidak berubah.',
-    confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
-  },
-  didYouKnow: {
-    label: 'Tahukah Anda?',
-    undone: {
-      never: { title: 'File Anda tidak pernah dikirim ke mana pun', body: 'Tidak ke server, tidak ke kami, tidak ke siapa pun. Matikan Wi-Fi Anda dan alat ini tetap berfungsi.' },
-      succeeded: { title: 'Kami tidak pernah melihat file Anda', body: 'File itu tidak pernah dikirim ke server kami. Matikan Wi-Fi Anda dan alat ini tetap berfungsi. Kodenya terbuka, jadi siapa pun bisa memeriksanya.' },
+  clearing: {
+    clearFile: {
+      button: 'Bersihkan', title: 'Bersihkan file ini dari browser ini', question: 'Bersihkan file ini?',
+      body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari browser ini. Salinan yang sudah Anda unduh tidak berubah.',
+      confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
     },
-    allClear: 'Sudah bersih',
-    clearedTitle: 'File ini sudah hilang dari browser ini',
-    clearedBody: {
-      never: 'Dan tidak pernah dikirim ke mana pun: tidak ke server, tidak ke kami, tidak ke siapa pun.',
-      succeeded: 'Kami tidak pernah melihatnya, dan file itu tidak pernah dikirim ke server kami. Salinan yang Anda simpan atau bagikan tetap milik Anda.',
-    },
-    learnMore: 'Pelajari lebih lanjut', close: 'Tutup',
-    why: {
-      question: 'Apa yang Anda butuhkan?', early: 'Kami masih baru dan terus belajar.',
-      reasons: { privacy: 'Bukti file saya privat', find: 'Menemukan tombol yang tepat', easier: 'Penandaan lebih mudah', result: 'Penutup yang lebih rapi', another_job: 'Edit, tanda tangan, gabung', trying: 'Hanya mencoba', other: 'Hal lain' },
-      thanks: 'Terima kasih, itu membantu.', more: { privacy: 'Apa yang bisa meyakinkan Anda?', find: 'Apa yang Anda cari?', easier: 'Apa yang sulit ditandai?', result: 'Seharusnya terlihat seperti apa?', another_job: 'Apa yang perlu Anda lakukan?', trying: 'Apa yang akan membuat Anda kembali?', other: 'Apa itu?' },
+    didYouKnow: {
+      label: 'Tahukah Anda?',
+      undone: {
+        never: { title: 'File Anda tidak pernah dikirim ke mana pun', body: 'Tidak ke server, tidak ke kami, tidak ke siapa pun. Matikan Wi-Fi Anda dan alat ini tetap berfungsi.' },
+        succeeded: { title: 'Kami tidak pernah melihat file Anda', body: 'File itu tidak pernah dikirim ke server kami. Matikan Wi-Fi Anda dan alat ini tetap berfungsi. Kodenya terbuka, jadi siapa pun bisa memeriksanya.' },
+      },
+      allClear: 'Sudah bersih',
+      clearedTitle: 'File ini sudah hilang dari browser ini',
+      clearedBody: {
+        never: 'Dan tidak pernah dikirim ke mana pun: tidak ke server, tidak ke kami, tidak ke siapa pun.',
+        succeeded: 'Kami tidak pernah melihatnya, dan file itu tidak pernah dikirim ke server kami. Salinan yang Anda simpan atau bagikan tetap milik Anda.',
+      },
+      learnMore: 'Pelajari lebih lanjut', close: 'Tutup',
+      why: {
+        question: 'Apa yang Anda butuhkan?', early: 'Kami masih baru dan terus belajar.',
+        reasons: { privacy: 'Bukti file saya privat', find: 'Menemukan tombol yang tepat', easier: 'Penandaan lebih mudah', result: 'Penutup yang lebih rapi', another_job: 'Edit, tanda tangan, gabung', trying: 'Hanya mencoba', other: 'Hal lain' },
+        thanks: 'Terima kasih, itu membantu.', more: { privacy: 'Apa yang bisa meyakinkan Anda?', find: 'Apa yang Anda cari?', easier: 'Apa yang sulit ditandai?', result: 'Seharusnya terlihat seperti apa?', another_job: 'Apa yang perlu Anda lakukan?', trying: 'Apa yang akan membuat Anda kembali?', other: 'Apa itu?' },
+      },
     },
   },
   clearPageTitle: 'Hapus semua kotak di halaman ini',

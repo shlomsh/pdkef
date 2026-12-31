@@ -1,5 +1,5 @@
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
-import { Search, Eye, Trash2 } from 'lucide-preact';
+import { Search, Eye } from 'lucide-preact';
 import VideoOffer, { type OfferedVideo } from '#shell/VideoOffer.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
 import FeedbackButton from '#editor-ui/FeedbackButton.tsx';
@@ -20,6 +20,7 @@ import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import { placesLeftBadge } from '../lib/placesNote.ts';
+import ClearButton from './ClearButton.tsx';
 import BrushToolMenu from './BrushToolMenu.tsx';
 import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
@@ -335,15 +336,7 @@ export default function RedactToolbar({
             once left a phone unable to redo at all - keep them as two. */}
         <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart labels={{ undoTitle: editorText.undoButton, undoButton: editorText.undoButton, redoTitle: editorText.redoButton, redoButton: editorText.redoButton }} />
 
-        {/* The two that are about the whole file, apart from Undo and Redo, which are about one step (Shlomi, 2026-12-31).
-            Never beside Download: it empties the work. It asks first. */}
-        <button type="button" className={styles.button} onClick={onClear} disabled={exporting} title={t.clearFile.title} data-clear-file data-group-start>
-          <Trash2 size={17} aria-hidden="true" />
-          <span className={styles.label}>{t.clearFile.button}</span>
-        </button>
-
-        {/* The united file action, in the exact slot Start over used to hold.
-            Both meant "I want a different file"; this one says it once. */}
+        <ClearButton onClick={onClear} disabled={exporting} />
         <button
           type="button"
           className={styles.button} data-replace

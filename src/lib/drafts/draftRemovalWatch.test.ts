@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { MERGE_DRAFT_MAX_BYTES, cacheRecentFile, loadDraft, readCurrentEntryId, readRecentFiles, saveDraft, sourceIdForBytes } from './draftStore.ts';
 import { ENTRIES_REMOVED_KEY, forgetTabEntry } from './draftRemovalWatch.ts';
-import { removeOpenFile, removeRecentEntry } from './draftRemoval.ts';
+import { removeRecentEntry } from './draftRemoval.ts';
 import { reqToPromise, withStore } from './draftIdb.ts';
 import { holdDraftStore } from './heldStore.test-helper.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
@@ -263,31 +263,5 @@ describe('an open tab whose file was removed', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe('clearing the file this tab has open', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    indexedDB = new IDBFactory();
-    forgetTabEntry();
-  });
-
-  it('takes it out with the work of every tool, and the reload cannot write it back', async () => {
-    await saveDraft('sign', record('mine'));
-    await saveDraft('redact', record('mine'));
-    await saveDraft('redact', record('other'));
-    expect(await removeOpenFile(record('mine').fileBytes)).toBe(true);
-    expect(readRecentFiles().map((entry) => entry.fileName)).toEqual(['other.pdf']);
-    expect(await saveDraft('redact', record('mine'))).toBe(false);
-  });
-
-  it('keeps saving it when the store could not remove it', async () => {
-    await saveDraft('redact', record('stuck'));
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: fake-indexeddb cannot fail a delete
-    const broken = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => { throw new Error('no'); });
-    expect(await removeOpenFile(record('stuck').fileBytes)).toBe(false);
-    broken.mockRestore();
-    expect(await saveDraft('redact', record('stuck'))).toBe(true);
   });
 });

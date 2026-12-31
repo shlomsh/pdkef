@@ -14,6 +14,7 @@ describe('the "Did you know?" card', () => {
   let container: HTMLElement;
   let recorder: BeaconRecorder;
   let did: PlainAction[] = [];
+  let said = '';
   const mine = new File([], 'agreement.pdf');
   beforeEach(() => {
     vi.useFakeTimers();
@@ -34,7 +35,7 @@ describe('the "Did you know?" card', () => {
     vi.restoreAllMocks();
   });
   const page = (file: File | null, marks = 0, busy = false) =>
-    act(() => render(<DidYouKnow file={file} marks={marks} busy={busy} onDid={(action) => did.push(action)} />, container));
+    act(() => render(<DidYouKnow file={file} marks={marks} busy={busy} announce={(message) => { said = message; }} onDid={(action) => did.push(action)} />, container));
   const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   const press = (type: string) => act(() => { document.dispatchEvent(new Event(type)); });
   const card = () => container.querySelector('[data-did-you-know]');
@@ -49,6 +50,7 @@ describe('the "Did you know?" card', () => {
     expect(card()!.textContent).toContain('Your file was never sent anywhere');
     expect(card()!.textContent).toContain('What did you need?');
     expect(card()!.textContent).not.toMatch(/Clear|Choose/);
+    expect(said).toContain('Your file was never sent anywhere');
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'undo', asks: true }]);
   });
 
@@ -128,6 +130,7 @@ describe('the "Did you know?" card', () => {
     expect(did[1]).toEqual({ action: 'answer_did_you_know', after: 'clear', reason: 'privacy' });
     expect((await recorder.bodies())).toEqual([]);
     expect(card()!.textContent).toContain('What would convince you?');
+    expect(document.activeElement?.tagName).toBe('FORM');
     const words = container.querySelector<HTMLTextAreaElement>('textarea')!;
     act(() => { words.value = 'I looked for a lock'; words.dispatchEvent(new Event('input', { bubbles: true })); });
     // Begun words are not taken away by opening a file.

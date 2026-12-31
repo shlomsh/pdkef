@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
-import { removeOpenFile } from '#lib/drafts/draftStore.ts';
 import { forgetDocuments } from '#lib/telemetry/browserTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { noteCleared } from '../lib/cleared.ts';
+import { removeOpenFile } from '../lib/removeOpenFile.ts';
 import type { PlainAction } from '../lib/plainActions.ts';
 import { isPracticeFile } from '../lib/practiceFile.ts';
 import { useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
@@ -19,7 +19,7 @@ export default function useClearFile({ file, getFileBytes, onDone }: {
   getFileBytes: () => unknown;
   onDone: (did: PlainAction) => void;
 }): { ask: () => void; dialog: VNode } {
-  const { clearFile: t } = useRedactMessages();
+  const { clearFile: t } = useRedactMessages().clearing;
   const shell = useRedactShellMessages();
   const [step, setStep] = useState<'closed' | 'asking' | 'clearing' | 'failed'>('closed');
 
@@ -28,7 +28,7 @@ export default function useClearFile({ file, getFileBytes, onDone }: {
     setStep('clearing');
     if (!await removeOpenFile(getFileBytes())) return setStep('failed');
     onDone({ action: 'clear_file' });
-    forgetDocuments();
+    await forgetDocuments();
     noteCleared(isPracticeFile(file));
     // The new page is another one: it starts at its top.
     history.scrollRestoration = 'manual';

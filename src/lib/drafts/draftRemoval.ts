@@ -11,9 +11,8 @@
 // that no browser storage still names the file; new per-file storage goes here.
 // A tab with the file open is draftRemovalWatch.ts's part.
 import { hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
-import { allowWrites, announceRemoved, refuseWrites } from './draftRemovalWatch.ts';
+import { announceRemoved } from './draftRemovalWatch.ts';
 import { forgetIndexEntry } from './draftRecentIndex.ts';
-import { sourceIdForBytes } from './draftSourceId.ts';
 import { deleteEntry } from './draftWork.ts';
 import { clearOldDrafts } from './oldDrafts.ts';
 import { clearAllHandoffPending } from '../handoff/handoffPending.ts';
@@ -40,18 +39,4 @@ export async function removeRecentEntry(id: string): Promise<boolean> {
   clearAllHandoffPending();
   announceRemoved([id]);
   return true;
-}
-
-/**
- * Remove the file this tab has open. The caller reloads once it is true: only that also empties the page's memory. False
- * when the store could not remove it; the file then stays open and goes on being saved.
- */
-export async function removeOpenFile(bytes: unknown): Promise<boolean> {
-  // expected: bytes that cannot be hashed were never stored either (reported in draftSourceId.ts)
-  const id = await sourceIdForBytes(bytes).catch(() => null);
-  if (!id) return true;
-  refuseWrites(id);
-  const removed = await removeRecentEntry(id);
-  if (!removed) allowWrites(id);
-  return removed;
 }

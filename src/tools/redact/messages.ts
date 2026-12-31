@@ -4,12 +4,12 @@
  * `{name}`-style tokens are filled with formatMessage; a sentence that holds a link is split
  * around it and the component supplies the link.
  */
-import type { LeaveReason } from './components/WhyLeave.tsx';
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.tsx';
 import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
 import { hebrewRedactMessages } from './lib/hebrew/messages.ts';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
+import { englishClearingMessages, type ClearingMessages } from './lib/clearing/messages.ts';
 import { englishSavingMessages, type SavingMessages } from './lib/saving/messages.ts';
 
 export interface RedactToolCopy {
@@ -32,29 +32,7 @@ export interface RedactMessages {
   toolbarLabel: string;
   /** The empty state's line, before a file is chosen. */
   emptyMessage: string;
-  /** Taking the open file out of this browser. */
-  clearFile: {
-    button: string;
-    title: string;
-    question: string;
-    /** `{name}` is the file. */
-    body: string;
-    confirm: string;
-    failed: string;
-  };
-  /** The card after everything was undone, or the file was cleared. */
-  didYouKnow: {
-    label: string;
-    /** `succeeded`: they got a file out of PDkef before, so they may have shared it or put it on Drive themselves. */
-    undone: Record<'never' | 'succeeded', { title: string; body: string }>;
-    allClear: string;
-    clearedTitle: string;
-    clearedBody: Record<'never' | 'succeeded', string>;
-    learnMore: string;
-    close: string;
-    /** Asked of someone who never got a file: ready answers, one tap, then `more` asks about that answer. */
-    why: { question: string; early: string; reasons: Record<LeaveReason, string>; thanks: string; more: Record<LeaveReason, string> };
-  };
+  clearing: ClearingMessages;
   /** The page header's clear button. */
   clearPageTitle: string;
   /** The Download button's brief confirmation after a download. */
@@ -431,30 +409,7 @@ export const englishRedactMessages: RedactMessages = {
   undo: 'Undo',
   toolbarLabel: 'PDF redaction',
   emptyMessage: 'Select or drop a PDF or picture to redact',
-  clearFile: {
-    button: 'Clear', title: 'Clear this file from this browser', question: 'Clear this file?',
-    body: '{name} and your work on it will be gone from this browser. Copies you downloaded are not touched.',
-    confirm: 'Clear', failed: "That didn't work. Please try again.",
-  },
-  didYouKnow: {
-    label: 'Did you know?',
-    undone: {
-      never: { title: 'Your file was never sent anywhere', body: 'Not to a server, not to us, not to anyone. Turn off your Wi-Fi and Redact still works.' },
-      succeeded: { title: 'We never saw your file', body: 'It was never sent to our servers. Turn off your Wi-Fi and Redact still works. The code is open, so anyone can check.' },
-    },
-    allClear: 'All clear',
-    clearedTitle: 'This file is gone from this browser',
-    clearedBody: {
-      never: 'And it was never sent anywhere: not to a server, not to us, not to anyone.',
-      succeeded: 'We never saw it, and it was never sent to our servers. Copies you saved or shared are still yours.',
-    },
-    learnMore: 'Learn more', close: 'Close',
-    why: {
-      question: 'What did you need?', early: "We're early and learning.",
-      reasons: { privacy: "Proof it's private", find: 'Easier to find things', easier: 'Easier to mark', result: 'A cleaner result', another_job: 'To edit, sign, merge', trying: 'Just trying it out', other: 'Something else' },
-      thanks: 'Thank you, that helps.', more: { privacy: 'What would convince you?', find: 'What were you looking for?', easier: 'What was hard to mark?', result: 'How should it look?', another_job: 'What did you need to do?', trying: 'What would bring you back?', other: 'What was it?' },
-    },
-  },
+  clearing: englishClearingMessages,
   clearPageTitle: 'Clear every box on this page',
   downloadSaved: 'Saved',
   find: 'Find',

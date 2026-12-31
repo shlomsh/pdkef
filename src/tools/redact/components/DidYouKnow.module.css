@@ -2,7 +2,7 @@
 .card {
   position: fixed;
   inset-block-start: var(--card-top, 5.25rem);
-  inset-inline-end: var(--card-end, 1rem);
+  inset-inline-end: min(var(--card-end, 1rem), 100vw - 24.25rem);
   z-index: 60;
   box-sizing: border-box;
   width: 23.25rem;
@@ -49,6 +49,7 @@
 .link { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--color-primary-text); font: inherit; font-size: var(--type-ui); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .card > :last-child:not(.foot) { padding-bottom: 1.125rem; }
 
+.why:focus { outline: none; }
 .card :is(button, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 /* The empty page has its Choose file at the end, so the card takes the other corner. */

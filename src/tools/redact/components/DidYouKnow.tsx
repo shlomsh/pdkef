@@ -14,8 +14,7 @@ export type CardButton = 'learn_more' | 'close';
 
 /** The page has been empty and nobody has touched it for this long. @testSeam */
 export const QUIET_MS = 3000;
-/** @testSeam */
-export const SHOWN_KEY = 'pdkef:did-you-know';
+const SHOWN_KEY = 'pdkef:did-you-know';
 
 /** Says yes once on this device, and remembers it. Without storage never, so nobody is told twice. */
 function firstTime(): boolean {
@@ -41,14 +40,16 @@ const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
  * to do is then to say why, with one tap, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
  * Clear: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
  */
-export default function DidYouKnow({ file, marks, busy, onDid }: {
+export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   file: File | null;
   marks: number;
   /** A save, a question or full screen is up. */
   busy: boolean;
+  /** Says it to a screen reader: the card takes no focus. */
+  announce: (message: string) => void;
   onDid: (did: PlainAction) => void;
 }) {
-  const { didYouKnow: t } = useRedactMessages();
+  const { didYouKnow: t } = useRedactMessages().clearing;
   const [card, setCard] = useState<Card | null>(null);
   const root = useRef<HTMLElement | null>(null);
   /** They have begun to write: the card stays until they close it. */
@@ -59,6 +60,8 @@ export default function DidYouKnow({ file, marks, busy, onDid }: {
     const succeeded = everSucceeded();
     const asks = mayAsk && !succeeded && mayInvite();
     setCard({ after, succeeded, asks });
+    const who = succeeded ? 'succeeded' : 'never';
+    announce(after === 'clear' ? `${t.clearedTitle}. ${t.clearedBody[who]}` : `${t.undone[who].title}. ${t.undone[who].body}`);
     onDid({ action: 'see_did_you_know', after, asks });
   };
 
@@ -124,7 +127,7 @@ export default function DidYouKnow({ file, marks, busy, onDid }: {
       <button type="button" class={styles.close} onClick={tap('close')} aria-label={t.close}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
       </button>
-      <div role="status">
+      <div>
         <div class={styles.head}>
           <span class={styles.bird} aria-hidden="true">
             <OpeningLogo size={64} />

@@ -5,8 +5,9 @@
  * The ids are hashes made here with a random secret that never leaves the browser: the browser's (the secret alone) and a
  * document's (the secret and the fingerprint of its contents). The same file gives another hash in another browser, and
  * nobody without the secret can test a guess at the file. The secret, and with it every id, lasts `TRAIL_DAYS` from the day
- * it was made and is then replaced; clearing the site's data ends it sooner. Clearing a file in a tool replaces the documents'
- * half alone (`forgetDocuments`), so nobody can match what was sent to that file again, and the browser stays the same one.
+ * it was made and is then replaced; clearing the site's data ends it sooner. Clearing a file in a tool replaces the
+ * secret too (`forgetDocuments`), so nobody can match what was sent to that file again; the browser's own id is then kept as it
+ * was, so it stays the same one.
  *
  * Never sent: the fingerprint, the secret, a file name, a word, a page or a place. Redact says more of a
  * document, under the same secret, in events of its own (its documentTrail.ts).
@@ -39,8 +40,8 @@ const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(1
 const random = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 const SECRET = /^[0-9a-f]{32}$/;
 
-/** What is kept, while it is whole and not too old. `documents` is there once a file was cleared. */
-function kept(now: number): { secret: string; made: number; documents?: string } | null {
+/** What is kept, while it is whole and not too old. `browser`, its id from before, is there once a file was cleared. */
+function kept(now: number): { secret: string; made: number; browser?: string } | null {
   try {
     const value = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     return SECRET.test(value?.secret) && value.made <= now && now - value.made < TRAIL_DAYS * DAY_MS ? value : null;
@@ -68,23 +69,22 @@ const digest = async (data: BufferSource): Promise<string> => hex(new Uint8Array
 const hash = async (text: string): Promise<string> => (await digest(new TextEncoder().encode(text))).slice(0, 32);
 
 /** This browser's id. Rejects where the browser cannot make one (plain http has no Web Crypto). */
-export const browserId = (now = Date.now()): Promise<string> => hash(`browser ${secret(now)}`);
-
-/** The id, in this browser alone, of the document with this fingerprint. Rejects as `browserId` does. */
-export const documentId = (fingerprint: string, now = Date.now()): Promise<string> => {
+export const browserId = async (now = Date.now()): Promise<string> => {
   const own = secret(now);
-  const documents = kept(now)?.documents;
-  return hash(`document ${documents && SECRET.test(documents) ? documents : own} ${fingerprint}`);
+  return kept(now)?.browser ?? hash(`browser ${own}`);
 };
 
+/** The id, in this browser alone, of the document with this fingerprint. Rejects as `browserId` does. */
+export const documentId = (fingerprint: string, now = Date.now()): Promise<string> => hash(`document ${secret(now)} ${fingerprint}`);
+
 /** A person cleared a file: from now on every document gets a new id, and what was sent under the old ones can be matched to nothing. */
-export function forgetDocuments(now = Date.now()): void {
+export async function forgetDocuments(now = Date.now()): Promise<void> {
   const known = kept(now);
   if (!known) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...known, documents: random() }));
+    localStorage.setItem(KEY, JSON.stringify({ secret: random(), made: known.made, browser: await browserId(now) }));
   } catch {
-    // expected: full storage; without the secret at all the old ids match nothing either
+    // expected: full storage or no Web Crypto; without any secret the old ids match nothing either
     try { localStorage.removeItem(KEY); } catch { /* expected: blocked storage holds nothing */ }
   }
 }
