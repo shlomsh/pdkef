@@ -59,7 +59,9 @@ export async function withSaveWorker<T>(lib: Pdfjs, use: (worker: PDFWorker, clo
     else handBack(true);
     return result;
   } catch (error) {
-    handBack(false);
+    // A document still closing hears back from the worker first, or its fonts stay on the page.
+    if (closed) void (closed as Promise<boolean>).then(() => handBack(false)); // reason: as above, it cannot fail
+    else handBack(false);
     throw error;
   }
 }

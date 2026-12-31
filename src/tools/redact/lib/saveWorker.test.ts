@@ -55,6 +55,17 @@ describe('withSaveWorker', () => {
     expect((await used()).destroyed).toBe(false);
   });
 
+  it('lets the document of failed work finish closing before its worker goes', async () => {
+    let close = () => {};
+    const closed = new Promise<void>((resolve) => { close = resolve; });
+    let failed = await used();
+    await expect(withSaveWorker(lib, async (worker, closing) => { failed = worker; closing(closed); throw new Error('page 3'); })).rejects.toThrow('page 3');
+    expect(failed.destroyed).toBe(false);
+    close();
+    await closed.then(() => {}).then(() => {}).then(() => {});
+    expect(failed.destroyed).toBe(true);
+  });
+
   it('leaves no unhandled rejection when a worker is freed before it was ready', async () => {
     class FreedEarly extends lib.PDFWorker {
       override get promise() { return Promise.reject(new Error('Worker was destroyed')); }
