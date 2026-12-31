@@ -14,8 +14,12 @@ import { isIOSDevice, type NavigatorPlatformInfo } from './platform';
  * Chromium 109.0.5414.46 ran every tool's main job end to end, with output
  * matching current Chromium, so the build's syntax runs there too despite
  * Vite's nominal Chrome 111 target. 109 is the last Chrome on Windows 7 and 8.
- * Below 109 nothing was measured, so the notice stays. Firefox and Safari keep
- * their floors until a browser below them is shown to run every tool.
+ * Below 109 nothing was measured, so the notice stays. Firefox and Safari on a
+ * Mac keep their floors until a browser below them is shown to run every tool.
+ *
+ * iPhone and iPad have no floor since 2026-12-31 (it was iOS 18.4): opened to
+ * every version by Shlomi's decision, without a test on an older one. Judge it by
+ * the `ios_version` in the data (docs/maintenance-telemetry.md).
  *
  * Checked 2026-10-08 against MDN browser-compat-data 8.1.5 for pdfjs-dist 6.3.289:
  * the built-ins pdf.js calls unguarded on the paths this app runs (open, render,
@@ -26,7 +30,7 @@ import { isIOSDevice, type NavigatorPlatformInfo } from './platform';
  * classes, which the app does not load, and the stream iteration in
  * getTextContent(), which it never calls (pdfTextItems.ts reads the stream).
  */
-const MINIMUMS = { Chrome: 109, Edge: 109, Firefox: 131, Safari: 18.4, iOS: 18.4 } as const;
+const MINIMUMS = { Chrome: 109, Edge: 109, Firefox: 131, Safari: 18.4 } as const;
 
 type SupportedBrowserName = keyof typeof MINIMUMS;
 
@@ -40,13 +44,8 @@ const majorMinor = (match: RegExpMatchArray | null) => (match ? Number(`${match[
 
 function place(nav: NavigatorPlatformInfo): { browser: SupportedBrowserName; version: number } | null {
   const ua = nav.userAgent || '';
-  // Every browser on iOS is WebKit, so the OS version is the engine version.
-  if (isIOSDevice(nav)) {
-    const os = majorMinor(ua.match(/OS (\d+)_(\d+)/));
-    const safari = majorMinor(ua.match(/Version\/(\d+)\.(\d+)/));
-    const version = os ?? safari;
-    return version === null ? null : { browser: 'iOS', version };
-  }
+  // First, as an iPad can call itself a Mac with an old Safari.
+  if (isIOSDevice(nav)) return null;
   const edge = major(ua.match(/Edg\/(\d+)/));
   if (edge !== null) return { browser: 'Edge', version: edge };
   const firefox = major(ua.match(/Firefox\/(\d+)/));
