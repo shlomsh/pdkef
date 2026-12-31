@@ -21,8 +21,8 @@ export const indonesianRedactMessages: RedactMessages = {
   emptyMessage: 'Pilih atau seret PDF atau gambar yang ingin disensor',
   clearing: {
     clearFile: {
-      button: 'Bersihkan', title: 'Bersihkan file ini dari browser ini', question: 'Bersihkan file ini?',
-      body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari browser ini. Salinan yang sudah Anda unduh tidak berubah.',
+      button: 'Bersihkan', title: 'Bersihkan file ini dari alat ini', question: 'Bersihkan file ini?',
+      body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari alat ini. Salinan yang sudah Anda unduh tidak berubah.',
       confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
     },
     didYouKnow: {
@@ -32,7 +32,7 @@ export const indonesianRedactMessages: RedactMessages = {
         succeeded: { title: 'Kami tidak pernah melihat file Anda', body: 'File itu tidak pernah dikirim ke server kami. Matikan Wi-Fi Anda dan alat ini tetap berfungsi. Kodenya terbuka, jadi siapa pun bisa memeriksanya.' },
       },
       allClear: 'Sudah bersih',
-      clearedTitle: 'File ini sudah hilang dari browser ini',
+      clearedTitle: 'File ini sudah hilang dari alat ini',
       clearedBody: {
         never: 'Dan tidak pernah dikirim ke mana pun: tidak ke server, tidak ke kami, tidak ke siapa pun.',
         succeeded: 'Kami tidak pernah melihatnya, dan file itu tidak pernah dikirim ke server kami. Salinan yang Anda simpan atau bagikan tetap milik Anda.',

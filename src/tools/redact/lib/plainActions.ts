@@ -48,7 +48,7 @@ export type PlainAction =
   | { action: 'hide_page' | 'show_page' }
   /** Clear was pressed; it asks first. */
   | { action: 'press_clear' }
-  /** The answer was yes, and the file is gone from this browser. */
+  /** The answer was yes, and the file is gone from Redact. */
   | { action: 'clear_file' }
   /** The "Did you know?" card opened by itself. `asks`: it also asked what got in the way. */
   | { action: 'see_did_you_know'; after: CardMoment; asks: boolean }

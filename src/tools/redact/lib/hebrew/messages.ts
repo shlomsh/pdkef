@@ -25,8 +25,8 @@ export const hebrewRedactMessages: RedactMessages = {
   emptyMessage: 'בחרו או גררו לכאן PDF או תמונה',
   clearing: {
     clearFile: {
-      button: 'ניקוי', title: 'ניקוי הקובץ מהדפדפן הזה', question: 'לנקות את הקובץ הזה?',
-      body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו מהדפדפן הזה. עותקים שהורדתם לא ישתנו.',
+      button: 'ניקוי', title: 'ניקוי הקובץ מהכלי הזה', question: 'לנקות את הקובץ הזה?',
+      body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו מהכלי הזה. עותקים שהורדתם לא ישתנו.',
       confirm: 'ניקוי', failed: 'זה לא הצליח. נסו שוב.',
     },
     didYouKnow: {
@@ -36,7 +36,7 @@ export const hebrewRedactMessages: RedactMessages = {
         succeeded: { title: 'מעולם לא ראינו את הקובץ שלכם', body: 'הוא מעולם לא נשלח לשרתים שלנו. כבו את ה-Wi-Fi והכלי ימשיך לעבוד. הקוד פתוח, וכל אחד יכול לבדוק.' },
       },
       allClear: 'הכול נקי',
-      clearedTitle: 'הקובץ הזה כבר לא בדפדפן הזה',
+      clearedTitle: 'הקובץ הזה נמחק מהכלי',
       clearedBody: {
         never: 'והוא מעולם לא נשלח לשום מקום: לא לשרת, לא אלינו ולא לאף אחד.',
         succeeded: 'מעולם לא ראינו אותו, והוא לא נשלח לשרתים שלנו. עותקים ששמרתם או שיתפתם נשארים שלכם.',

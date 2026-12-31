@@ -2,7 +2,7 @@ import type { LeaveReason } from '../../components/WhyLeave.tsx';
 
 /** Clear, and the "Did you know?" card. */
 export interface ClearingMessages {
-  /** Taking the open file out of this browser. */
+  /** Taking the open file out. "From Redact", not "from this browser": Sign and Highlight can keep a copy of their own (Shlomi, 2026-12-31). */
   clearFile: {
     button: string;
     title: string;
@@ -29,8 +29,8 @@ export interface ClearingMessages {
 
 export const englishClearingMessages: ClearingMessages = {
   clearFile: {
-    button: 'Clear', title: 'Clear this file from this browser', question: 'Clear this file?',
-    body: '{name} and your work on it will be gone from this browser. Copies you downloaded are not touched.',
+    button: 'Clear', title: 'Clear this file from Redact', question: 'Clear this file?',
+    body: '{name} and your work on it will be gone from Redact. Copies you downloaded are not touched.',
     confirm: 'Clear', failed: "That didn't work. Please try again.",
   },
   didYouKnow: {
@@ -40,7 +40,7 @@ export const englishClearingMessages: ClearingMessages = {
       succeeded: { title: 'We never saw your file', body: 'It was never sent to our servers. Turn off your Wi-Fi and Redact still works. The code is open, so anyone can check.' },
     },
     allClear: 'All clear',
-    clearedTitle: 'This file is gone from this browser',
+    clearedTitle: 'This file is gone from Redact',
     clearedBody: {
       never: 'And it was never sent anywhere: not to a server, not to us, not to anyone.',
       succeeded: 'We never saw it, and it was never sent to our servers. Copies you saved or shared are still yours.',
