@@ -25,7 +25,7 @@ describe('usePageLimit', () => {
   });
 
   function Probe({ working }: { working: boolean }) {
-    limit = usePageLimit({ working, memoryGb: 8 });
+    ({ limit } = usePageLimit({ tool: 'redact', working, memoryGb: 8 }));
     return null;
   }
   const show = (working = true) => act(() => render(<Probe working={working} />, host));
@@ -40,7 +40,7 @@ describe('usePageLimit', () => {
 
   it('starts a computer whose browser does not say its memory at 1 GB, and an iPad that says it is a Mac at half', () => {
     function Bare() {
-      limit = usePageLimit({ working: true });
+      ({ limit } = usePageLimit({ tool: 'redact', working: true }));
       return null;
     }
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser and its touch screen are the device's, not the test's.
@@ -95,7 +95,7 @@ describe('usePageLimit', () => {
   describe('a tab the browser killed while a file was open', () => {
     it.each([[true, 'RedactTabKilledWhileSaving'], [false, 'RedactTabKilled']])('is reported by name, saving %s', (saving, name) => {
       function Busy() {
-        limit = usePageLimit({ working: true, saving, bytes: 5_000_000, pages: 12, memoryGb: 8 });
+        ({ limit } = usePageLimit({ tool: 'redact', working: true, saving, bytes: 5_000_000, pages: 12, memoryGb: 8 }));
         return null;
       }
       act(() => render(<Busy />, host));
@@ -108,6 +108,26 @@ describe('usePageLimit', () => {
       stop();
       expect(reported.map((error) => error.name)).toEqual([name]);
       expect(diagnosisOf(reported[0])?.facts).toMatchObject({ bytes: 'under_10mb', pages: '11_20', limit_mb: 512 });
+    });
+
+    it.each([
+      ['redact', 'pdf-toolkit:redact-working:v1', 'RedactTabKilled'],
+      ['highlight', 'pdf-toolkit:highlight-working:v1', 'HighlightTabKilled'],
+    ] as const)('keeps the note for %s under its own key and name', (tool, key, name) => {
+      function Tool() {
+        ({ limit } = usePageLimit({ tool, working: true, memoryGb: 8 }));
+        return null;
+      }
+      act(() => render(<Tool />, host));
+      expect(Object.keys({ ...sessionStorage })).toEqual([key]);
+      const left = sessionStorage.getItem(key)!;
+      act(() => render(null, host));
+      sessionStorage.setItem(key, left);
+      const reported: Error[] = [];
+      const stop = onReportedError((error) => reported.push(error as Error));
+      act(() => render(<Tool />, host));
+      stop();
+      expect(reported.map((error) => error.name)).toEqual([name]);
     });
 
     /** The tab goes away with no event at all, as a killed one does: its notes stay as they are. */

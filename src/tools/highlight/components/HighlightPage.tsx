@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
+import type { DrawnPages } from '#editor-ui/pageWindow/useDrawnPages.ts';
 import HighlightNode from '#editor-ui/highlight/HighlightNode.tsx';
 import usePdfCoordinates from '#editor-ui/hooks/usePdfCoordinates.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
@@ -13,6 +13,7 @@ import type { PageGeometry } from '#editor/geometry/coords.ts';
 import { pageTextDirection } from '#editor/text/textDirection.js';
 import { directionAtPoint, readerTextDirection, resolveHighlightDirection } from '#editor/highlight/resolveDirection.ts';
 import { usePageGeometry } from '../hooks/usePageGeometry.ts';
+import DrawnPage from './DrawnPage.tsx';
 import HighlightPageHeader from './HighlightPageHeader.tsx';
 import MarkHatch from './MarkHatch.tsx';
 import MarkOutline from './MarkOutline.tsx';
@@ -38,7 +39,7 @@ const noop = () => {};
  * One page card: its header, the page, and a wrapper per highlight on it. While armed, a press from any pointer on the
  * page starts a swipe that lays the marker's bands; the gesture paints during the swipe and commits once.
  */
-export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome = 1, elements, marker, armed = true, pickedId, openMarks, onPickMark, onRemoved, rearm, dispatch, logAction, setAnnouncement, cardRef, rail, pageTurns = {}, onComment, onRotate, onClear }: {
+export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome = 1, elements, marker, armed = true, pickedId, openMarks, onPickMark, onRemoved, rearm, dispatch, logAction, setAnnouncement, cardRef, wrapperRef, drawing, rail, pageTurns = {}, onComment, onRotate, onClear }: {
   pdfDocument: PDFDocumentProxy | null;
   pageIndex: number;
   /** The page's width in CSS px at the current zoom. */
@@ -62,6 +63,10 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   logAction: HistoryLogger<EditorElement>;
   setAnnouncement: (message: string) => void;
   cardRef: (node: HTMLDivElement | null) => void;
+  /** The page itself, which the page window watches for coming into view. */
+  wrapperRef?: (node: HTMLDivElement | null) => void;
+  /** Which pages are drawn, within the device's memory (useDrawnPages.ts). */
+  drawing: DrawnPages;
   /** R29: this page's comments rail, drawn inside the card beside the page so a pinch carries it with its passages. */
   rail?: ComponentChildren;
   /** The quarter turns the person gave each page; this page is drawn, and marked, as turned. */
@@ -76,7 +81,8 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
 }) {
   const t = useHighlightMessages();
   const editorT = useHighlightEditorMessages();
-  const { geometry, textRunsRef } = usePageGeometry(pdfDocument, pageIndex, turnsOf(pageTurns, pageIndex));
+  const drawn = drawing.drawn.has(pageIndex);
+  const { geometry, textRunsRef } = usePageGeometry(pdfDocument, pageIndex, turnsOf(pageTurns, pageIndex), drawn);
   const { getPointerPercent } = usePdfCoordinates();
   const rest = useRestToolbar((id) => elements.some((el) => el.id === id && el.type === 'highlight' && el.pageIndex === pageIndex));
   const { coarse, pen } = usePenCursor(armed, marker);
@@ -120,6 +126,9 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   });
   const onPointerDown = (event: PointerEvent) => {
     lastPointerType.current = event.pointerType;
+    // A page not painted yet has no lines to read, so a mark would land in the wrong place.
+    if (!drawn || !drawing.isPainted(pageIndex)) return;
+    drawing.hold(pageIndex);
     startSwipe(event);
   };
 
@@ -131,8 +140,8 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
       <div data-page-header style={chrome === 1 ? undefined : { zoom: chrome }}>
         <HighlightPageHeader pageIndex={pageIndex} hasMarks={elements.some((el) => el.pageIndex === pageIndex)} onRotate={() => { if (geometry) onRotate(geometry); }} onClear={onClear} />
       </div>
-      <div className={`${workspaceStyles['page-wrapper']} ${styles.page}`} data-page-wrapper data-page-turns={turnsOf(pageTurns, pageIndex) || undefined} style={{ width: `${widthPx}px`, ...(pen ? { cursor: pen } : {}) }}>
-        <PdfPageCanvas pdfDocument={pdfDocument} pageNum={pageIndex + 1} pageGeometry={geometry} />
+      <div className={`${workspaceStyles['page-wrapper']} ${styles.page}`} ref={wrapperRef} data-page-wrapper data-page-turns={turnsOf(pageTurns, pageIndex) || undefined} style={{ width: `${widthPx}px`, ...(pen ? { cursor: pen } : {}) }}>
+        <DrawnPage pdfDocument={pdfDocument} pageIndex={pageIndex} geometry={geometry} turn={turnsOf(pageTurns, pageIndex)} drawing={drawing} />
         <div
           ref={overlayRef} data-page-overlay data-touch-armed={touchArmed ? '' : undefined} className={touchArmed ? `${workspaceStyles['page-overlay']} ${styles.touchArmed}` : workspaceStyles['page-overlay']} onPointerDown={onPointerDown}
           onPointerMove={rest.onPointerMove} onPointerLeave={rest.onPointerLeave}

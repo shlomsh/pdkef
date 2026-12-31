@@ -23,6 +23,12 @@ export interface HighlightMessages {
   zoom: string;
   fitWidth: string;
   scanOffer: Record<'sideways' | 'spread' | 'lean' | 'bent', { title: string; detail: string }> & { straighten: string; keepAsIs: string; failed: string; unavailable: string };
+  /** The card over page 1 for a file that is heavy for this device. Dismiss and the failed line are the scan offer's. */
+  heavyOffer: {
+    compress: { title: string; detail: string; onePageDetail: string; button: string };
+    split: { title: string; detail: string; button: string };
+    unavailable: Record<'compress' | 'split', string>;
+  };
   fitText: string;
   fitPage: string;
   actualSize: string;
@@ -175,6 +181,19 @@ export const englishHighlightMessages: HighlightMessages = {
     keepAsIs: 'Keep as is',
     failed: 'That did not open. Please try again.',
     unavailable: 'Scan is not saved on this device yet. Connect once and try again.',
+  },
+  heavyOffer: {
+    compress: {
+      title: 'This is a heavy scan for this device.',
+      detail: 'A lighter copy will scroll more smoothly. Splitting it into smaller parts can help too.',
+      onePageDetail: 'A lighter copy will scroll more smoothly.',
+      button: 'Compress it',
+    },
+    split: { title: 'This is a heavy book for this device.', detail: 'Smaller parts will scroll more smoothly.', button: 'Split it' },
+    unavailable: {
+      compress: 'Compress is not saved on this device yet. Connect once and try again.',
+      split: 'Split is not saved on this device yet. Connect once and try again.',
+    },
   },
 };
 

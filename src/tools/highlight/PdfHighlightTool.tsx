@@ -19,8 +19,7 @@ import { useWorkspaceZoom } from './hooks/useWorkspaceZoom.ts';
 import { useFullscreenMode } from './hooks/useFullscreenMode.ts';
 import { useHighlightComments } from './hooks/useHighlightComments.ts';
 import { useNoteRoom } from './hooks/useNoteRoom.ts';
-import { useOpenScanOffer } from './hooks/useScanOffer.ts';
-import ScanOffer from './components/ScanOffer.tsx';
+import { usePageOneOffer } from './hooks/usePageOneOffer.tsx';
 import { useHighlightMarks } from './hooks/useHighlightMarks.ts';
 import { useMarkerMemory } from './hooks/useMarker.ts';
 import { useHistoryShortcuts } from '#lib/history/useHistoryShortcuts.js';
@@ -61,7 +60,7 @@ export default withIslandBoundary(function PdfHighlightTool({ practice, messages
 }, 'PdfHighlightTool');
 
 function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: Pick<PdfHighlightToolProps, 'practice' | 'shellMessages'> & { t: HighlightMessages; editorT: SignMessages; shell: ShellMessages }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [{ file, savedWork }, setOpened] = useState<{ file: File | null; savedWork: boolean }>({ file: null, savedWork: false });
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [announcement, setAnnouncement] = useState('');
@@ -83,6 +82,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
   const editing = status === 'editing';
   useHistoryShortcuts(editing ? undo : undefined, editing ? redo : undefined);
 
+  const edited = marks.state.documentRevision !== (marks.state.draftBaselineRevision ?? marks.state.documentRevision);
   const session = useEditorFileSession<EditorElement>({
     tool: 'highlight-pdf',
     file,
@@ -101,7 +101,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
       marks.dispatch({ type: 'LOAD_DOCUMENT', payload: { elements: preset.elements, actionHistory: preset.actionHistory, pageTurns: preset.pageTurns } });
       zoom.reset();
       markerMemory.restore(preset.details);
-      setFile(selected);
+      setOpened({ file: selected, savedWork: !!preset.saved });
     },
     onDocument: (doc, isCurrent) => {
       if (isCurrent()) setPdfDocument(doc);
@@ -111,7 +111,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
       actionHistory: marks.state.actionHistory,
       pageTurns: marks.pageTurns,
       details: markerMemory.details,
-      isDirty: marks.state.documentRevision !== (marks.state.draftBaselineRevision ?? marks.state.documentRevision) || markerMemory.changed,
+      isDirty: edited || markerMemory.changed,
       isElement: isEditorElement,
     },
   });
@@ -132,7 +132,9 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
     });
   };
 
-  const scanOffer = useOpenScanOffer(pdfDocument, { file, bytes: () => session.fileBytesRef.current, hasMarks: marks.state.elements.length > 0, onOffer: (verdict) => setAnnouncement(t.scanOffer[verdict].title) });
+  const { pageLimit, offer, checked } = usePageOneOffer({
+    pdfDocument, file, bytes: () => session.fileBytesRef.current, pages: numPages, opening: status === 'loading', savedWork, edited, hasMarks: marks.state.elements.length > 0, setAnnouncement, t,
+  });
 
   return (
     <BasePdfTool
@@ -146,7 +148,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
       owns={{ shell: true }}
       shellMessages={shellMessages}
     >
-      <div className="sr-only" role="status" aria-live="polite" data-scan-check={scanOffer.checked ?? undefined}>{announcement}</div>
+      <div className="sr-only" role="status" aria-live="polite" data-scan-check={checked ?? undefined}>{announcement}</div>
 
       {needsUnlock && (
         <NeedsUnlock kind={needsUnlock} file={file} bytes={session.fileBytesRef.current} from="highlight-pdf" toolName="Highlight PDF" verb="highlight" messages={t.needsUnlock[needsUnlock]} />
@@ -154,11 +156,11 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
 
       {!needsUnlock && status === 'editing' && pdfDocument && (
         <HighlightWorkspace
-          stillOpenLine={session.stillOpenLine} pdfDocument={pdfDocument} numPages={numPages} fileName={file ? parts.fileName : ''} zoom={zoom}
+          stillOpenLine={session.stillOpenLine} pdfDocument={pdfDocument} numPages={numPages} pageLimit={pageLimit} fileSize={file?.size} fileName={file ? parts.fileName : ''} zoom={zoom}
           marks={marks} undo={undo} redo={redo} comments={comments} dispatch={room.dispatch} setAnnouncement={setAnnouncement} onDownload={handleDownload} downloadFailed={downloadFailed} downloadFailure={downloadFailure} doneName={done.name} onCloseDone={done.close} drive={drive} shareProps={shareProps}
           workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen} fullscreenSeen={fullscreenSeen}
           onToggleFullscreen={toggleFullscreen}
-          offer={scanOffer.verdict && <ScanOffer verdict={scanOffer.verdict} busy={scanOffer.busy} failed={scanOffer.failed} onStraighten={scanOffer.straighten} onKeepAsIs={scanOffer.keepAsIs} />}
+          offer={offer}
         />
       )}
 

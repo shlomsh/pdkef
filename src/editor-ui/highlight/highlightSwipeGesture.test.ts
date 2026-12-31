@@ -40,8 +40,8 @@ function pageReader() {
 }
 
 function setup(isMouse = true, direction?: 'ltr' | 'rtl', reader?: SwipeReaderOption, getContext: () => unknown = () => ({ getImageData }), paintDraft?: (node: HTMLElement, geometry: unknown) => void, directionAt?: (point: { x: number; y: number }) => 'ltr' | 'rtl') {
-  const canvas = { width: W, height: H, getContext };
-  const container = { parentElement: { querySelector: () => canvas } } as unknown as HTMLElement;
+  const canvas = { width: W, height: H, closest: () => null, getContext };
+  const container = { parentElement: { querySelectorAll: () => [canvas] } } as unknown as HTMLElement;
   const node = document.createElement('div');
   const draft = document.createElement('div');
   draft.setAttribute('data-highlight-draft', '');

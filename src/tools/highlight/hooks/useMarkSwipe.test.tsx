@@ -23,6 +23,8 @@ let textDirection: 'ltr' | 'rtl' | undefined;
 let fallbackDirection: 'ltr' | 'rtl' = 'ltr';
 // The page canvas a touch press sits beside (its workspace's child); none: nothing to read.
 let pageCanvas: HTMLCanvasElement | undefined;
+// The soft copy of a page, in the DOM before the page's own canvas; none: the page has no copy.
+let pageCopy: HTMLCanvasElement | undefined;
 // A 300 x 400 px page, white; with `text` a line of two words under the press (page 10%, 10%, which is pixel 30, 40).
 const pageWith = (text: boolean) => {
   const canvas = document.createElement('canvas');
@@ -69,6 +71,12 @@ function pressTouch(x = 100, y = 100) {
   workspace.scrollLeft = 50;
   const target = document.createElement('div');
   workspace.append(target);
+  if (pageCopy) {
+    const copy = document.createElement('div');
+    copy.setAttribute('data-page-copy', '');
+    copy.append(pageCopy);
+    workspace.append(copy);
+  }
   if (pageCanvas) workspace.append(pageCanvas);
   handler({ button: 0, pointerType: 'touch', clientX: x, clientY: y, target, currentTarget: target } as unknown as PointerEvent);
   return workspace;
@@ -80,6 +88,7 @@ afterEach(() => {
   // a swipe still going when its test ends would carry its release into the next test
   window.dispatchEvent(new MouseEvent('mouseup')); window.dispatchEvent(new Event('touchend'));
   pageCanvas = undefined;
+  pageCopy = undefined;
   pageGeometry = undefined;
   textDirection = undefined;
   fallbackDirection = 'ltr';
@@ -405,6 +414,38 @@ describe('useMarkSwipe off the text', () => {
     // Over the page's own canvas, at the page's own height and the direction at the press.
     expect(createSwipeReader).toHaveBeenCalledWith(pageCanvas, 500, 'rtl');
     expect(vi.mocked(startHighlightSwipe).mock.calls.at(-1)![0].reader).toBe(vi.mocked(createSwipeReader).mock.results[0].value);
+  });
+
+  it('a page still being drawn under its soft copy lays nothing', () => {
+    pageCopy = pageWith(true);
+    onTheText();
+    mount(); pressTouch();
+    expect(touch('touchmove', [finger(130, 100)])).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('a page that is only a soft copy lays nothing and leaves the scroll to the browser', () => {
+    pageCopy = pageWith(true);
+    mount(); const workspace = pressTouch();
+    expect(touch('touchmove', [finger(130, 100)])).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
+    expect(workspace.scrollLeft).toBe(50);
+  });
+
+  it('a mouse swipe on a page that is only a soft copy lays nothing', () => {
+    pageCopy = pageWith(true);
+    mount();
+    const wrapper = document.createElement('div');
+    const copy = document.createElement('div');
+    copy.setAttribute('data-page-copy', '');
+    copy.append(pageCopy);
+    const target = document.createElement('div');
+    wrapper.append(copy, target);
+    handler({ button: 0, pointerType: 'mouse', clientX: 100, clientY: 100, target, currentTarget: target } as unknown as PointerEvent);
+    move(150, 100);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
   });
 
   it('a mouse press never asks for a reader', () => {

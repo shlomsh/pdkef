@@ -17,6 +17,7 @@ import type { Band, ReadingDirection } from '#lib/pageLayout/bands.ts';
 import { createSwipeReader, paintHighlightDraft } from '#lib/pageLayout/swipeReader.ts';
 import { highlightGeometry } from '#lib/pageLayout/swipe.ts';
 import { pinBox } from '#editor/comments/pinBox.ts';
+import { drawnPageCanvas } from '../drawnPageCanvas.ts';
 import type { ElementAction } from '../elementActions.ts';
 
 type PointerPercent = (event: MouseEvent | TouchEvent, container: HTMLElement, geometry?: PageGeometry) => { x: number; y: number };
@@ -50,7 +51,7 @@ interface CommentGestureTarget {
 export function startCommentGesture(deps: CommentGestureDeps, target: CommentGestureTarget): void {
   const { dispatch, getPointerPercent, gestureCancelRef, setAnnouncement, messages: t, pageGeometry, direction, isMouse } = deps;
   const { container, id, start, getElementNode } = target;
-  const canvas = container.parentElement?.querySelector<HTMLCanvasElement>('canvas') ?? null;
+  const canvas = drawnPageCanvas(container.parentElement);
   const reader = createSwipeReader(canvas, pageGeometry?.height || PAGE_HEIGHT_DEFAULT_PTS, direction);
   const rect = container.getBoundingClientRect();
   const page = { width: pageGeometry?.width || PAGE_WIDTH_DEFAULT_PTS, height: pageGeometry?.height || PAGE_HEIGHT_DEFAULT_PTS };

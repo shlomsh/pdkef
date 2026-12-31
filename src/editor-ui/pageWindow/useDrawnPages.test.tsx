@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { onReportedError } from '#lib/telemetry/errorReport.ts';
-import { isDeviceTrouble } from '../lib/pageLimit.ts';
+import { isDeviceTrouble } from './pageLimit.ts';
 import useDrawnPages, { type DrawnPages } from './useDrawnPages.ts';
 
 // Which pages are drawn is pageBudget.test.ts and RedactPages.browser.test.tsx. This is the watch for drawing that stops.
@@ -17,7 +17,7 @@ describe('drawing that stops', () => {
   let stop: () => void;
 
   function Probe({ file = pdfDocument, limit = 1024 ** 3 }: { file?: PDFDocumentProxy; limit?: number }) {
-    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], sizesRead, pageWrapperRefs, limit });
+    drawing = useDrawnPages({ tool: 'redact', pdfDocument: file, numPages: 3, pageSizes: [], sizesRead, pageWrapperRefs, limit });
     return null;
   }
   const show = (file?: PDFDocumentProxy, limit?: number) => act(() => render(<Probe file={file} limit={limit} />, host));
@@ -113,5 +113,98 @@ describe('drawing that stops', () => {
     pass(120_000);
     expect(heard).toEqual([]);
     expect(drawing.softer.size, 'a page its own file spoils is not tried again').toBe(0);
+  });
+
+  it('says a page is painted only once its drawing is done', () => {
+    show();
+    expect(drawing.isPainted(0)).toBe(false);
+    act(() => drawing.handlePainted(0));
+    expect(drawing.isPainted(0)).toBe(true);
+    act(() => drawing.handleReleased(0));
+    expect(drawing.isPainted(0)).toBe(false);
+  });
+});
+
+describe('pages of different widths', () => {
+  const host = document.createElement('div');
+  const pdfDocument = {} as PDFDocumentProxy;
+  const pageWrapperRefs = { current: [host] as (HTMLElement | null)[] };
+  const sizesRead = { current: 8 };
+  const pageSizes = Array.from({ length: 8 }, () => ({ width: 100, height: 100 }));
+  // At dpr 1 a narrow page costs well under a megabyte and a wide one several, so only a wide page breaks this limit.
+  const limit = 6 * 1024 ** 2;
+  let drawing: DrawnPages;
+
+  function Probe({ widths }: { widths: number[] }) {
+    drawing = useDrawnPages({ tool: 'highlight', pdfDocument, numPages: 8, pageSizes, sizesRead, pageWrapperRefs, limit, widths });
+    return null;
+  }
+  const show = (widths: number[]) => act(() => render(<Probe widths={widths} />, host));
+  const narrow = Array.from({ length: 8 }, () => 100);
+
+  beforeEach(() => {
+    class Observer { observe() {} disconnect() {} }
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no IntersectionObserver; the real one is RedactPages.browser.test.tsx.
+    vi.stubGlobal('IntersectionObserver', Observer);
+  });
+  afterEach(() => {
+    act(() => render(null, host));
+    vi.unstubAllGlobals();
+  });
+
+  it('costs each page at its own width, with no page measured on screen', () => {
+    show(narrow);
+    expect(drawing.drawn.size).toBe(8);
+    show(narrow.map((width, index) => (index === 7 ? 1000 : width)));
+    expect([...drawing.drawn]).toEqual([0, 1, 2]);
+  });
+
+  it('gives each page the shape of a drawing at its own width', () => {
+    show(narrow.map((width, index) => (index === 1 ? 333 : width)));
+    expect(drawing.shapeOf(0)).not.toBe(drawing.shapeOf(1));
+  });
+
+  it('costs nothing until every page has a width', () => {
+    show(narrow.map((width, index) => (index === 7 ? 0 : width)));
+    expect([...drawing.drawn]).toEqual([0, 1, 2]);
+    expect(drawing.shapeOf(7)).toBe('100 / 100');
+  });
+});
+
+describe('a page under the pointer', () => {
+  const host = document.createElement('div');
+  const wrappers = Array.from({ length: 30 }, () => document.createElement('div'));
+  const file = {} as PDFDocumentProxy;
+  const sizes = wrappers.map(() => ({ width: 600, height: 800 }));
+  const widths = wrappers.map(() => 600);
+  let drawing: DrawnPages;
+  let scrollTo: (index: number) => void = () => {};
+  function Probe() {
+    drawing = useDrawnPages({ tool: 'highlight', pdfDocument: file, numPages: 30, pageSizes: sizes, sizesRead: { current: 30 }, pageWrapperRefs: { current: wrappers }, limit: 1, widths });
+    return null;
+  }
+  beforeEach(() => {
+    let shown = 0;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no IntersectionObserver.
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private tell: (entries: object[]) => void) {
+        scrollTo = (index) => act(() => { this.tell([{ target: wrappers[shown], isIntersecting: false }, { target: wrappers[index], isIntersecting: true }]); shown = index; });
+      }
+      observe() {}
+      disconnect() {}
+    });
+    act(() => render(<Probe />, host));
+  });
+  afterEach(() => { act(() => render(null, host)); vi.unstubAllGlobals(); });
+
+  it('stays drawn while the press lasts, however far the scroll goes, and is let go after it', () => {
+    scrollTo(0);
+    act(() => drawing.handlePainted(0));
+    drawing.hold(0);
+    scrollTo(20);
+    expect(drawing.drawn.has(0)).toBe(true);
+    window.dispatchEvent(new Event('pointerup'));
+    scrollTo(21);
+    expect(drawing.drawn.has(0)).toBe(false);
   });
 });

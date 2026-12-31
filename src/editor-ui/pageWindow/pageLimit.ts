@@ -12,7 +12,16 @@ export const LOWEST_LIMIT_BYTES = 128 * 1024 ** 2;
 /** Trouble may come from something else running that day, so after this long without any, the device starts fresh. */
 const REMEMBERED_MS = 28 * 24 * 60 * 60 * 1000;
 
-const KEY = 'pdf-toolkit:redact-page-limit:v1';
+/** The tools that keep a window of drawn pages. Each remembers its own limit. */
+export type PageWindowTool = 'redact' | 'highlight';
+
+/** The tool as the names of its errors start. */
+export const ERROR_PREFIX = { redact: 'Redact', highlight: 'Highlight' } as const satisfies Record<PageWindowTool, string>;
+
+/** The report area each tool's errors are told under. */
+export const REPORT_AREA = { redact: 'redact', highlight: 'pdf_render' } as const satisfies Record<PageWindowTool, string>;
+
+const keyOf = (tool: PageWindowTool) => `pdf-toolkit:${tool}-page-limit:v1`;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -23,10 +32,10 @@ const browserStore: Store = {
 };
 
 /** `handheld`: a phone or tablet, which starts lower where the browser does not say its memory. */
-export function readPageLimit(memoryGb: number | undefined, store: Store = browserStore, now = Date.now(), handheld = false): number {
+export function readPageLimit(tool: PageWindowTool, memoryGb: number | undefined, store: Store = browserStore, now = Date.now(), handheld = false): number {
   const start = drawnPagesBudget(memoryGb, handheld);
   try {
-    const { limit, at } = JSON.parse(store.getItem(KEY) ?? '{}') ?? {};
+    const { limit, at } = JSON.parse(store.getItem(keyOf(tool)) ?? '{}') ?? {};
     const learned = typeof limit === 'number' && limit > 0 && typeof at === 'number' && now - at < REMEMBERED_MS;
     return learned ? Math.min(start, limit) : start;
   } catch {
@@ -36,23 +45,24 @@ export function readPageLimit(memoryGb: number | undefined, store: Store = brows
 }
 
 /** Halves the limit and remembers it. Returns the new one. */
-export function lowerPageLimit(memoryGb: number | undefined, { store = browserStore, now = Date.now(), handheld = false, current = readPageLimit(memoryGb, store, now, handheld) }: {
+export function lowerPageLimit(memoryGb: number | undefined, { tool, store = browserStore, now = Date.now(), handheld = false, current = readPageLimit(tool, memoryGb, store, now, handheld) }: {
+  tool: PageWindowTool;
   store?: Store;
   now?: number;
   handheld?: boolean;
   /** The limit in use, where storage could not keep it. */
   current?: number;
-} = {}): number {
+}): number {
   const limit = Math.min(current, Math.max(LOWEST_LIMIT_BYTES, current / 2));
   try {
-    store.setItem(KEY, JSON.stringify({ limit, at: now }));
+    store.setItem(keyOf(tool), JSON.stringify({ limit, at: now }));
   } catch {
     // expected: blocked or full storage, so it holds for this visit only
   }
   return limit;
 }
 
-const STALLED = new Set(['PageCanvasRefused', 'RedactPagesStalled', 'RedactExportStalled', 'DraftStoreTransactionStalled']);
+const STALLED = new Set(['PageCanvasRefused', 'RedactPagesStalled', 'HighlightPagesStalled', 'RedactExportStalled', 'DraftStoreTransactionStalled']);
 
 /** Whether a failure says the device is short of room or could not keep up, and not that the file or the connection is at fault. */
 export function isDeviceTrouble(error: unknown): boolean {

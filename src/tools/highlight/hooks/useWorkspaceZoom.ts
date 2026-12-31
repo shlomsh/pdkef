@@ -180,7 +180,7 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
     pendingCentre.current = true;
   }, []);
 
-  return { setting, zoom, chrome, notesPx, pages, board, apply, step, actual, makeRoom, reset };
+  return { setting, zoom, chrome, notesPx, pages, sizes, board, apply, step, actual, makeRoom, reset };
 }
 
 export type WorkspaceZoom = ReturnType<typeof useWorkspaceZoom>;

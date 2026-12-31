@@ -29,6 +29,14 @@ let sized = false;
 
 import HighlightPage from './HighlightPage.tsx';
 
+const hold = vi.fn();
+const drawnPages = (pages: number[], painted = pages): Parameters<typeof HighlightPage>[0]['drawing'] => ({
+  isPainted: (index) => painted.includes(index), hold,
+  drawn: new Set(pages), softer: new Set(), shapeOf: () => '600 / 800', copyPixels: 1000,
+  handlePainted: () => {}, handleReleased: () => {}, handlePaintFailed: () => {},
+});
+const ALL_DRAWN = drawnPages([0]);
+
 const mark: HighlightElement = {
   id: 'h1', type: 'highlight', pageIndex: 0, left: 10, top: 20, width: 30, height: 4,
   color: '#FFF34D', bands: [{ left: 0, top: 0, width: 100, height: 100 }],
@@ -47,7 +55,7 @@ const rearm = vi.fn();
 function mount(elements: EditorElement[], marker = DEFAULT_MARKER, armed?: boolean, extra: { chrome?: number; onRemoved?: (at: { x: number; y: number }) => void; pickedId?: string | null; openMarks?: { openId: string | null; hoverId: string | null }; onPickMark?: (id: string) => void; onComment?: (mark: HighlightElement) => void; rail?: preact.ComponentChildren; pageTurns?: Record<number, 1 | 2 | 3> } = {}) {
   act(() => render(
     <HighlightPage
-      pdfDocument={sized ? sizedDocument : null} pageIndex={0} widthPx={600} elements={elements} marker={marker} armed={armed} {...extra}
+      drawing={ALL_DRAWN} pdfDocument={sized ? sizedDocument : null} pageIndex={0} widthPx={600} elements={elements} marker={marker} armed={armed} {...extra}
       dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
     />,
     container,
@@ -190,12 +198,45 @@ describe('HighlightPage chrome scale', () => {
   });
 });
 
+describe('HighlightPage out of the page window', () => {
+  it('keeps its place and its marks, holds no canvas, and a press on it starts no swipe', () => {
+    act(() => render(
+      <HighlightPage
+        drawing={drawnPages([])} pdfDocument={sizedDocument} pageIndex={0} widthPx={600} elements={[mark]} marker={DEFAULT_MARKER}
+        dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
+      />,
+      container,
+    ));
+    expect(container.querySelector('canvas')).toBeNull();
+    expect(container.querySelector('[data-element-id="h1"]')).not.toBeNull();
+    expect(container.querySelector<HTMLElement>('[style*="aspect-ratio"]')?.style.aspectRatio).toBe('600 / 800');
+    press(container.querySelector<HTMLElement>('[data-page-overlay]')!, { pointerType: 'mouse' });
+    expect(startHighlightSwipe).not.toHaveBeenCalled();
+  });
+});
+
+describe('HighlightPage while its page is being drawn', () => {
+  it.each([['starts no swipe before the page is painted', [], 0], ['swipes, and holds the page, once it is painted', [0], 1]] as const)('%s', (_name, painted, swipes) => {
+    hold.mockClear();
+    act(() => render(
+      <HighlightPage
+        drawing={drawnPages([0], [...painted])} pdfDocument={null} pageIndex={0} widthPx={600} elements={[]} marker={DEFAULT_MARKER}
+        dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
+      />,
+      container,
+    ));
+    press(container.querySelector<HTMLElement>('[data-page-overlay]')!, { pointerType: 'mouse' });
+    expect(startHighlightSwipe).toHaveBeenCalledTimes(swipes);
+    expect(hold).toHaveBeenCalledTimes(swipes);
+  });
+});
+
 describe('HighlightPage swipe direction', () => {
   const swipeDirection = async (strings: string[]) => {
     await act(async () => {
       render(
         <HighlightPage
-          pdfDocument={textPage(strings)} pageIndex={0} widthPx={600} elements={[]} marker={DEFAULT_MARKER}
+          drawing={ALL_DRAWN} pdfDocument={textPage(strings)} pageIndex={0} widthPx={600} elements={[]} marker={DEFAULT_MARKER}
           dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
         />,
         container,
@@ -510,7 +551,7 @@ describe('HighlightPage click marks on a digital page (R10 to R12)', () => {
   let doc: ReturnType<typeof textPage>;
   const renderPage = (elements: EditorElement[], marker = DEFAULT_MARKER, armed?: boolean) => act(() => render(
     <HighlightPage
-      pdfDocument={doc} pageIndex={0} widthPx={200} elements={elements} marker={marker} armed={armed}
+      drawing={ALL_DRAWN} pdfDocument={doc} pageIndex={0} widthPx={200} elements={elements} marker={marker} armed={armed}
       dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
     />,
     container,
@@ -600,7 +641,7 @@ describe('HighlightPage sweep (R13)', () => {
     const doc = textPage(strings);
     const draw = (elements: EditorElement[]) => act(() => render(
       <HighlightPage
-        pdfDocument={doc} pageIndex={0} widthPx={200} elements={elements} marker={DEFAULT_MARKER}
+        drawing={ALL_DRAWN} pdfDocument={doc} pageIndex={0} widthPx={200} elements={elements} marker={DEFAULT_MARKER}
         dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
       />,
       container,
@@ -638,7 +679,7 @@ describe('HighlightPage sweep (R13)', () => {
     const laid = await laidByDoubleClick(['hello world']);
     act(() => render(
       <HighlightPage
-        pdfDocument={null} pageIndex={0} widthPx={300} elements={[laid]} marker={DEFAULT_MARKER}
+        drawing={ALL_DRAWN} pdfDocument={null} pageIndex={0} widthPx={300} elements={[laid]} marker={DEFAULT_MARKER}
         dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
       />,
       container,
@@ -683,7 +724,7 @@ describe('HighlightPage click marks on a scan (R10)', () => {
   function mountScan(doc: PDFDocumentProxy, elements: EditorElement[] = []) {
     act(() => render(
       <HighlightPage
-        pdfDocument={doc} pageIndex={0} widthPx={600} elements={elements} marker={DEFAULT_MARKER}
+        drawing={ALL_DRAWN} pdfDocument={doc} pageIndex={0} widthPx={600} elements={elements} marker={DEFAULT_MARKER}
         dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
       />,
       container,
@@ -762,7 +803,7 @@ describe('HighlightPage click marks on a scan (R10)', () => {
       const marks = useHighlightMarks();
       return (
         <HighlightPage
-          pdfDocument={doc} pageIndex={0} widthPx={600} elements={marks.state.elements} marker={DEFAULT_MARKER}
+          drawing={ALL_DRAWN} pdfDocument={doc} pageIndex={0} widthPx={600} elements={marks.state.elements} marker={DEFAULT_MARKER}
           dispatch={(action) => { dispatch(action); marks.dispatch(action); }} logAction={marks.logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
         />
       );
@@ -816,7 +857,7 @@ describe('HighlightPage touch swipe, armed', () => {
       expect(container.querySelector('[data-comment-marker]')).toBeNull();
       act(() => render(
         <HighlightPage
-          pdfDocument={null} pageIndex={0} widthPx={600} elements={[mark, savedComment]} marker={DEFAULT_MARKER} rail={<div data-testid="rail" />}
+          drawing={ALL_DRAWN} pdfDocument={null} pageIndex={0} widthPx={600} elements={[mark, savedComment]} marker={DEFAULT_MARKER} rail={<div data-testid="rail" />}
           dispatch={dispatch} logAction={logAction} rearm={rearm} setAnnouncement={() => {}} cardRef={() => {}} onRotate={() => {}} onClear={() => {}}
         />,
         container,

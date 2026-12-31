@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { drawnPageCanvas } from '#editor-ui/drawnPageCanvas.ts';
 import type { ElementAction } from '#editor-ui/elementActions.ts';
 import { captureAddedElement, type HistoryLogger } from '#editor/model/actionHistory.ts';
 import type { EditorElement, HighlightElement } from '#editor/model/editorModel.ts';
@@ -50,7 +51,7 @@ function digitalBoxes(runs: PageTextRun[], unit: ClickUnit, pt: Point): Box[] | 
 /** The band of the word or line under pt on a scan, read from the displayed canvas once. */
 function scanBoxes(overlay: HTMLElement, unit: ClickUnit, pt: Point, geometry: PageGeometry | undefined): Box[] | null {
   if (unit === 'sentence') return null;
-  const canvas = overlay.parentElement?.querySelector<HTMLCanvasElement>('canvas') ?? null;
+  const canvas = drawnPageCanvas(overlay.parentElement);
   const band = readScanUnit(canvas, pt, unit, geometry?.height || PAGE_HEIGHT_DEFAULT_PTS);
   return band ? [band] : null;
 }

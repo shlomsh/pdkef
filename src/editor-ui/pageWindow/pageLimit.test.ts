@@ -14,47 +14,55 @@ const blocked = { getItem: () => { throw new DOMException('no', 'SecurityError')
 
 describe('the limit a device starts with and learns', () => {
   it('starts from the device: less memory, less room, and never above 1 GB', () => {
-    expect(readPageLimit(2, memoryStore())).toBe(256 * MB);
-    expect(readPageLimit(64, memoryStore())).toBe(GB);
-    expect(readPageLimit(undefined, memoryStore())).toBe(GB);
-    expect(readPageLimit(undefined, memoryStore(), Date.now(), true), 'a phone or tablet').toBe(512 * MB);
+    expect(readPageLimit('redact', 2, memoryStore())).toBe(256 * MB);
+    expect(readPageLimit('redact', 64, memoryStore())).toBe(GB);
+    expect(readPageLimit('redact', undefined, memoryStore())).toBe(GB);
+    expect(readPageLimit('redact', undefined, memoryStore(), Date.now(), true), 'a phone or tablet').toBe(512 * MB);
   });
 
   it('halves at a sign of trouble, and a later visit starts from there', () => {
     const store = memoryStore();
-    expect(lowerPageLimit(8, { store })).toBe(512 * MB);
-    expect(readPageLimit(8, store)).toBe(512 * MB);
-    expect(lowerPageLimit(8, { store })).toBe(256 * MB);
-    expect(readPageLimit(8, store)).toBe(256 * MB);
+    expect(lowerPageLimit(8, { tool: 'redact', store })).toBe(512 * MB);
+    expect(readPageLimit('redact', 8, store)).toBe(512 * MB);
+    expect(lowerPageLimit(8, { tool: 'redact', store })).toBe(256 * MB);
+    expect(readPageLimit('redact', 8, store)).toBe(256 * MB);
   });
 
   it('stops at the lowest limit, and never goes above what the device starts with', () => {
     const store = memoryStore();
-    for (let i = 0; i < 10; i += 1) lowerPageLimit(8, { store });
-    expect(readPageLimit(8, store)).toBe(LOWEST_LIMIT_BYTES);
-    expect(lowerPageLimit(0.5, { store: memoryStore() }), 'a device that starts lower than that stays where it is').toBe(64 * MB);
-    expect(readPageLimit(0.5, store)).toBe(64 * MB);
+    for (let i = 0; i < 10; i += 1) lowerPageLimit(8, { tool: 'redact', store });
+    expect(readPageLimit('redact', 8, store)).toBe(LOWEST_LIMIT_BYTES);
+    expect(lowerPageLimit(0.5, { tool: 'redact', store: memoryStore() }), 'a device that starts lower than that stays where it is').toBe(64 * MB);
+    expect(readPageLimit('redact', 0.5, store)).toBe(64 * MB);
   });
 
   it('starts over four weeks after the last trouble', () => {
     const store = memoryStore();
-    lowerPageLimit(8, { store, now: 0 });
-    expect(readPageLimit(8, store, 27 * DAY)).toBe(512 * MB);
-    expect(readPageLimit(8, store, 29 * DAY)).toBe(GB);
-    expect(lowerPageLimit(8, { store, now: 29 * DAY }), 'and halves from the start again').toBe(512 * MB);
+    lowerPageLimit(8, { tool: 'redact', store, now: 0 });
+    expect(readPageLimit('redact', 8, store, 27 * DAY)).toBe(512 * MB);
+    expect(readPageLimit('redact', 8, store, 29 * DAY)).toBe(GB);
+    expect(lowerPageLimit(8, { tool: 'redact', store, now: 29 * DAY }), 'and halves from the start again').toBe(512 * MB);
   });
 
   it('keeps the limit and its day, and nothing about the document', () => {
     const store = memoryStore();
-    lowerPageLimit(8, { store, now: 5 });
+    lowerPageLimit(8, { tool: 'redact', store, now: 5 });
     expect([...store.all.values()].map((value) => JSON.parse(value))).toEqual([{ limit: 512 * MB, at: 5 }]);
   });
 
+  it('remembers each tool apart, Redact under the key it always had', () => {
+    const store = memoryStore();
+    lowerPageLimit(8, { tool: 'redact', store });
+    expect(readPageLimit('highlight', 8, store)).toBe(GB);
+    lowerPageLimit(8, { tool: 'highlight', store });
+    expect([...store.all.keys()]).toEqual(['pdf-toolkit:redact-page-limit:v1', 'pdf-toolkit:highlight-page-limit:v1']);
+  });
+
   it('falls back to the starting limit when storage is blocked or holds something else', () => {
-    expect(readPageLimit(8, blocked)).toBe(GB);
-    expect(lowerPageLimit(8, { store: blocked }), 'still lower for this visit').toBe(512 * MB);
+    expect(readPageLimit('redact', 8, blocked)).toBe(GB);
+    expect(lowerPageLimit(8, { tool: 'redact', store: blocked }), 'still lower for this visit').toBe(512 * MB);
     for (const value of ['', 'null', '{"limit":"1"}', '{"limit":-5,"at":0}', '7']) {
-      expect(readPageLimit(8, { getItem: () => value, setItem: () => {} }, 0)).toBe(GB);
+      expect(readPageLimit('redact', 8, { getItem: () => value, setItem: () => {} }, 0)).toBe(GB);
     }
   });
 });
@@ -68,6 +76,7 @@ describe('isDeviceTrouble', () => {
     ['the same inside an error of ours', new Wrapped(new RangeError('Out of memory'))],
     ['a canvas the browser would not give', named('PageCanvasRefused')],
     ['pages that stopped drawing', named('RedactPagesStalled')],
+    ['highlight pages that stopped drawing', named('HighlightPagesStalled')],
     ['a download that stopped moving', named('RedactExportStalled')],
     ['a save that stopped moving', named('DraftStoreTransactionStalled')],
     ['an open that stalled on the file itself', named('PdfOpenTimedOut', { received: true })],

@@ -8,7 +8,7 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages } from '../hooks/useRedactPages.ts';
-import type { DrawnPages } from '../hooks/useDrawnPages.ts';
+import type { DrawnPages } from '#editor-ui/pageWindow/useDrawnPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import styles from '../PdfRedactTool.module.css';
@@ -17,7 +17,8 @@ import DeletableObjectOverlay from './DeletableObjectOverlay.tsx';
 import DeletedPlaces from './DeletedPlaces.tsx';
 import DeleteLift from './DeleteLift.tsx';
 import DeleteMarquee from './DeleteMarquee.tsx';
-import PagePaper from './PagePaper.tsx';
+import PagePaper from '#editor-ui/pageWindow/PagePaper.tsx';
+import { notePageDrawn } from '../lib/pageClock.ts';
 import FindHighlights from './FindHighlights.tsx';
 import BrushLayer from './BrushLayer.tsx';
 import { PlaceMark } from './PlacesNote.tsx';
@@ -76,6 +77,7 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
       >
         <PagePaper
           index={i} shape={drawing.shapeOf(i)} pdfDocument={pdfDocument} look={pageLook} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
+          onDrawn={notePageDrawn}
           onPainted={(index) => { drawing.handlePainted(index); pages.handlePagePainted(index); }}
           onReleased={(index) => { drawing.handleReleased(index); pages.handlePageReleased(index); }}
         >
