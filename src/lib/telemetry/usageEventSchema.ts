@@ -130,11 +130,9 @@ export type StayBand = (typeof STAY_BANDS)[number];
  * What drawing pages ahead of Download cost the device for this file (PDK-301), left out when nothing was: `ahead_drawn`, pages drawn
  * ahead, `ahead_ms`, the time it took, and `kept_size`, the most room the pictures of pages took at once. As bands; Redact only.
  */
-const WORK_BANDS = ['le250ms', 'le1s', 'le2.5s', 'le4s', 'le10s', 'le30s', 'le60s', 'gt60s'] as const;
-export type WorkBand = (typeof WORK_BANDS)[number];
 export interface WorkAhead {
   ahead_drawn?: PageBand;
-  ahead_ms?: WorkBand;
+  ahead_ms?: StayBand;
   kept_size?: OpenSize;
 }
 /** What `tool_left` says beside the tool. */
@@ -278,7 +276,16 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', 'ahead_drawn', 'ahead_ms', 'kept_size', ...WHY_KEYS] as const;
+/** Only `tool_left` has these. */
+const LEFT_KEYS = ['reached', 'marks', 'kind', 'stay', 'ahead_drawn', 'ahead_ms', 'kept_size'] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', ...LEFT_KEYS, ...WHY_KEYS] as const;
+/** The list each of these must be on, wherever it is allowed. */
+const LISTS: { [Key in (typeof OPTIONAL_KEYS)[number]]?: readonly string[] } = {
+  size: OPEN_SIZES, pages: PAGE_BANDS, memory: MEMORY_BANDS, nav: NAVIGATION_TYPES, source: FILE_SOURCES, visit: VISITS, since: SINCES,
+  tools: TOOL_COUNTS, firsttool: ANALYTICS_TOOLS, net: COUNT_BUCKETS, local: COUNT_BUCKETS, lcp: TIME_BUCKETS, ready: TIME_BUCKETS, ms: TIME_BUCKETS,
+  result: CHECK_RESULTS, answer: HOLD_ANSWERS, place: VIDEO_PLACES, reached: LEFT_STEPS, marks: MARK_BANDS, kind: MARK_KINDS, stay: STAY_BANDS,
+  ahead_drawn: PAGE_BANDS, ahead_ms: STAY_BANDS, kept_size: OPEN_SIZES,
+};
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -293,26 +300,22 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (!exactKeys(properties, ['tool', ...present])) return null;
   const p = properties as Record<string, unknown>;
   const on = (key: (typeof OPTIONAL_KEYS)[number]) => present.includes(key);
+  if (present.some((key) => LISTS[key] && !has(LISTS[key], p[key]))) return null;
   const worker = name === 'worker_downloads';
   if (!has(ANALYTICS_TOOLS, p.tool) && !((name === 'tool_page_viewed' || worker) && has(VIEW_ONLY_PAGES, p.tool))) return null;
   const fileSize = name === FILE_SIZE_EVENT;
   if (fileSize ? !on('size') || !on('pages') : on('size') || on('pages') || on('memory')) return null;
-  if (on('size') && !has(OPEN_SIZES, p.size)) return null;
-  if (on('pages') && !has(PAGE_BANDS, p.pages)) return null;
-  if (on('memory') && !has(MEMORY_BANDS, p.memory)) return null;
   const checked = name === CHECK_RESULT_EVENT;
   const answered = name === HOLD_ANSWER_EVENT;
   const why = WHY_KEYS.filter(on);
-  if (name === VIDEO_PLAYED_EVENT ? !has(VIDEO_PLACES, p.place) : on('place')) return null;
+  if ((name === VIDEO_PLAYED_EVENT) !== on('place')) return null;
   if (name === LEFT_EVENT) {
-    if (p.tool !== 'redact' || !has(LEFT_STEPS, p.reached) || !has(MARK_BANDS, p.marks) || !has(STAY_BANDS, p.stay)) return null;
+    if (p.tool !== 'redact' || !on('reached') || !on('marks') || !on('stay')) return null;
     // Marks on the file always have a kind, and none never do.
-    if (p.marks === '0' ? on('kind') : !has(MARK_KINDS, p.kind)) return null;
-    if (on('ahead_drawn') !== on('ahead_ms') || (on('ahead_drawn') && !(has(PAGE_BANDS, p.ahead_drawn) && has(WORK_BANDS, p.ahead_ms)))) return null;
-    if (on('kept_size') && !has(OPEN_SIZES, p.kept_size)) return null;
-  } else if (on('reached') || on('marks') || on('kind') || on('stay') || on('ahead_drawn') || on('ahead_ms') || on('kept_size')) return null;
-  if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
-  if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
+    if ((p.marks === '0') === on('kind')) return null;
+    if (on('ahead_drawn') !== on('ahead_ms')) return null;
+  } else if (LEFT_KEYS.some(on)) return null;
+  if (checked !== on('result') || answered !== on('answer')) return null;
   // A held copy always has a reason, and nothing else ever does.
   if ((answered || (checked && p.result === 'held')) !== why.length > 0 || why.some((key) => p[key] !== true)) return null;
   const counted = DOWNLOAD_KINDS.filter(on);
@@ -321,21 +324,16 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (counted.some((kind) => !has(DOWNLOAD_BUCKETS, p[kind])) || (on('unmeasured') && p.unmeasured !== true)) return null;
   if (on('build') && (typeof p.build !== 'string' || !BUILD.test(p.build))) return null;
   if (on('first') && p.first !== true) return null;
-  if (on('nav') && (!on('first') || !has(NAVIGATION_TYPES, p.nav))) return null;
-  if (on('source') && (name === 'tool_page_viewed' || answered || !has(FILE_SOURCES, p.source))) return null;
+  if (on('nav') && !on('first')) return null;
+  if (on('source') && (name === 'tool_page_viewed' || answered)) return null;
   if (on('from') && (name !== 'tool_file_accepted' || p.source !== 'handoff' || !isHandoffSender(p.from))) return null;
-  if (on('visit') && (name !== 'tool_page_viewed' || !has(VISITS, p.visit))) return null;
-  if (on('since') && (name !== 'tool_page_viewed' || !has(SINCES, p.since))) return null;
   const viewed = name === 'tool_page_viewed';
   const toolPage = viewed && p.tool !== 'home';
-  if (on('tools') && (!toolPage || !has(TOOL_COUNTS, p.tools) || !on('firsttool'))) return null;
-  if (on('newtool') && (!toolPage || p.newtool !== true || !on('tools'))) return null;
-  if (on('firsttool') && (!toolPage || !has(ANALYTICS_TOOLS, p.firsttool) || !on('tools'))) return null;
-  if (on('net') && (!viewed || !has(COUNT_BUCKETS, p.net))) return null;
-  if (on('local') && (!viewed || !has(COUNT_BUCKETS, p.local))) return null;
-  if (on('lcp') && (!viewed || !has(TIME_BUCKETS, p.lcp))) return null;
-  if (on('ready') && (!viewed || p.tool === 'home' || !has(TIME_BUCKETS, p.ready))) return null;
-  if (on('ms') && ((name !== 'tool_file_accepted' && name !== 'tool_result_ready' && !checked) || !has(TIME_BUCKETS, p.ms))) return null;
+  if (!viewed && (on('visit') || on('since') || on('net') || on('local') || on('lcp'))) return null;
+  if (!toolPage && (on('tools') || on('newtool') || on('firsttool') || on('ready'))) return null;
+  if (on('tools') !== on('firsttool')) return null;
+  if (on('newtool') && (p.newtool !== true || !on('tools'))) return null;
+  if (on('ms') && name !== 'tool_file_accepted' && name !== 'tool_result_ready' && !checked) return null;
   // Every key here is on the list and its value was checked above.
   const checkedProperties = Object.fromEntries(['tool', ...present].map((key) => [key, p[key]]));
   return Object.freeze({

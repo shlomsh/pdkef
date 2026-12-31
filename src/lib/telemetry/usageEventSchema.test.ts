@@ -464,7 +464,7 @@ describe('where the work stood on leaving (PDK-280)', () => {
     for (const reached of LEFT_STEPS) expect(parseUsageEvent(left({ ...work, reached, source: 'pick' }))).toEqual(left({ ...work, reached, source: 'pick' }));
   });
   it('accepts what drawing pages ahead cost, in bands (PDK-301)', () => {
-    for (const cost of [{ ahead_drawn: '2_10', ahead_ms: 'le4s', kept_size: 'under_10mb' }, { kept_size: 'under_1mb' }]) expect(parseUsageEvent(left({ ...work, ...cost }))).toEqual(left({ ...work, ...cost }));
+    for (const cost of [{ ahead_drawn: '2_10', ahead_ms: 'le10s', kept_size: 'under_10mb' }, { kept_size: 'under_1mb' }]) expect(parseUsageEvent(left({ ...work, ...cost }))).toEqual(left({ ...work, ...cost }));
   });
   it('accepts no marks without a kind', () => {
     expect(parseUsageEvent(left({ reached: 'opened', marks: '0', stay: 'le10s' }))).not.toBeNull();

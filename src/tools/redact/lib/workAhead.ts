@@ -5,7 +5,7 @@
  */
 import { pageBand, sizeBand } from '#lib/telemetry/factBands.ts';
 import type { WorkAhead } from '#lib/telemetry/usageEventSchema.ts';
-import { stageBand } from './slowSave.ts';
+import { stayBand } from './leftBands.ts';
 
 let pages = 0;
 let spentMs = 0;
@@ -42,6 +42,6 @@ export const mostPicturesKept = () => mostKept;
 
 /** Empty when nothing was kept or drawn ahead, so everybody else can be told apart. */
 export const workAhead = (): WorkAhead => ({
-  ...(spentMs > 0 ? { ahead_drawn: pageBand(pages), ahead_ms: stageBand(spentMs) } : {}),
+  ...(spentMs > 0 ? { ahead_drawn: pageBand(pages), ahead_ms: stayBand(spentMs) } : {}),
   ...(mostKept > 0 ? { kept_size: sizeBand(mostKept) } : {}),
 });
