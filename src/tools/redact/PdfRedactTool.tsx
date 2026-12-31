@@ -11,6 +11,7 @@ import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import DidYouKnow from './components/DidYouKnow.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
+import ReviewWindow from '#shell/ReviewWindow.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 import LetterPicture from './components/LetterPicture.tsx';
@@ -100,9 +101,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const note = ask && <SaveNote ask={ask} inStrip={finish.showStrip && finish.finishFacts.phase === 'saved'} />;
   const closeDone = () => { finish.closeStrip(); ask?.close(); };
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.
-  // PDK-186: it covers the Saved message, so after a download it says it too.
+  // PDK-186: it covers the Saved message, so after a download it says it too, under the stars.
   const lead = finish.taken === 'download' ? <SavedLead facts={finish.finishFacts} /> : undefined;
-  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow && !told} lead={lead} messages={shell} />;
+  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow && !told} lead={lead} messages={shell} review={ReviewWindow} onReview={(did) => dispatch({ type: 'NOTED', did })} />;
   // PDK-179: a copy that came out wrong, shown in the strip (toolbar Download) and in the finish row.
   const hold = details.held?.wrong && <HeldCopy held={details.held} exp={exp} fixHeld={details.fixHeld} followFix={finish.followFix} />;
 

@@ -225,6 +225,20 @@ export interface ShellMessages {
   ratingWordsClose: string;
   /** After "Send just to me"; ratingWordsNowShown is the other one. */
   ratingWordsKeptPrivate: string;
+  /** Redact's review window (src/shell/ReviewWindow.tsx, PDK-303): stars, then words. `Five` is right after the stars, `Again` on a later visit. */
+  reviewAskSub: string;
+  reviewFiveTitle: string;
+  reviewFiveQuestion: string;
+  reviewAgainTitle: string;
+  reviewAgainQuestion: string;
+  reviewWordsSub: string;
+  reviewPlaceholder: string;
+  /** The small unticked box under the note: the one place that says, before Send, that words can appear on the site. */
+  reviewHide: string;
+  reviewThanksTitle: string;
+  reviewShown: string;
+  reviewHidden: string;
+  reviewClose: string;
   ratingHelpPrompt: string;
   ratingReportBug: string;
   ratingSuggestIdea: string;
@@ -361,6 +375,18 @@ export const englishShellMessages: ShellMessages = {
   ratingWordsSendPrivate: 'Send just to me',
   ratingWordsClose: 'Close without sending',
   ratingWordsKeptPrivate: 'Got it, thank you. Only I will read it.',
+  reviewAskSub: "We'd really love your feedback",
+  reviewFiveTitle: 'Five stars! Thank you!',
+  reviewFiveQuestion: 'What did you need to do today, and how did it go?',
+  reviewAgainTitle: 'Your five stars made our day!',
+  reviewAgainQuestion: 'What do you use PDkef for, and what do you love?',
+  reviewWordsSub: "We'd love a few words too. It really helps us keep going.",
+  reviewPlaceholder: 'Write here…',
+  reviewHide: "Please don't show this on the site",
+  reviewThanksTitle: 'Thank you so much!',
+  reviewShown: 'This is how it may look on our site:',
+  reviewHidden: 'Our team will read it. Nobody else will see it.',
+  reviewClose: 'Close',
   ratingHelpPrompt: 'A bug report goes privately to the team, no account needed. Ideas live on GitHub, where people can answer you.',
   ratingReportBug: 'Report a bug',
   ratingSuggestIdea: 'Suggest an idea',
@@ -482,7 +508,7 @@ export const hebrewShellMessages: ShellMessages = {
   ratingThanksHighModal: 'תודה רבה, זה עוזר מאוד.',
   ratingShareLead: 'מכירים מישהו שיוכל להשתמש בזה?',
   ratingWordsHint: 'שורה אחת מספיקה. היא עוזרת למי שיגיע אחריכם לדעת איך זה.',
-  ratingWordsSignature: 'אני קורא כל אחת.',
+  ratingWordsSignature: 'אני קורא אישית כל פידבק.',
   ratingWordsSigner: 'שלומי',
   ratingVotedLead: 'נתתם ל-PDkef',
   ratingVotedTailHigh: '. תודה.',
@@ -498,6 +524,19 @@ export const hebrewShellMessages: ShellMessages = {
   ratingWordsSendPrivate: 'לשלוח רק אליי',
   ratingWordsClose: 'סגירה בלי לשלוח',
   ratingWordsKeptPrivate: 'קיבלתי, תודה. רק אני אקרא את זה.',
+  reviewAskSub: 'מאוד נשמח לפידבק',
+  reviewFiveTitle: 'חמישה כוכבים! תודה!',
+  reviewFiveQuestion: 'מה הייתם צריכים לעשות היום, ואיך הלך?',
+  reviewAgainTitle: 'עשיתם לנו את היום!',
+  // The invisible \u2060 keeps the hyphen and the name on one line.
+  reviewAgainQuestion: 'למה אתם משתמשים ב-\u2060PDkef, ומה אתם הכי אוהבים בו?',
+  reviewWordsSub: 'נשמח מאוד גם לכמה מילים מכם. זה באמת עוזר לנו להמשיך.',
+  reviewPlaceholder: 'כתבו כאן…',
+  reviewHide: 'נא לא להציג באתר',
+  reviewThanksTitle: 'תודה רבה לכם!',
+  reviewShown: 'כך זה עשוי להיראות באתר שלנו:',
+  reviewHidden: 'הצוות שלנו יקרא את זה. אף אחד אחר לא יראה.',
+  reviewClose: 'סגירה',
   ratingHelpPrompt: 'דיווח על באג מגיע לצוות באופן פרטי, בלי חשבון. לרעיונות יש מקום ב-GitHub, ושם אפשר לקבל תשובה.',
   ratingReportBug: 'דיווח על באג',
   ratingSuggestIdea: 'הצעת רעיון',
@@ -634,6 +673,18 @@ const indonesianShellMessages: ShellMessages = {
   ratingWordsSendPrivate: 'Kirim ke saya saja',
   ratingWordsClose: 'Tutup tanpa mengirim',
   ratingWordsKeptPrivate: 'Diterima, terima kasih. Hanya saya yang akan membacanya.',
+  reviewAskSub: 'Kami senang sekali mendengar pendapat Anda',
+  reviewFiveTitle: 'Lima bintang! Terima kasih!',
+  reviewFiveQuestion: 'Apa yang perlu Anda kerjakan hari ini, dan bagaimana hasilnya?',
+  reviewAgainTitle: 'Lima bintang Anda membuat kami bahagia!',
+  reviewAgainQuestion: 'Untuk apa Anda memakai PDkef, dan apa yang paling Anda sukai?',
+  reviewWordsSub: 'Kami juga ingin membaca beberapa kata dari Anda. Ini sungguh membantu kami terus melangkah.',
+  reviewPlaceholder: 'Tulis di sini…',
+  reviewHide: 'Mohon jangan tampilkan ini di situs',
+  reviewThanksTitle: 'Terima kasih banyak!',
+  reviewShown: 'Beginilah tampilannya nanti jika muncul di situs kami:',
+  reviewHidden: 'Tim kami akan membacanya. Tidak ada orang lain yang akan melihatnya.',
+  reviewClose: 'Tutup',
   ratingHelpPrompt: 'Laporan bug dikirim secara pribadi ke tim, tanpa akun. Ide bisa ditulis di GitHub, dan di sana Anda bisa mendapat balasan.',
   ratingReportBug: 'Laporkan bug',
   ratingSuggestIdea: 'Usulkan ide',

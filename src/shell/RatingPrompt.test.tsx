@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { eventsFrom, SINK_HOST } from '../test/support/sinkEvents.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
+import ReviewWindow from './ReviewWindow.tsx';
 import RatingPrompt, { resetRatingPromptForTests, useDownloaded } from './RatingPrompt.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
@@ -157,11 +158,11 @@ describe('RatingPrompt', () => {
 
   describe('words of the tool above the question', () => {
     const withLead = (tool: 'redact' | 'compress') => {
-      act(() => render(<RatingPrompt tool={tool} downloaded={true} lead="Saved to your device." />, container));
+      act(() => render(<RatingPrompt tool={tool} downloaded={true} lead="Saved to your device." review={tool === 'redact' ? ReviewWindow : undefined} />, container));
       act(() => { vi.advanceTimersByTime(1500); });
     };
 
-    it('a dialog tool passes them into the dialog', () => {
+    it('the review window shows them', () => {
       withLead('redact');
       expect(container.querySelector('dialog [data-rating-lead]')!.textContent).toBe('Saved to your device.');
     });

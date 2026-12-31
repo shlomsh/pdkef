@@ -12,7 +12,8 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   children?: ComponentChildren;
   cancelLabel?: string;
-  closeLabel?: string;
+  /** The X. Null leaves it out, where the second button already says the same (Shlomi, 2026-12-31). */
+  closeLabel?: string | null;
   /**
    * Escape, the close button and a click outside. Defaults to `onCancel`. Give it when the second button is a
    * real choice of its own (Redact's "Choose another file"), so leaving the dialog never makes that choice.
@@ -68,11 +69,13 @@ export default function ConfirmDialog({
     >
       <div class={styles.header}>
         <h3 id={titleId}>{title}</h3>
-        <button type="button" class={styles.close} onClick={onDismiss} aria-label={closeLabel}>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" />
-          </svg>
-        </button>
+        {closeLabel && (
+          <button type="button" class={styles.close} onClick={onDismiss} aria-label={closeLabel}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        )}
       </div>
       <div class={`${styles.body} ${styles['body-tight']}`}>
         <p class={styles['confirm-text']}>{children}</p>

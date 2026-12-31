@@ -61,15 +61,25 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
     window.__saveSaid = [];
     new MutationObserver(() => {
       const bar = document.querySelector('[data-redact-saving-strip] [role="progressbar"]');
-      if (bar) window.__saveSaid.push([Number(bar.getAttribute('aria-valuenow')), bar.getAttribute('aria-valuetext')]);
+      if (bar) window.__saveSaid.push([Number(bar.getAttribute('aria-valuenow')), bar.getAttribute('aria-valuetext'), bar.getAnimations({ subtree: true }).length]);
     }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
   });
+  // PDK-249: whatever moves without end, in view or not, has the browser draw the page again all through the save.
+  const moving = () => page.evaluate(() => {
+    document.documentElement.dataset.sky = 'day';
+    return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map((a) => a.animationName);
+  });
+  expect(await moving()).toEqual([]);
+  // The clouds are tied to the scrolling, not merely still.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.rs-cloud')].flatMap((c) => c.getAnimations()).filter((a) => a.timeline instanceof ViewTimeline).length)).toBeGreaterThan(0);
   await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
   await download;
   const said = await page.evaluate(() => window.__saveSaid);
   const shares = said.map(([share]) => share);
   expect(shares).toEqual([...shares].sort((a, b) => a - b));
-  expect(said.map(([, words]) => words).join('\n')).toMatch(/Covering box 1 of 1, on page 1[\s\S]*Checking/);
+  // A save this short can end before its second drawing: what each step says is RedactWorkspaceToolbar.test.tsx's.
+  expect(said[0][1]).toContain('%');
+  expect(said.map(([, , moves]) => moves), 'the bar steps, it never glides or shimmers').toEqual(said.map(() => 0));
 
   const strip = page.locator('[data-redact-done-strip]');
   await expect(strip).toBeVisible();
@@ -98,8 +108,8 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
   // The bottom row has no before-download caption once saved.
   await expect(page.locator('[data-redact-count]')).toHaveCount(0);
 
-  // Not now leaves the dialog without rating; the page underneath is usable again.
-  await rating.getByRole('button', { name: 'Not now' }).click();
+  // The X leaves the dialog without rating; the page underneath is usable again.
+  await rating.getByRole('button', { name: 'Close' }).click();
   await expect(rating).toHaveCount(0);
   await strip.getByRole('button', { name: 'Close' }).click();
   await expect(strip).toHaveCount(0);

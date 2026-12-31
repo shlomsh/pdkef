@@ -1,5 +1,10 @@
 [
   {
+    "file": "src/lib/telemetry/ratingPlace.ts",
+    "includes": "await fetch('/api/place'",
+    "reason": "GET of our own api/place.ts, which answers the region and country of the request so the review window can show them on the note. No request body; nothing leaves the device and nothing is stored."
+  },
+  {
     "file": "src/components/tool-page/RedactStory.astro",
     "includes": "await fetch(clip.dataset.clip!)",
     "reason": "GET of the site's own short clip, so it plays from memory once the visitor goes offline. No request body; nothing leaves the device."

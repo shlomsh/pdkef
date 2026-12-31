@@ -17,7 +17,7 @@ test('Clear takes the file out of this browser, and the empty page says so', asy
   await question.getByRole('button', { name: 'Clear', exact: true }).click();
 
   const card = page.locator('[data-did-you-know="clear"]');
-  await expect(card).toContainText('This file is gone from Redact');
+  await expect(card).toContainText('Cleared from Redact');
   const kept = await page.evaluate(async () => {
     const stores = await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise((resolve) => {
       indexedDB.open(name).onsuccess = async ({ target: { result: db } }) => resolve(await Promise.all([...db.objectStoreNames].map((store) => new Promise((done) => {

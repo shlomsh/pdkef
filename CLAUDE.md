@@ -98,8 +98,8 @@ npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:
 - Shared tool logic lives in `src/lib/` and `src/editor/`, shared chrome in `src/shell/` and
   `src/editor-ui/`; the rules between them are `docs/module-boundaries.md`, enforced by
   `test:module-boundaries`. `pdfjs-dist`'s worker is bundled as a same-origin asset, never from a CDN.
-- Two request-time exceptions to "no server", none ever sees a PDF byte: `middleware.ts` negotiates
-  `Accept: text/markdown`; `api/report.ts` receives ratings, feedback.
+- Three request-time exceptions to "no server", none sees a PDF byte: `middleware.ts` (Markdown),
+  `api/report.ts` (ratings, feedback), `api/place.ts` (a note's region).
 - Styling is a scoped hybrid: Tailwind utilities for the static `.astro` surface, CSS Modules for the
   editor, inline styles only for per-element runtime geometry. `global.css` holds tokens and element defaults only.
 

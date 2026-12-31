@@ -47,7 +47,7 @@ export default function useClearFile({ file, getFileBytes, onDone }: {
         title={t.question}
         confirmLabel={t.confirm}
         cancelLabel={shell.cancel}
-        closeLabel={shell.closeDialog}
+        closeLabel={null}
         onCancel={() => { if (step !== 'clearing') setStep('closed'); }}
         onConfirm={() => { void clear(); } /* reason: the store resolves false instead of rejecting */}
       >

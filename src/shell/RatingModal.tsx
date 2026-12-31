@@ -1,13 +1,13 @@
-import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars, VoteKey } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
-import { markRated, reportRating, reportRatingChange, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { markRated, rate, reportRatingChange, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ShellMessages } from './shellMessages';
 import { useModalDialog } from './useModalDialog.ts';
 import RatingWords, { type RatingWordsMessages } from './RatingWords.tsx';
 import dialogStyles from './Dialog.module.css';
+import { STAR_PATH } from './RatingStars.tsx';
 import FeedbackLink from './feedback/FeedbackLink.tsx';
 import styles from './RatingModal.module.css';
 
@@ -22,9 +22,6 @@ export type RatingModalMessages = Pick<
 /** A low rating needs a real reason: this many characters once trimmed, about a short sentence. Send stays off below it. */
 const MIN_REASON_LENGTH = 20;
 
-/** The star outline, 24-unit viewBox, shared by the pick row and the reason step. */
-const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
-
 type Step = 'pick' | 'explain' | 'thanks';
 
 /** PDK-143: the vote this browser already cast, being changed from the quiet line on a later visit. */
@@ -32,6 +29,17 @@ export interface RatingChange {
   key: VoteKey;
   tool: RatingTool;
   stars: Stars;
+}
+
+/** One to four stars picked in the review window (ReviewWindow.tsx), which asks for the stars itself: this dialog then starts at the reason. */
+export interface LowRating {
+  stars: Stars;
+  /** A reason typed before going back to change the stars. */
+  words: string;
+  /** Back to the review window's stars, with what was typed. */
+  onBack: (words: string) => void;
+  /** Five after all, already sent: the review window takes the words. */
+  onFive: () => void;
 }
 
 /** The five buttons that pick a rating. With a pick made (the reason step) they show it: filled up to it, pressed on it. */
@@ -119,7 +127,7 @@ function titleOf(step: Step, stars: Stars | null, messages: RatingModalMessages)
  * one to four stars ask what happened first and send the rating and the words together, so a low vote
  * always arrives with its reason. On the reason step the picked stars stay in view and can be changed, and five goes straight to the five-star thanks. Not now, Escape and the backdrop all leave without sending anything.
  * With `change` it changes that earlier vote instead: the pick step shows the current stars, a different pick sends one change and goes straight to the thanks (no reason step).
- * `lead` is the tool's own words above the question, on the first step only, and describes the dialog there.
+ * With `low` the stars were picked elsewhere, so it opens on the reason.
  * `showModal()` through useModalDialog, so it also shows over a fullscreen editor.
  */
 export default function RatingModal({
@@ -132,7 +140,7 @@ export default function RatingModal({
   shareLink,
   onClose,
   change,
-  lead,
+  low,
 }: {
   tool: RatingTool;
   messages: RatingModalMessages;
@@ -143,12 +151,12 @@ export default function RatingModal({
   shareLink: string;
   onClose: () => void;
   change?: RatingChange;
-  lead?: ComponentChildren;
+  low?: LowRating;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [step, setStep] = useState<Step>('pick');
-  const [stars, setStars] = useState<Stars | null>(change?.stars ?? null);
-  const [words, setWords] = useState('');
+  const [step, setStep] = useState<Step>(low ? 'explain' : 'pick');
+  const [stars, setStars] = useState<Stars | null>(change?.stars ?? low?.stars ?? null);
+  const [words, setWords] = useState(low?.words ?? '');
   const [failed, setFailed] = useState(false);
   const [unclear, setUnclear] = useState(false);
   useModalDialog(dialogRef, true, onClose, { escape: 'cancel' });
@@ -170,9 +178,8 @@ export default function RatingModal({
     if (change) return pickChange(change, n);
     setStars(n);
     if (n === 5) {
-      const key = voteKey(storage);
-      reportRating(tool, n, key);
-      markRated(storage, tool, n, key);
+      rate(storage, tool, n);
+      if (low) return low.onFive();
       setStep('thanks');
     } else {
       setStep('explain');
@@ -189,13 +196,11 @@ export default function RatingModal({
       return;
     }
     // The words go first: if they cannot be sent the rating stays unsent too, so a low vote never lands without its reason.
-    const key = voteKey(storage);
-    if (!reportRatingComment(tool, stars, text, false, key)) {
+    if (!reportRatingComment(tool, stars, text, false, voteKey(storage))) {
       setFailed(true);
       return;
     }
-    reportRating(tool, stars, key);
-    markRated(storage, tool, stars, key);
+    rate(storage, tool, stars);
     setFailed(false);
     setStep('thanks');
   };
@@ -207,18 +212,15 @@ export default function RatingModal({
   useEffect(() => { if (step !== 'pick') titleRef.current?.focus(); }, [step]);
 
   const longEnough = words.trim().length >= MIN_REASON_LENGTH;
-  const showLead = step === 'pick' && !!lead;
   const starLabel = (n: number) => (n === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(n) }));
   return (
     <dialog
       ref={dialogRef}
       class={`${dialogStyles.dialog} ${dialogStyles.narrow} ${styles.modal}`}
       aria-labelledby="rating-modal-title"
-      aria-describedby={showLead ? 'rating-modal-lead' : undefined}
       onClose={onClose}
       onClick={(event) => { if (event.target === event.currentTarget && !unsent.current) onClose(); }}
     >
-      {showLead && <div id="rating-modal-lead" class={styles.lead} data-rating-lead>{lead}</div>}
       <div class={dialogStyles.header}>
         {/* showModal() focuses the first focusable element: the heading takes it, so no star looks picked. */}
         <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{titleOf(step, stars, messages)}</h3>
@@ -261,7 +263,7 @@ export default function RatingModal({
             {step === 'explain' && (
               <>
                 <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={onClose}>{messages.ratingNotNow}</button>
-                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => setStep('pick')}>{messages.ratingBack}</button>
+                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => (low ? low.onBack(words) : setStep('pick'))}>{messages.ratingBack}</button>
                 <button type="submit" form="rating-explain" class={`${dialogStyles.button} ${dialogStyles.primary} ${styles.send}`} disabled={!longEnough}>{messages.ratingCommentSend}</button>
               </>
             )}

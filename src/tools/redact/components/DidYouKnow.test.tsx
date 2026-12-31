@@ -42,13 +42,13 @@ describe('the "Did you know?" card', () => {
   const tap = (name: string) => act(() => [...container.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name)!.click());
   const undoAll = (file = mine) => { page(file, 2); page(file, 0); };
 
-  it('comes a few quiet seconds after the last mark was undone, says the file went nowhere and asks what was needed', () => {
+  it('comes a few quiet seconds after the last mark was undone, says the file went nowhere and asks to hear from them', () => {
     undoAll();
     wait(QUIET_MS - 1);
     expect(card()).toBeNull();
     wait(1);
     expect(card()!.textContent).toContain('Your file was never sent anywhere');
-    expect(card()!.textContent).toContain('What did you need?');
+    expect(card()!.textContent).toContain('love to hear from you');
     expect(card()!.textContent).not.toMatch(/Clear|Choose/);
     expect(said).toContain('Your file was never sent anywhere');
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'undo', asks: true }]);
@@ -96,7 +96,7 @@ describe('the "Did you know?" card', () => {
     undoAll();
     wait(QUIET_MS);
     expect(card()!.textContent).toContain('We never saw your file');
-    expect(card()!.textContent).not.toContain('What did you need?');
+    expect(card()!.textContent).not.toContain('love to hear from you');
     expect(localStorage.getItem(INVITED_AT_KEY)).toBeNull();
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'undo', asks: false }]);
   });
@@ -105,15 +105,15 @@ describe('the "Did you know?" card', () => {
     setScreen({ pointer: 'coarse', hover: 'none' });
     noteCleared(false);
     page(null);
-    expect(card()!.textContent).toContain('This file is gone from Redact');
-    expect(card()!.textContent).toContain('What did you need?');
+    expect(card()!.textContent).toContain('Cleared from Redact');
+    expect(card()!.textContent).toContain('love to hear from you');
     act(() => render(null, container));
     page(null);
     expect(card()).toBeNull();
     noteCleared(false);
     act(() => render(null, container));
     page(null);
-    expect(card()!.textContent).not.toContain('What did you need?');
+    expect(card()!.textContent).not.toContain('love to hear from you');
   });
 
   it('goes when the next file is opened', () => {
@@ -123,21 +123,42 @@ describe('the "Did you know?" card', () => {
     expect(card()).toBeNull();
   });
 
-  it('one tap is the answer; words after it go with it, and only when sent', async () => {
+  const write = (text: string) => {
+    const words = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    act(() => { words.value = text; words.dispatchEvent(new Event('input', { bubbles: true })); });
+  };
+  const answers = () => did.slice(1);
+
+  it('sends as many answers as were chosen, with the words beside them, and nothing before Send', async () => {
     noteCleared(false);
     page(null);
-    tap("Proof it's private");
-    expect(did[1]).toEqual({ action: 'answer_did_you_know', after: 'clear', reason: 'privacy' });
-    expect((await recorder.bodies())).toEqual([]);
-    expect(card()!.textContent).toContain('What would convince you?');
-    expect(document.activeElement?.tagName).toBe('FORM');
-    const words = container.querySelector<HTMLTextAreaElement>('textarea')!;
-    act(() => { words.value = 'I looked for a lock'; words.dispatchEvent(new Event('input', { bubbles: true })); });
-    // Begun words are not taken away by opening a file.
+    for (const name of ["Unclear if it's private", 'Not easy enough', 'Not the look I wanted', "Not easy enough"]) tap(name);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.placeholder).toBe('How should it look?');
+    write('I looked for a lock');
+    // A begun answer is not taken away by opening a file.
     page(mine);
+    expect(answers()).toEqual([]);
+    expect(await recorder.bodies()).toEqual([]);
     tap('Send to the team');
-    expect((await recorder.bodies())[0]).toEqual({ name: 'feedback', properties: { kind: 'thought', tool: 'redact', moment: 'leaving', words: 'I looked for a lock', facts: { reason: 'privacy' }, steps: [] } });
-    expect(card()!.textContent).toContain('Thank you for taking the time');
+    expect(answers()).toEqual(['privacy', 'look'].map((reason) => ({ action: 'answer_did_you_know', after: 'clear', reason })));
+    expect(await recorder.bodies()).toEqual([{ name: 'feedback', properties: { kind: 'thought', tool: 'redact', moment: 'leaving', words: 'I looked for a lock', facts: { privacy: 'yes', look: 'yes' }, steps: [] } }]);
+    expect(card()!.textContent).toContain('Thank you, that helps. A real person reads every single message.');
+    expect(document.activeElement?.getAttribute('role')).toBe('status');
+  });
+
+  it('takes an answer alone or words alone, and not nothing', async () => {
+    noteCleared(false);
+    page(null);
+    const send = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(send().disabled).toBe(true);
+    write('Hello');
+    expect(send().disabled).toBe(false);
+    write('');
+    tap("I'm just looking");
+    tap('Send to the team');
+    expect(answers()).toEqual([{ action: 'answer_did_you_know', after: 'clear', reason: 'looking' }]);
+    expect(await recorder.bodies()).toEqual([]);
+    expect(card()!.textContent).not.toContain('A real person');
   });
 
   it('says that the X was tapped', () => {

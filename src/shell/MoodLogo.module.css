@@ -1,0 +1,58 @@
+/* The hoopoe that answers a rating (PDK-303). `--open` is how far its crest stands (0 folded back, 1 as in the logo)
+   and `--tilt` how far its head drops; each number of stars sets the two. */
+.root {
+  --open: 0.8;
+  --tilt: 0deg;
+  display: block;
+  flex: none;
+  width: 4.625rem;
+  height: 4.625rem;
+  margin: -0.25rem;
+}
+
+@media (min-width: 30rem) {
+  .root { width: 5.75rem; height: 5.75rem; }
+}
+
+.root svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.root[data-stars='1'] { --open: 0.1; --tilt: 13deg; }
+.root[data-stars='2'] { --open: 0.32; --tilt: 8deg; }
+.root[data-stars='3'] { --open: 0.6; --tilt: 2deg; }
+.root[data-stars='4'] { --open: 0.95; --tilt: -3deg; }
+.root[data-stars='5'] { --open: 1.14; --tilt: -7deg; }
+
+.root [data-head] { transform: rotate(var(--tilt)); }
+
+/* The feathers, back to front, at logo.svg's own angles (MoodLogo.test.tsx holds them together). */
+.root [data-head] > g:first-of-type > g {
+  transform: rotate(calc((-79 + (var(--angle) + 79) * var(--open)) * 1deg));
+}
+.root [data-head] > g:first-of-type > g:nth-of-type(1) { --angle: -79; }
+.root [data-head] > g:first-of-type > g:nth-of-type(2) { --angle: -62.5; }
+.root [data-head] > g:first-of-type > g:nth-of-type(3) { --angle: -46; }
+.root [data-head] > g:first-of-type > g:nth-of-type(4) { --angle: -30; }
+.root [data-head] > g:first-of-type > g:nth-of-type(5) { --angle: -7; }
+.root [data-head] > g:first-of-type > g:nth-of-type(6) { --angle: 10; }
+.root [data-head] > g:first-of-type > g:nth-of-type(7) { --angle: 29; }
+.root [data-head] > g:first-of-type > g:nth-of-type(8) { --angle: 47; }
+
+.root :is([data-lid], [data-joy]) { opacity: 0; }
+.root [data-spark] { fill: var(--color-comment-anchor); stroke: var(--color-surface); stroke-width: 1.5; opacity: 0; transform: scale(0); }
+
+.root:is([data-stars='1'], [data-stars='2']) [data-lid] { opacity: 1; }
+.root[data-stars='5'] [data-head] > circle { opacity: 0; }
+.root[data-stars='5'] [data-joy] { opacity: 1; }
+.root[data-stars='5'] [data-spark] { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .root [data-head],
+  .root [data-head] > g:first-of-type > g { transition: transform 0.38s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .root [data-spark] { transition: opacity 0.2s, transform 0.4s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .root[data-stars='5'] svg { animation: hop 0.55s ease-out; }
+}
+
+@keyframes hop {
+  35% { transform: translateY(-9px); }
+  70% { transform: translateY(2px); }
+}
