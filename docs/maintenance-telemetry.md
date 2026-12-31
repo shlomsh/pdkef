@@ -118,7 +118,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `leave` | `how`: `close`, `carry_on` (they went on with the work) or `stars`. Never which stars |
 | `send_words` | words were sent after five stars, `hidden` as in Redact |
 
-The card is not a `rating_asked`, which stays the question after a download. It comes once on a device that never rated or sent a private message, and not within 7 days of any request; showing it counts as a request for the 14 days of the others.
+The card is not a `rating_asked`, which stays the question after a download. It comes only on a device that never rated or sent a private message (one sent before this card left no mark), and not within 7 days of any request, so someone who passes it over can see it again a week later; showing it counts as a request for the 14 days of the others.
 
 **What someone does on the Redact page before a file is open (PDK-302).** About one new person in five opens no file, and until December 31, 2026 nothing said how long they stayed or what they saw. `tool_page_action` says each thing as it happens (`src/tools/redact/lib/pageActions.ts`), and stops for good once a file is open: from then on `tool_left` and `tool_action` tell the rest. It goes under the page load's id, as `tool_page_viewed` and `tool_file_accepted` do, so it reads beside where the person came from (`ref`) and whether this browser opened Redact for the first time (`newtool`). All carry `tool` and `order`, the place in the page load.
 
