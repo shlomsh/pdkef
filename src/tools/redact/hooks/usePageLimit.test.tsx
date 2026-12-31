@@ -1,9 +1,10 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { onReportedError, reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
+import { notePicturesKept, resetWorkAhead } from '../lib/workAhead.ts';
 import usePageLimit from './usePageLimit.ts';
 
 const MB = 1024 ** 2;
@@ -127,6 +128,18 @@ describe('usePageLimit', () => {
       show();
       stop();
       expect(diagnosisOf(reported[0])?.facts).toMatchObject({ nav: 'back_forward' });
+    });
+
+    it('says how much room the kept page pictures took, however late they came', () => {
+      show();
+      notePicturesKept(30 * MB);
+      onTestFinished(resetWorkAhead);
+      killed();
+      const reported: Error[] = [];
+      const stop = onReportedError((error) => reported.push(error as Error));
+      show();
+      stop();
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ kept_bytes: 'under_50mb' });
     });
 
     it('counts once, on the next visit', () => {

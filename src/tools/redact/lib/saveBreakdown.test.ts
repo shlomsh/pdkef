@@ -7,7 +7,7 @@ const save = (rest: Partial<SaveTimings> = {}): SaveTimings => ({
   ms: { load: 100, open: 250, draw: 3000, render: 1500, pixels: 200, blur: 300, pause: 50, encode: 750, finish: 400, check_original: 10, check_open: 60, check_boxes: 40, check_saved: 300, check_details: 20, check_match: 80, check_sight: 5 },
   phases: { import: 100, parse: 50, pdfjs_open: 200, pages: 3000, delete: 150, assemble: 100, save: 150 },
   drawn: [drawn(900.4), drawn(400), drawn(1600, 9)],
-  bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 6, marked: 3, blurs: 6, solids: 0, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest,
+  bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 6, marked: 3, blurs: 6, solids: 0, reused: { covered: 0, blurs: 0, solids: 0 }, ahead: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest,
 });
 type Times = Record<string, number | undefined>;
 const sum = (times: Times) => Object.values(times).reduce<number>((all, ms) => all + (ms ?? 0), 0);

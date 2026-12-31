@@ -1,13 +1,14 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it, vi, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, expect, it, vi, beforeAll, beforeEach, afterAll, onTestFinished } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
-import { redactPdf, redactPdfAsPictures } from './redact.js';
+import { drawPageAhead, redactPdf, redactPdfAsPictures } from './redact.js';
+import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { blurPixels } from './blurPixels.ts';
 import { exportTrace } from './exportTrace.ts';
-import { createPictureStore } from './pictureStore.ts';
+import { createPictureStore, marksKey } from './pictureStore.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE, RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
@@ -211,6 +212,64 @@ describe('redactPdf library integration with real fixtures', () => {
       expect((await save([blackout('a', 1)])).drawn).toBe(1);
       store = undefined;
       expect((await save([blackout('a', 1)])).drawn).toBe(1);
+    });
+
+    describe('with pages drawn ahead of it (PDK-300)', () => {
+      const all = () => [0, 1, 2, 3, 4].map((page) => blackout(`p${page}`, page));
+      const pace = () => ({ signal: new AbortController().signal, pause: vi.fn(async () => {}) });
+      const picture = () => ({ jpeg: new Uint8Array(Buffer.from(JPEG_1X1_BASE64, 'base64')), width: 595, height: 842 });
+      const ahead = (marks) => {
+        store.open(bytes, marks.map(({ pageIndex }) => pageIndex));
+        for (const mark of marks) store.keep(bytes, mark.pageIndex, [mark], picture(), { ahead: true });
+      };
+
+      it('draws a page in steps, as a save would, and gives it up when called off', async () => {
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's canvas encodes nothing
+        const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob([picture().jpeg])));
+        onTestFinished(() => toBlob.mockRestore());
+        const task = pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) });
+        onTestFinished(() => task.destroy());
+        const doc = await task.promise;
+        const { signal, pause } = pace();
+        const made = await drawPageAhead(doc, 1, [blackout('a', 1)], { signal, pause });
+        expect([...made.jpeg]).toEqual([...picture().jpeg]);
+        expect(pause).toHaveBeenCalled();
+        expect(fillRectStyles).toContain('#000000');
+        const stop = new AbortController();
+        const late = drawPageAhead(doc, 2, [blackout('a', 2)], { signal: stop.signal, pause: async () => stop.abort() });
+        await expect(late).rejects.toMatchObject({ name: 'AbortError' });
+        expect(toBlob).toHaveBeenCalledTimes(1);
+      });
+
+      it('draws only the pages it finds no picture of, and counts them apart from an earlier save', async () => {
+        const marks = all();
+        ahead(marks.slice(0, 3));
+        const trace = exportTrace({ bytes: 1, pages: 5, elements: 5, pictures: false });
+        const { drawn, blob } = await save(marks, { trace });
+        expect(drawn).toBe(2);
+        expect((await getPdfDocDetails(blob)).pageTexts).toEqual(['', '', '', '', '']);
+        expect(trace.timings()).toMatchObject({ covered: 5, reused: { covered: 0 }, ahead: { covered: 3, blurs: 0, solids: 3 } });
+      });
+
+      it('uses none for a file that had to be repaired, whose pages on screen may be others', async () => {
+        bytes = laterRevisionLostPages().buffer;
+        const marks = all().slice(0, 3);
+        ahead(marks);
+        expect((await save(marks)).drawn).toBe(3);
+      });
+
+      it('never uses a picture of other marks, even when the store hands it over, and reports it', async () => {
+        const errors = [];
+        onTestFinished(onReportedError((error) => errors.push(error)));
+        const marks = all();
+        ahead(marks);
+        const { take } = store;
+        // As a mistake in the key would: the picture of the mark before it moved.
+        store = { ...store, take: (page) => take(page, marksKey([marks[page]])) };
+        const moved = marks.map((mark) => (mark.pageIndex === 2 ? { ...mark, left: 40 } : mark));
+        expect((await save(moved)).drawn).toBe(1);
+        expect(errors.map(({ name, facts }) => [name, facts.ahead, facts.has_blur])).toEqual([['RedactPictureOutdated', true, false]]);
+      });
     });
 
     it('moves the bar to the end, and says how much was reused', async () => {

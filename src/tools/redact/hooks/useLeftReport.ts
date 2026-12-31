@@ -4,6 +4,7 @@ import { reportLeft } from '#lib/telemetry/productAnalytics.ts';
 import { LEFT_STEPS, type LeftStep, type MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import { markBand, stayBand } from '../lib/leftBands.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { workAhead } from '../lib/workAhead.ts';
 import { KIND_OF } from '../lib/usedMarks.ts';
 import type { RedactState } from '../state/redactState.ts';
 
@@ -60,7 +61,7 @@ export default function useLeftReport(state: RedactState, also: () => void): voi
       if (shownAt !== null) seenMs += performance.now() - shownAt;
       shownAt = null;
       const kind = kindOf(latest.current);
-      const left = { reached: reached.current.step, marks: markBand(latest.current.length), ...(kind ? { kind } : {}), stay: stayBand(seenMs) };
+      const left = { reached: reached.current.step, marks: markBand(latest.current.length), ...(kind ? { kind } : {}), stay: stayBand(seenMs), ...workAhead() };
       const said = JSON.stringify(left);
       if (said === sent.current.last || sent.current.count >= MAX_REPORTS) return;
       sent.current = { last: said, count: sent.current.count + 1 };

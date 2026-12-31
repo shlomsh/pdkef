@@ -463,6 +463,9 @@ describe('where the work stood on leaving (PDK-280)', () => {
   it('accepts every step, with a source', () => {
     for (const reached of LEFT_STEPS) expect(parseUsageEvent(left({ ...work, reached, source: 'pick' }))).toEqual(left({ ...work, reached, source: 'pick' }));
   });
+  it('accepts what drawing pages ahead cost, in bands (PDK-301)', () => {
+    for (const cost of [{ ahead_drawn: '2_10', ahead_ms: 'le4s', kept_size: 'under_10mb' }, { kept_size: 'under_1mb' }]) expect(parseUsageEvent(left({ ...work, ...cost }))).toEqual(left({ ...work, ...cost }));
+  });
   it('accepts no marks without a kind', () => {
     expect(parseUsageEvent(left({ reached: 'opened', marks: '0', stay: 'le10s' }))).not.toBeNull();
   });
@@ -476,6 +479,10 @@ describe('where the work stood on leaving (PDK-280)', () => {
     ['anything more', left({ ...work, page: 3 })],
     ['another tool', { name: 'tool_left', properties: { tool: 'sign', ...work } }],
     ['its fields on another event', left(work, 'tool_result_ready')],
+    ['pages drawn ahead without their time', left({ ...work, ahead_drawn: '2_10' })],
+    ['an exact time for them', left({ ...work, ahead_drawn: '2_10', ahead_ms: 1234 })],
+    ['an exact size kept', left({ ...work, kept_size: 5_000_000 })],
+    ['the cost on another event', { name: 'tool_result_ready', properties: { tool: 'redact', kept_size: 'under_1mb' } }],
   ])('rejects %s', (_l, event) => {
     expect(parseUsageEvent(event)).toBeNull();
   });

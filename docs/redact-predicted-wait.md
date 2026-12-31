@@ -3,11 +3,12 @@
 **The measure** (Shlomi, 2026-12-30): how long a save will take, predicted before it starts. It decides who gets pages drawn
 ahead of Download. Most people never wait, so most people must never pay for it in battery, memory or a slower page.
 
-Today it only predicts and reports. Nothing is drawn ahead.
+`hooks/useDrawAhead.ts` draws by it. Every save also reports what was predicted, whoever drew ahead or not.
 
 | Part | File |
 | --- | --- |
 | Every number | `src/tools/redact/lib/preWarmPolicy.ts` |
+| The drawing | `src/tools/redact/hooks/useDrawAhead.ts`, `lib/pagesAhead.ts` (which pages), `lib/quietMoment.ts` (when) |
 | The functions, with no number of their own | `src/tools/redact/lib/predictedWait.ts` |
 | Saves seen in production, and how many the policy may get wrong | `src/tools/redact/lib/preWarmPolicy.test.ts` |
 | The report: `tool_save` | `src/tools/redact/lib/saveEvent.ts`, [maintenance-telemetry.md](./maintenance-telemetry.md) |
@@ -17,7 +18,8 @@ The progress bar has weights of its own (`saveWork.ts`), so tuning this never mo
 ## The two mistakes
 
 - **Missed:** a save on a computer took over 4 seconds and `pre_warm` was not `yes`. The person waited.
-- **Wasted:** `pre_warm` was `yes` and the save took 4 seconds or less, or the person marked and never saved.
+- **Wasted:** `pre_warm` was `yes`, nothing was drawn ahead (no `ahead_used`) and the save took 4 seconds or less; or the person marked and never saved.
+  A save that used pages drawn ahead is quick because of them. Never count it as wasted.
 
 A wasted one costs somebody who had no problem, so it weighs more than a missed one.
 
@@ -42,21 +44,29 @@ SELECT properties.policy AS policy, properties.predicted_from AS speed_from, pro
 FROM events
 WHERE event = 'tool_save' AND properties.policy IS NOT NULL AND timestamp > now() - INTERVAL 14 DAY AND toString(properties.hidden) = 'false'
   AND ifNull(toString(properties.reused_pages), '0') = '0'
+  AND properties.ahead_used IS NULL
   AND ifNull(toString(properties.$geoip_country_code), '') NOT IN ('ID', 'TR')
   AND NOT (properties.os = 'linux' AND ifNull(toString(properties.$geoip_country_code), '') = 'US')
 GROUP BY policy, speed_from, pre_warm, predicted, took, page_ms, pages, marked, elements, blur ORDER BY saves DESC LIMIT 200
 ```
 
 A page whose picture an earlier save made is not drawn again (`reused_pages`, PDK-301), so it is left out of the prediction, and such a save teaches the speed
-nothing. The query above leaves such saves out.
+nothing. The query above leaves such saves out, and those that used pages drawn ahead (`ahead_used`): their `predicted` is the wait there would
+have been without them, but their `took` says nothing of it.
 
 A copy made again without its file details is predicted from the first copy of the same press, and reads as `last_save`.
 
-Work that would have been drawn for nothing because the person never saved has no event of its own: join, by page load, `tool_left` with
-`reached` `marked` (its `marks`) to `tool_file_size` (its `pages`), and count the ones with many of both. It is an estimate.
+What was drawn for nothing is on `tool_left`: `ahead_drawn` pages and `ahead_ms`, on a last one whose `reached` is not `saved`. On `tool_save`, `ahead_drawn` less
+`ahead_used` is what an edit made useless.
 
-## Before pages are drawn ahead
+## How pages are drawn ahead
 
-The predictions hold up on real long files, and the wasted share is known. Then the policy gains what the drawing needs: when to stop and how long to
-wait after a change. What is drawn goes into the store the saves already use (`pictureStore.ts`, PDK-301), under its rule: the same bytes and exactly the same marks.
-An undo stops the work at once.
+- **Who:** `decidePreWarm` says `yes` for the marks as they are now. For anybody else nothing runs, not even a listener. Not a file with something deleted, one saved
+  as pictures only, or a PNG or JPG.
+- **When:** after `ahead.quietMs` with no press, key, scroll or edit and the tab in view. A touch makes it stand still at its next small step; an edit, an undo or a save ends
+  the run at once, and the next one starts from what then has no picture.
+- **Which:** one page at a time, first page first. The page of the last edit is left for the save, or every mark on it would draw it again. So is a page with a whiteout
+  whose colour is not read yet.
+- **Where it goes:** the store the saves already use (`pictureStore.ts`, PDK-301), within its limit, under its rule: the same bytes and exactly the same marks. Just before a
+  kept picture goes into a file, `sameMarks` compares the marks themselves once more; a difference draws the page again and sends `RedactPictureOutdated`, expected never.
+- `ahead` has no part in the prediction, so changing `quietMs` alone needs no new `version`.

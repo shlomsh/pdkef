@@ -126,8 +126,19 @@ export const MARK_KINDS = ['blackout', 'blur', 'whiteout', 'delete', 'mixed'] as
 export type MarkKind = (typeof MARK_KINDS)[number];
 const STAY_BANDS = ['le10s', 'le30s', 'le2m', 'le10m', 'gt10m'] as const;
 export type StayBand = (typeof STAY_BANDS)[number];
+/**
+ * What drawing pages ahead of Download cost the device for this file (PDK-301), left out when nothing was: `ahead_drawn`, pages drawn
+ * ahead, `ahead_ms`, the time it took, and `kept_size`, the most room the pictures of pages took at once. As bands; Redact only.
+ */
+export const WORK_BANDS = ['le250ms', 'le1s', 'le2.5s', 'le4s', 'le10s', 'le30s', 'le60s', 'gt60s'] as const;
+export type WorkBand = (typeof WORK_BANDS)[number];
+export interface WorkAhead {
+  ahead_drawn?: PageBand;
+  ahead_ms?: WorkBand;
+  kept_size?: OpenSize;
+}
 /** What `tool_left` says beside the tool. */
-export interface LeftWork {
+export interface LeftWork extends WorkAhead {
   reached: LeftStep;
   marks: MarkBand;
   kind?: MarkKind;
@@ -246,7 +257,7 @@ export type UsageEvent = Readonly<{
     marks?: MarkBand;
     kind?: MarkKind;
     stay?: StayBand;
-  } & { [Key in WhyKey]?: true }>;
+  } & WorkAhead & { [Key in WhyKey]?: true }>;
 }>;
 
 const BUILD = /^[0-9a-f]{7}$/;
@@ -267,7 +278,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', 'reached', 'marks', 'kind', 'stay', 'ahead_drawn', 'ahead_ms', 'kept_size', ...WHY_KEYS] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -297,7 +308,9 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
     if (p.tool !== 'redact' || !has(LEFT_STEPS, p.reached) || !has(MARK_BANDS, p.marks) || !has(STAY_BANDS, p.stay)) return null;
     // Marks on the file always have a kind, and none never do.
     if (p.marks === '0' ? on('kind') : !has(MARK_KINDS, p.kind)) return null;
-  } else if (on('reached') || on('marks') || on('kind') || on('stay')) return null;
+    if (on('ahead_drawn') !== on('ahead_ms') || (on('ahead_drawn') && !(has(PAGE_BANDS, p.ahead_drawn) && has(WORK_BANDS, p.ahead_ms)))) return null;
+    if (on('kept_size') && !has(OPEN_SIZES, p.kept_size)) return null;
+  } else if (on('reached') || on('marks') || on('kind') || on('stay') || on('ahead_drawn') || on('ahead_ms') || on('kept_size')) return null;
   if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
   if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
   // A held copy always has a reason, and nothing else ever does.

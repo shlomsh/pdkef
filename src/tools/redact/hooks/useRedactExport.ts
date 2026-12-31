@@ -31,6 +31,8 @@ import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { drawnPageMs } from '../lib/pageClock.ts';
 import { createPictureStore, type PictureStore } from '../lib/pictureStore.ts';
 import { reportSave, reportUnfinishedSave } from '../lib/saveEvent.ts';
+import { notePicturesKept, resetWorkAhead } from '../lib/workAhead.ts';
+import useDrawAhead from './useDrawAhead.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
@@ -89,7 +91,8 @@ const KEPT_SHARE = 1 / 8;
 /** The pictures of covered pages, kept while their file is open (PDK-301). */
 function useKeptPictures(file: File | null, pageLimit: number): PictureStore {
   // A limit that went down says the device is short of room, so they go then too.
-  const store = useMemo(() => createPictureStore(pageLimit * KEPT_SHARE), [file, pageLimit]);
+  const store = useMemo(() => createPictureStore(pageLimit * KEPT_SHARE, notePicturesKept), [file, pageLimit]);
+  useEffect(resetWorkAhead, [file]);
   useEffect(() => store.close, [store]);
   return store;
 }
@@ -379,6 +382,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
   const kept = useKeptPictures(file, pageLimit);
+  const stopAhead = useDrawAhead({ state, kept, getSource: getFileBytes });
   const { checkGate, reusable, downloadedAnyway, alreadyHeldFor, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useRetireOnLeave(exportRun, checkGate);
@@ -411,6 +415,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     if (!file) return null;
     // A new export answers any hold still open: that copy is no longer the one being made.
     checkGate.decide({ kind: 'stale' });
+    stopAhead();
     if (elements.length === 0) { setAnnouncement(words.drawFirst); return null; }
 
     const hasBoxes = elements.some((el) => el.type !== 'delete');

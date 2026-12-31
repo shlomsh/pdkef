@@ -3,6 +3,7 @@ import { isAndroidDevice, isIOSDevice } from '#lib/app/platform.ts';
 import { DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { onReportedError, reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
+import { followPicturesKept, mostPicturesKept } from '../lib/workAhead.ts';
 import { isDeviceTrouble, lowerPageLimit, readPageLimit } from '../lib/pageLimit.ts';
 
 /** Failures this close together have one cause (several pages refused a canvas at once, say), so they count as one. */
@@ -21,10 +22,10 @@ class RedactTabKilled extends DocumentError {
   }
 }
 
-/** The note left in the tab: whether a save was running, and the file's size and pages. */
+/** The note left in the tab: whether a save was running, the file's size and pages, and the most room the kept page pictures took. */
 function readNote(note: string) {
-  const [state, bytes, pages] = note.split(':');
-  return { saving: state === 'saving', bytes: known(Number(bytes)), pages: known(Number(pages)) };
+  const [state, bytes, pages, kept] = note.split(':');
+  return { saving: state === 'saving', bytes: known(Number(bytes)), pages: known(Number(pages)), ...(Number(kept) > 0 ? { kept_bytes: Number(kept) } : {}) };
 }
 
 /** Runs a storage read or write; blocked storage gives undefined. */
@@ -72,8 +73,8 @@ export default function usePageLimit({
 
   useEffect(() => {
     if (!killedRef.current) return;
-    const { saving, bytes, pages } = readNote(killedRef.current);
-    reportError('redact', new RedactTabKilled(saving, { bytes, pages, limit_mb: Math.round(limitRef.current / 1024 ** 2), nav: loadedAs() }), 'tab_killed');
+    const { saving, ...facts } = readNote(killedRef.current);
+    reportError('redact', new RedactTabKilled(saving, { ...facts, limit_mb: Math.round(limitRef.current / 1024 ** 2), nav: loadedAs() }), 'tab_killed');
   }, []);
 
   useEffect(() => onReportedError((error) => {
@@ -86,13 +87,15 @@ export default function usePageLimit({
   useEffect(() => {
     if (!working) return undefined;
     const clear = () => inStorage(() => sessionStorage.removeItem(WORKING_KEY));
-    const note = () => (document.visibilityState === 'hidden' ? clear() : inStorage(() => sessionStorage.setItem(WORKING_KEY, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}`)));
+    const note = () => (document.visibilityState === 'hidden' ? clear() : inStorage(() => sessionStorage.setItem(WORKING_KEY, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}:${mostPicturesKept()}`)));
     note();
+    const unfollow = followPicturesKept(note);
     document.addEventListener('visibilitychange', note);
     window.addEventListener('pagehide', clear);
     window.addEventListener('pageshow', note);
     return () => {
       clear();
+      unfollow();
       document.removeEventListener('visibilitychange', note);
       window.removeEventListener('pagehide', clear);
       window.removeEventListener('pageshow', note);

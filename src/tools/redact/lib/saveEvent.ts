@@ -12,6 +12,8 @@ import { computerSpeed } from './computerSpeed.ts';
 import { decidePreWarm, predictWait, type Measured, type SaveFacts } from './predictedWait.ts';
 import { saveBreakdown } from './saveBreakdown.ts';
 import { saveSteps, SLOW_MS, stageBand } from './slowSave.ts';
+import { drawnPageMs } from './pageClock.ts';
+import { workAhead } from './workAhead.ts';
 
 /** @testSeam */
 export const MAX_SAVE_EVENTS = 30;
@@ -32,6 +34,10 @@ const deviceClass = () => deviceFor(
   typeof screen === 'object' ? Math.min(screen.width, screen.height) : 0,
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
 );
+
+/** Whether pages should be drawn ahead for a save like this one, were it made now (hooks/useDrawAhead.ts). */
+export const preWarmNow = (facts: SaveFacts) =>
+  decidePreWarm(predictWait(facts, { lastSave, pageMs: drawnPageMs() }, PRE_WARM_POLICY).ms, facts, deviceClass(), PRE_WARM_POLICY);
 
 /** What the policy would have said just before this save. */
 function prediction(facts: SaveFacts, pageMs: number | null) {
@@ -68,13 +74,13 @@ export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLi
     if (sent >= MAX_SAVE_EVENTS) return;
     saves += 1;
     const { total, slowest } = saveSteps(save, checkMs);
-    // Only what had to be drawn: a page used again costs nothing (PDK-301).
+    // Only what had to be drawn: a page used again costs nothing (PDK-301). One drawn ahead counts, so the prediction is the wait without it.
     const { covered, blurs, solids } = save.reused;
     const facts = { pages: save.pages, covered: save.covered - covered, blurs: save.blurs - blurs, solids: save.solids - solids };
     const predicted = prediction(facts, save.pageMs);
     // Only what says how fast the computer is: not a tab out of view, not deletions, which have no part in `facts`, not one that used
-    // pictures again, and not the wait for the export code, which comes once.
-    if (!save.hidden && !save.deleted && covered === 0) lastSave = { facts, tookMs: total - (save.ms.load ?? 0) };
+    // pictures again or found them drawn ahead, and not the wait for the export code, which comes once.
+    if (!save.hidden && !save.deleted && covered + save.ahead.covered === 0) lastSave = { facts, tookMs: total - (save.ms.load ?? 0) };
     const properties = {
       tool: 'redact',
       took: stageBand(total),
@@ -88,6 +94,8 @@ export function reportSave(save: SaveTimings, checkMs: number, memory = deviceLi
       deleted: save.deleted,
       hidden: save.hidden,
       reused_pages: pageBand(covered),
+      ...(save.ahead.covered > 0 ? { ahead_used: pageBand(save.ahead.covered) } : {}),
+      ...workAhead(),
       ...predicted,
       ...(total > SLOW_MS ? { nth: saves, breakdown: saveBreakdown(save, checkMs) } : {}),
     };

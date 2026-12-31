@@ -34,12 +34,17 @@ export interface PreWarmPolicy {
     /** How many of the pages last drawn on screen count. */
     pagesKept: number;
   };
+  /** The drawing itself (hooks/useDrawAhead.ts). It has no part in the prediction. */
+  ahead: {
+    /** How long the person must have left the page alone before a page is drawn, and before it goes on after a touch. */
+    quietMs: number;
+  };
 }
 
 /**
  * Version 1, 2026-12-30. `typicalMs` fits two long saves of that day (about 20 s and 7 s), and quick saves of long files with
  * few pages covered. `startAboveMs` is what a slow save already is (slowSave.ts): 89% of saves since 21 December were under it.
- * The numbers under `speed` are guesses.
+ * The numbers under `speed` and `ahead` are guesses.
  */
 export const PRE_WARM_POLICY: PreWarmPolicy = {
   version: 1,
@@ -47,4 +52,5 @@ export const PRE_WARM_POLICY: PreWarmPolicy = {
   devices: ['desktop'],
   typicalMs: { save: 200, filePage: 5, coveredPage: 90, blur: 11, solid: 1 },
   speed: { typicalPageMs: null, slowest: 8, fastest: 0.25, pagesKept: 20 },
+  ahead: { quietMs: 1500 },
 };
