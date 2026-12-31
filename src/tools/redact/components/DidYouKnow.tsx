@@ -37,7 +37,7 @@ const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
  * What a person who takes everything back is told: where their file did not go (Shlomi, 2026-12-31: the worry is that it was
  * sent to a server, or that someone else can see it). It opens a few quiet seconds after the last mark was undone, once per
  * device and only with a mouse, and after Clear, everywhere. For someone who never got a file out of PDkef the thing
- * to do is then to say why, with one tap, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
+ * to do is then to say what would have helped, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
  * Clear: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
  */
 export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
@@ -52,8 +52,8 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   const { didYouKnow: t } = useRedactMessages().clearing;
   const [card, setCard] = useState<Card | null>(null);
   const root = useRef<HTMLElement | null>(null);
-  /** They have begun to write: the card stays until they close it. */
-  const writing = useRef(false);
+  /** They have begun to answer: the card stays until they close it. */
+  const answering = useRef(false);
 
   const open = (after: CardMoment, mayAsk = true) => {
     // Read now, not when the page loaded: another tab may have got a file since.
@@ -74,7 +74,7 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   const marked = useRef<File | null>(null);
   useEffect(() => {
     if (marks > 0) marked.current = file;
-    setCard((now) => (now && !writing.current && (marks > 0 || (now.after === 'clear') === (file !== null)) ? null : now));
+    setCard((now) => (now && !answering.current && (marks > 0 || (now.after === 'clear') === (file !== null)) ? null : now));
   }, [file, marks]);
 
   const waiting = file !== null && marks === 0 && !busy && !isPracticeFile(file);
@@ -118,7 +118,7 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   const cleared = card.after === 'clear';
   const tap = (button: CardButton, then?: () => void) => () => {
     onDid({ action: 'tap_did_you_know', after: card.after, button });
-    writing.current = false;
+    answering.current = false;
     setCard(null);
     then?.();
   };
@@ -136,15 +136,15 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
               <path class={styles.lens} d="M-4.5 -12.4L19.8 -10.2L20.6 .2L17.5 2.2L-.6 .8L-4 -3z" />
               <path class={styles.shine} d="M1.2 -10.2L6.2 -9.7L2.6 -.8L.2 -1L-1.8 -3.2zM8.6 -9.5L10.6 -9.3L7 -.5L5 -.6z" />
             </svg>
+            <svg class={styles.badge} viewBox="0 0 16 16"><path d={cleared ? 'M4.5 8.4l2.4 2.4 4.6-5' : 'M8 7.4v4M8 4.7v.1'} /></svg>
           </span>
           <p class={styles.title}>
-            <span class={styles.label}>{cleared ? t.allClear : t.label}</span>
             <strong id="did-you-know-title">{cleared ? t.clearedTitle : t.undone[who].title}</strong>
           </p>
         </div>
         <p class={styles.body}>{cleared ? t.clearedBody[who] : t.undone[who].body}</p>
       </div>
-      {card.asks && <WhyLeave onWriting={() => { writing.current = true; }} onAnswer={(reason) => onDid({ action: 'answer_did_you_know', after: card.after, reason })} />}
+      {card.asks && <WhyLeave onTouch={() => { answering.current = true; }} onAnswer={(reasons) => reasons.forEach((reason) => onDid({ action: 'answer_did_you_know', after: card.after, reason }))} />}
       {story() && (
         <div class={styles.foot}>
           <button type="button" class={styles.link} onClick={tap('learn_more', () => story()?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))}>{t.learnMore}</button>
