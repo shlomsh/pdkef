@@ -26,7 +26,7 @@ describe('BasePdfTool', () => {
     }
   });
 
-  function mount(props: { hasFiles: boolean; intake?: { needsPdfjs: boolean } }) {
+  function mount(props: { hasFiles: boolean }) {
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => {
@@ -37,14 +37,9 @@ describe('BasePdfTool', () => {
   const text = () => (container as HTMLDivElement).textContent;
 
   describe('old browser notice', () => {
-    it('is skipped for a tool that never loads pdf.js (needsPdfjs false)', () => {
-      mount({ hasFiles: true, intake: { needsPdfjs: false } });
-      expect(text()).not.toContain('or newer to open PDFs');
-    });
-
-    it('still appears on iOS 17 by default', () => {
+    it('never shows on an iPhone, however old (opened to all of them 2026-12-31)', () => {
       mount({ hasFiles: true });
-      expect(text()).toContain('needs iOS 18.4 or newer');
+      expect(text()).not.toContain('or newer to open PDFs');
     });
   });
 });

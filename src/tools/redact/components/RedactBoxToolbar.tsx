@@ -1,6 +1,6 @@
-import { CopyPlus, Layers } from 'lucide-preact';
 import { paintWhiteoutColor } from '#editor/registry/redactionSurface.ts';
 import BlurStrengthSlider from './BlurStrengthSlider.tsx';
+import { DuplicateMarkIcon, MarkOnAllPagesIcon } from './boxToolbarIcons.tsx';
 import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import { TrashIcon } from '#editor-ui/toolIcons.tsx';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
@@ -33,7 +33,7 @@ export interface RedactBoxToolbarProps {
 
 export { shownRecents };
 
-const pagesIcon = <Layers size={18} />;
+const pagesIcon = <MarkOnAllPagesIcon />;
 
 /**
  * RED-51: the groups inside the selected box's pill. A fragment, so the pill
@@ -87,7 +87,7 @@ export default function RedactBoxToolbar({
       <div className={styles.group}>
         {onDuplicate && (
           <button type="button" className={wide} onClick={() => onDuplicate()} title={t.duplicateElementTitle}>
-            <CopyPlus size={18} /><span className={styles.label}>{t.duplicateElementTitle}</span>
+            <DuplicateMarkIcon /><span className={styles.label}>{t.duplicateElementTitle}</span>
           </button>
         )}
         {linked ? (

@@ -75,13 +75,13 @@ Both ids are one-way hashes. The browser makes a random 128-bit secret, keeps it
 On iPhones and iPads it also carries `ios_version`, as text with one point, `18.3` or `26.2` (`src/tools/redact/lib/iosVersion.ts`), from the change of December 30, 2026 on. Compare it as two numbers, never as text or a decimal: `18.10` is later than `18.9`.
 
 - Since iOS 26, Safari gives the system as 18.6 or 18.7 on purpose ([WebKit 298260](https://bugs.webkit.org/show_bug.cgi?id=298260)); its own version number still moves with the system, so the higher of the two is sent. `os_version` on the error reports reads only the frozen one, so an 18 there can be a later system.
-- A page opened inside another app has no Safari version. An 18.6 or 18.7 there may be a later system too; below that it is exact, so the 18.4 limit reads right.
+- A page opened inside another app has no Safari version. An 18.6 or 18.7 there may be a later system too; below that it is exact.
 - An iPad in its usual desktop mode calls itself a Mac. In Safari the version is still known; in Chrome and others it is left out, and `ios_version` is missing.
 
 | `action` | Also says |
 | --- | --- |
 | `open_file` | `source`, and `pages` and `size`, in the bands of `tool_file_size` |
-| `see_old_browser_notice` | `browser`: a file was chosen in a browser older than the tool supports, and the notice names this one. Sent at once and without `document`, as the file may never open |
+| `see_old_browser_notice` | `browser`: a file was chosen in a browser older than the tool supports, and the notice names this one. Sent at once and without `document`, as the file may never open. None from iPhones and iPads since December 31, 2026, when they stopped getting the notice (it was shown below iOS 18.4) |
 | `pick_type` | `kind`: another type was picked, whether or not anything is drawn |
 | `draw_nothing` | `kind`: a press too small to make a box |
 | `add` | `kind`, `way`, `count`, `by`: `hand`, `find`, `every_page` or `copy` |
