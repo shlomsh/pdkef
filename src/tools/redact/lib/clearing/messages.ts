@@ -43,9 +43,10 @@ export const englishClearingMessages: ClearingMessages = {
     },
     learnMore: 'Learn more', close: 'Close',
     why: {
-      question: 'What would have helped you?', early: "We're early and learning.",
-      reasons: { privacy: "Proof it's private", find: 'Easier to find things', easier: 'Easier to mark', result: 'A cleaner result', another_job: 'To edit, sign, merge', trying: 'Just trying it out' },
-      words: 'Anything else? A few words help.', thanks: 'Thank you, that helps.', more: { privacy: 'What would convince you?', find: 'What were you looking for?', easier: 'What was hard to mark?', result: 'How should it look?', another_job: 'What did you need to do?', trying: 'What would bring you back?' },
+      question: "We'd love to hear from you.", early: "We're early and learning.",
+      reasons: { looking: "I'm just looking", got_it: 'I got what I needed', privacy: "Unclear if it's private", not_easy: 'Not easy enough', look: 'Not the look I wanted', other_tool: 'Need another tool' },
+      words: 'Anything else? A few words help.', thanks: 'Thank you, that helps.',
+      more: { looking: 'What would bring you back?', got_it: 'What did it help you with?', privacy: 'What would make it clearer?', not_easy: 'What would make it easier?', look: 'How should it look?', other_tool: 'What did you need to do?' },
     },
   },
 };

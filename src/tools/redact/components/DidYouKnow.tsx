@@ -37,7 +37,7 @@ const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
  * What a person who takes everything back is told: where their file did not go (Shlomi, 2026-12-31: the worry is that it was
  * sent to a server, or that someone else can see it). It opens a few quiet seconds after the last mark was undone, once per
  * device and only with a mouse, and after Clear, everywhere. For someone who never got a file out of PDkef the thing
- * to do is then to say what would have helped, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
+ * to do is then to say why, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
  * Clear: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
  */
 export default function DidYouKnow({ file, marks, busy, announce, onDid }: {

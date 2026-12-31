@@ -5,14 +5,14 @@ import { feedbackWords } from '#shell/feedback/feedbackMessages.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import styles from './DidYouKnow.module.css';
 
-/** What people who leave without a file wanted, as far as we can guess, in the order shown. Said as what they asked of the tool, never
- * as an apology of theirs (Shlomi, 2026-12-31). Failures are not here: error reports tell those.
- * `another_job`: they came to edit, sign or merge, so it was the wrong tool rather than a loss. */
-const LEAVE_REASONS = ['privacy', 'find', 'easier', 'result', 'another_job', 'trying'] as const;
+/** Why people leave without a file, as far as we can guess, in the order shown; each one asks for something different of us (Shlomi,
+ * 2026-12-31). Failures are not here: error reports tell those. `looking`, `got_it` (a screenshot, say) and `other_tool` (they came
+ * to edit, sign or merge) are not losses. */
+const LEAVE_REASONS = ['looking', 'got_it', 'privacy', 'not_easy', 'look', 'other_tool'] as const;
 export type LeaveReason = (typeof LEAVE_REASONS)[number];
 
 /**
- * What would have helped: ready answers, as many as fit, and a few words, all on one card (Shlomi, 2026-12-31). Each answer names
+ * What it was: ready answers, as many as fit, and a few words, all on one card (Shlomi, 2026-12-31). Each answer names
  * something we can act on, and the box then asks about the last one chosen. Nothing goes before Send. The words go to
  * `/api/report` with the answers beside them and nothing else.
  */

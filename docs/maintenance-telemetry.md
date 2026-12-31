@@ -96,7 +96,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `press_clear` | Clear was pressed in the toolbar; it asks first |
 | `clear_file` | the answer was yes and the file is gone from Redact. Of its `document` only `hide_page` and `tool_document`'s `left` can follow it: documents opened in that browser from then on get new ids, so the same file opened again counts as a new one |
 | `see_did_you_know` | the "Did you know?" card opened by itself, `after`: `undo` (every mark taken back, computers only, once on a device) or `clear`. `asks`: whether it also asked what the person needed. After `clear` it has no `document`, and neither do the two below |
-| `answer_did_you_know` | `reason`, a ready answer sent from that card, one event for each one chosen: `privacy`, `find` (things in the tool), `easier` (marking), `result` (how a cover looks), `another_job` (to edit, sign or merge) or `trying`. Nothing goes before Send. Only from people who never got a file from any tool |
+| `answer_did_you_know` | `reason`, a ready answer sent from that card, one event for each one chosen: `looking` (just looking), `got_it` (they have what they needed), `privacy` (not clear that the file stays private), `not_easy` (to use), `look` (of a cover) or `other_tool`. Nothing goes before Send. Only from people who never got a file from any tool |
 | `tap_did_you_know` | `button`: `learn_more` or `close` |
 
 - One thing done is one event however many marks it makes: a Find that covers 40 words is one `add` with `count` 40.
