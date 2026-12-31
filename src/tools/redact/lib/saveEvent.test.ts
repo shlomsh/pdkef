@@ -5,10 +5,11 @@ import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import type { SaveTimings } from './exportTrace.ts';
 import { PRE_WARM_POLICY } from './preWarmPolicy.ts';
-import { MAX_SAVE_EVENTS, reportSave, resetSaveEventsForTests } from './saveEvent.ts';
+import { exportTrace } from './exportTrace.ts';
+import { MAX_SAVE_EVENTS, reportSave, reportUnfinishedSave, resetSaveEventsForTests } from './saveEvent.ts';
 
 const save = (rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, phases: {}, drawn: [], bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 
 describe('reportSave', () => {
   let recorder: BeaconRecorder;
@@ -75,6 +76,39 @@ describe('reportSave', () => {
     for (const checkMs of [5000, 20_000, 70_000]) reportSave(save(), checkMs, undefined);
     expect((await sent()).map(({ properties }) => [properties.took, properties.slowest, 'memory' in properties]))
       .toEqual([['le10s', 'check', false], ['le30s', 'check', false], ['gt60s', 'check', false]]);
+  });
+
+  it('breaks only a save over 4 seconds down into its parts, and asks after the computer once the file has left', async () => {
+    vi.useFakeTimers();
+    const slow = () => save({ phases: { pages: 1900 } });
+    reportSave(slow(), 2100);
+    vi.runAllTimers();
+    reportSave(slow(), 2101);
+    reportSave(slow(), 2101);
+    expect(recorder.calls).toHaveLength(3);
+    vi.runAllTimers();
+    vi.useRealTimers();
+    const events = await sent();
+    expect(events.map(({ event }) => event)).toEqual(['tool_save', 'tool_save', 'tool_save', 'tool_save_computer']);
+    expect(events.map(({ properties }) => [properties.nth, (properties.breakdown as { total: number } | undefined)?.total]).slice(0, 3)).toEqual([[undefined, undefined], [2, 4001], [3, 4001]]);
+    expect(events[3].properties).toMatchObject({ tool: 'redact', fixed_work: expect.any(Number) });
+  });
+
+  it('says where a save that failed or runs late had got to, and what took the time until then', async () => {
+    let t = 0;
+    const trace = exportTrace({ bytes: 1, pages: 3, elements: 1, marked: 1, pictures: false }, () => t);
+    t = 40; trace.phase('parse');
+    t = 940; reportUnfinishedSave(trace, 'failed');
+    trace.built();
+    t = 1000; reportUnfinishedSave(trace, 'late');
+    trace.timings();
+    reportUnfinishedSave(trace, 'failed');
+    const events = await sent();
+    expect(events.map(({ event }) => event)).toEqual(['tool_save_unfinished', 'tool_save_unfinished']);
+    expect(events.map(({ properties }) => properties)).toMatchObject([
+      { tool: 'redact', how: 'failed', at: 'parse', nth: 1, breakdown: { total: 940, load: 40, open: { parse: 900 } } },
+      { how: 'late', at: 'check', nth: 2, breakdown: { total: 1000, check: { total: 60 } } },
+    ]);
   });
 
   it('stops at the cap of a page load, and never throws', () => {

@@ -37,9 +37,11 @@ const SECRET: PageSpec = { lines: ['Secret Alpha'] };
 
 describe('runSavedFileCheck', () => {
   it('says how long each part of the check took, for the report of a slow save', async () => {
-    const parts: string[] = [];
-    await run([SECRET], [{}], { boxes: [blackout(0, 0)], onPart: (part, ms) => { expect(ms).toBeGreaterThanOrEqual(0); parts.push(part); } });
-    expect([...new Set(parts)]).toEqual(['check_original', 'check_saved', 'check_match', 'check_sight']);
+    const parts: Record<string, number> = {};
+    await run([SECRET], [{}], { boxes: [blackout(0, 0)], onPart: (part, ms) => { expect(ms).toBeGreaterThanOrEqual(0); parts[part] = ms; } });
+    expect(Object.keys(parts)).toEqual(['check_original', 'check_open', 'check_boxes', 'check_saved', 'check_details', 'check_match', 'check_sight']);
+    expect(parts.check_open + parts.check_boxes).toBeLessThanOrEqual(parts.check_saved);
+    expect(parts.check_details).toBeLessThanOrEqual(parts.check_match);
   });
 
   it('reports the share done as it goes: never backwards, within 0..1, ending at 1 (PDK-179)', async () => {

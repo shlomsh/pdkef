@@ -16,7 +16,7 @@ import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { reportSave } from '../lib/saveEvent.ts';
+import { reportSave, reportUnfinishedSave } from '../lib/saveEvent.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
@@ -393,8 +393,11 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     // No bytes at all: pdf-lib fails with MissingPDFHeaderError, not a PdfParseFailed.
     getBytes = () => new ArrayBuffer(0);
     openPdf();
+    vi.mocked(reportUnfinishedSave).mockClear();
     await act(async () => { api.handleDownloadPdf(); });
     await failed();
+    // PDK-249: beside its error, where the time went.
+    expect(vi.mocked(reportUnfinishedSave).mock.calls.map(([, how]) => how)).toEqual(['failed']);
     expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 

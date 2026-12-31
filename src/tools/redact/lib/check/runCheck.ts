@@ -192,6 +192,9 @@ async function checkCopy({
     partStarted = now;
   };
 
+  /** Times one part inside those. */
+  const within = (part: CheckPart, started: number) => onPart?.(part, performance.now() - started);
+
   // One step per original page, per saved page, per page with a solid box, and one at the end.
   let done = 0;
   let worked = 0;
@@ -243,11 +246,13 @@ async function checkCopy({
     at.stage = 'parse_saved';
     const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
     const savedLib = await openLib(savedBytes);
+    within('check_open', partStarted);
     at.stage = 'read_saved';
     const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, lib: savedLib, onPage: (read) => step('saved', { step: 'check', page: Math.min(read + 1, savedPages), pages: savedPages }) });
 
     const unsolidPages: number[] = [];
     at.stage = 'box_solidity';
+    const boxesStarted = performance.now();
     // The next page's picture decodes off the main thread while this one is read: two are held at most.
     let ahead = decodeAhead(savedLib, boxes, solidBoxPages[0], decodePicture);
     try {
@@ -266,6 +271,7 @@ async function checkCopy({
       void ahead?.decoded.then((picture) => picture?.close?.()); // reason: left over only when a page above threw, and a failed decode is already null
     }
 
+    within('check_boxes', boxesStarted);
     took('check_saved');
     delete at.page;
     at.stage = 'match_terms';
@@ -282,6 +288,7 @@ async function checkCopy({
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages, savedBytes.byteLength);
+    within('check_details', partStarted);
     at.stage = 'match';
     const found = checkSavedFile({ ...context, terms });
     took('check_match');

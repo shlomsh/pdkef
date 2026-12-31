@@ -224,6 +224,8 @@ describe('redactPdf library integration with real fixtures', () => {
       expect(seen).toEqual([...seen].sort((x, y) => x - y));
       expect([seen.at(0), seen.at(-1)]).toEqual([0, 1]);
       expect(trace.timings()).toMatchObject({ covered: 3, reused: { covered: 2, blurs: 0, solids: 2 } });
+      // Only the page that was drawn is timed (PDK-249).
+      expect(trace.timings().drawn).toEqual([expect.objectContaining({ blurs: 0, parts: { render: expect.any(Number), pause: expect.any(Number), encode: expect.any(Number) } })]);
     });
   });
 
@@ -439,6 +441,7 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(Object.keys(trace.timings().ms).filter((step) => step === 'blur')).toHaveLength(blurred);
     expect(Object.keys(trace.timings().ms).filter((step) => step === 'pixels')).toHaveLength(blurred);
     expect(trace.timings().ms).toHaveProperty('render');
+    expect(trace.timings().drawn).toMatchObject([{ blurs: blurred, canvasMp: expect.any(Number) }]);
   });
 
   it('leaves a trace that ends at save, all pages done, with the covered count', async () => {
