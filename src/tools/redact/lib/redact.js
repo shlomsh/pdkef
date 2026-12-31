@@ -21,6 +21,7 @@ import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
+import { withSaveWorker } from './saveWorker.ts';
 import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
 import { createBreather } from './breather.ts';
 import { marksKey } from './pictureStore.ts';
@@ -409,24 +410,26 @@ async function drawPages(file, bytes, marked, covered, count, { trace, onColours
   const elements = [...marked.values()].flat();
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_export', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');
-  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
-    progress: pdfjsProgress(loadingTask),
-    facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
-  });
+  await withSaveWorker(pdfjs, async (worker) => {
+    const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL, worker });
+    const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
+      progress: pdfjsProgress(loadingTask),
+      facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
+    });
 
-  trace?.phase('pages');
-  for (const [i, pageElements] of marked) {
-    const counted = count.page(i + 1, pageElements.length);
-    /** @type {ReadonlyMap<string, string> | undefined} */
-    let read;
-    const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, (colours) => { read = colours; onColours?.(colours); }, trace, counted.onPainted));
-    covered.set(i, picture);
-    store?.keep(file, i, marksKey(/** @type {RedactElement[]} */ (pageElements), read), picture);
-    counted.done();
-    trace?.page(i + 1);
-  }
-  await loadingTask.destroy();
+    trace?.phase('pages');
+    for (const [i, pageElements] of marked) {
+      const counted = count.page(i + 1, pageElements.length);
+      /** @type {ReadonlyMap<string, string> | undefined} */
+      let read;
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, (colours) => { read = colours; onColours?.(colours); }, trace, counted.onPainted));
+      covered.set(i, picture);
+      store?.keep(file, i, marksKey(/** @type {RedactElement[]} */ (pageElements), read), picture);
+      counted.done();
+      trace?.page(i + 1);
+    }
+    await loadingTask.destroy();
+  });
 }
 
 /**
@@ -447,31 +450,33 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
   const bytes = await toBytes(file);
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_pictures', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');
-  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  try {
-    const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
-      progress: pdfjsProgress(loadingTask),
-      facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
-    });
-    const newDoc = await PDFDocument.create({ updateMetadata: false });
-    const pageCount = pdfjsDoc.numPages;
-    trace?.pages(pageCount, pageCount);
-    trace?.phase('pages');
-    const count = countDrawing(elements, { drawn: pageCount, written: pageCount }, onProgress);
-    for (let i = 0; i < pageCount; i++) {
-      const pageElements = elements.filter((el) => el.pageIndex === i);
-      const counted = count.page(i + 1, pageElements.length);
-      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
-      await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
-      counted.done();
-      trace?.page(i + 1);
+  return withSaveWorker(pdfjs, async (worker) => {
+    const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL, worker });
+    try {
+      const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
+        progress: pdfjsProgress(loadingTask),
+        facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
+      });
+      const newDoc = await PDFDocument.create({ updateMetadata: false });
+      const pageCount = pdfjsDoc.numPages;
+      trace?.pages(pageCount, pageCount);
+      trace?.phase('pages');
+      const count = countDrawing(elements, { drawn: pageCount, written: pageCount }, onProgress);
+      for (let i = 0; i < pageCount; i++) {
+        const pageElements = elements.filter((el) => el.pageIndex === i);
+        const counted = count.page(i + 1, pageElements.length);
+        const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace, counted.onPainted));
+        await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
+        counted.done();
+        trace?.page(i + 1);
+      }
+      trace?.phase('save');
+      count.writing();
+      const saved = await newDoc.save(savePace());
+      count.finished();
+      return { blob: new Blob([saved], { type: 'application/pdf' }) };
+    } finally {
+      await loadingTask.destroy();
     }
-    trace?.phase('save');
-    count.writing();
-    const saved = await newDoc.save(savePace());
-    count.finished();
-    return { blob: new Blob([saved], { type: 'application/pdf' }) };
-  } finally {
-    await loadingTask.destroy();
-  }
+  });
 }
