@@ -42,7 +42,7 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
   it('comes when someone who gave up heads for the tabs, and once in 14 days', () => {
     giveUp();
     leaveByTheTop();
-    expect(document.body.textContent).toContain("hasn't been useful so far");
+    expect(document.body.textContent).toContain("We're early and learning");
     act(() => [...document.querySelectorAll('button')].find((b) => b.textContent === "I'm just browsing")!.click());
     expect(invited()).toBe(false);
     leaveByTheTop();

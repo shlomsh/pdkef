@@ -2,7 +2,7 @@
 const englishFeedbackMessages = {
   /** By the moment it opens at (`FeedbackMomentName`). */
   invite: {
-    leaving: { title: "We're sorry this hasn't been useful so far", body: 'PDkef is free and open source. If you have a moment, a few words about what was missing would really help you and others.' },
+    leaving: { title: "We're early and learning", body: 'Free and open source, built by someone like you. Mind sharing a few words?' },
     error: { title: "We're sorry, this keeps going wrong", body: "That's frustrating, and we would like to get it working for you. We've already filled in the technical details, so telling us takes a moment." },
   },
   /** A tool's own Feedback button. */
@@ -46,7 +46,7 @@ type FeedbackMessages = typeof englishFeedbackMessages;
 
 const hebrewFeedbackMessages: FeedbackMessages = {
   invite: {
-    leaving: { title: 'מצטערים שזה עדיין לא עזר לכם', body: 'PDkef חינמי ובקוד פתוח. אם יש לכם רגע, כמה מילים על מה שהיה חסר יעזרו מאוד לכם ולאחרים.' },
+    leaving: { title: 'אנחנו בתחילת הדרך, ולומדים', body: 'חינמי ובקוד פתוח, נבנה על ידי מישהו כמוכם. תרצו לשתף אותנו בכמה מילים?' },
     error: { title: 'מצטערים, זה שוב לא הצליח', body: 'זה מתסכל, ונשמח לסדר את זה בשבילכם. כבר מילאנו את הפרטים הטכניים, אז לספר לנו לוקח רגע.' },
   },
   button: 'משוב',
@@ -82,7 +82,7 @@ const hebrewFeedbackMessages: FeedbackMessages = {
 
 const indonesianFeedbackMessages: FeedbackMessages = {
   invite: {
-    leaving: { title: 'Maaf, ini belum membantu Anda', body: 'PDkef gratis dan open source. Jika ada waktu, beberapa kata tentang apa yang kurang akan sangat membantu Anda dan orang lain.' },
+    leaving: { title: 'Kami masih baru dan terus belajar', body: 'Gratis dan open source, dibuat oleh orang seperti Anda. Bersedia berbagi beberapa kata?' },
     error: { title: 'Maaf, ini terus gagal', body: 'Pasti menjengkelkan, dan kami ingin ini berhasil untuk Anda. Detail teknisnya sudah kami isi, jadi memberi tahu kami hanya butuh sebentar.' },
   },
   button: 'Masukan',
