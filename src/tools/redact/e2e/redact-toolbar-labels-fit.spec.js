@@ -3,7 +3,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { addDriveArrow } from '../../../../e2e/support/driveArrow.js';
 
-// RED-61: after a Delete export the Redact toolbar has eleven controls, and
+// RED-61: after a Delete export the Redact toolbar had eleven controls (thirteen since Clear), and
 // at 390px six per row gave each one 44.9px, narrower than "Download" (52.2px
 // of text). Labels are in the system font stack, so no pixel count holds on
 // every machine; the property that does is that every label's text extent
@@ -97,9 +97,9 @@ const lines = (page) => page.locator('[data-editor-toolbar]').evaluate((bar) => 
     .map(([, controls]) => `${controls.filter((c) => !c.matches('[data-drive-arrow]')).length}${controls.some((c) => c.matches('[data-drive-arrow]')) ? ' and the arrow' : ''}`);
 });
 
-// PDK-209: from 481 to 919px the row is two even lines, whatever is in it. The Drive arrow once dropped onto a third line
+// PDK-209: from 481 to 919px the row is two lines, whatever is in it. The Drive arrow once dropped onto a third line
 // by itself, and a picture's ten controls split 6 and 4.
-test('on a tablet the toolbar is two even lines, with the Drive arrow beside Download, and for a picture', async ({ page }) => {
+test('on a tablet the toolbar is two lines, with the Drive arrow beside Download, and for a picture', async ({ page }) => {
   await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
   await openFixture(page, 768);
   const at = async (expected) => {
@@ -108,18 +108,18 @@ test('on a tablet the toolbar is two even lines, with the Drive arrow beside Dow
       expect.soft(await lines(page), `at ${width}px`).toEqual(expected);
     }
   };
-  await at(['6', '6']);
+  await at(['6', '7']);
   // A phone held sideways is as wide as a tablet but has no height for a second line.
   await page.setViewportSize({ width: 844, height: 390 });
-  expect.soft(await lines(page), 'a phone held sideways').toEqual(['12']);
+  expect.soft(await lines(page), 'a phone held sideways').toEqual(['13']);
 
   await addDriveArrow(page);
-  await at(['6', '6 and the arrow']);
+  await at(['6', '7 and the arrow']);
 
-  // A picture has no text, so no Delete and no Find: ten controls.
+  // A picture has no text, so no Delete and no Find: eleven controls.
   await page.locator('[data-editor-toolbar]').evaluate((bar) => {
     bar.querySelector('[data-drive-arrow]').remove();
     for (const name of ['Delete', 'Find']) [...bar.children].find((c) => c.textContent.trim() === name).remove();
   });
-  await at(['5', '5']);
+  await at(['6', '5']);
 });

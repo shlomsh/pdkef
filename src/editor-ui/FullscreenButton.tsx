@@ -22,6 +22,7 @@ export default function FullscreenButton({
       type="button"
       className={styles.button}
       onClick={toggleFullscreen}
+      data-fullscreen-button
       title={title === null ? undefined : title ?? (isFullscreen ? exitLabel : label)}
       {...(iconOnly ? { 'data-icon-only': true } : {})}
     >

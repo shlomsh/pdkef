@@ -9,6 +9,7 @@ import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.ts
 import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
 import { hebrewRedactMessages } from './lib/hebrew/messages.ts';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
+import { englishClearingMessages, type ClearingMessages } from './lib/clearing/messages.ts';
 import { englishSavingMessages, type SavingMessages } from './lib/saving/messages.ts';
 
 export interface RedactToolCopy {
@@ -31,6 +32,7 @@ export interface RedactMessages {
   toolbarLabel: string;
   /** The empty state's line, before a file is chosen. */
   emptyMessage: string;
+  clearing: ClearingMessages;
   /** The page header's clear button. */
   clearPageTitle: string;
   /** The Download button's brief confirmation after a download. */
@@ -407,6 +409,7 @@ export const englishRedactMessages: RedactMessages = {
   undo: 'Undo',
   toolbarLabel: 'PDF redaction',
   emptyMessage: 'Select or drop a PDF or picture to redact',
+  clearing: englishClearingMessages,
   clearPageTitle: 'Clear every box on this page',
   downloadSaved: 'Saved',
   find: 'Find',

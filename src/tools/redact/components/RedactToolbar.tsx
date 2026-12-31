@@ -20,6 +20,7 @@ import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import { placesLeftBadge } from '../lib/placesNote.ts';
+import ClearButton from './ClearButton.tsx';
 import BrushToolMenu from './BrushToolMenu.tsx';
 import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
@@ -61,6 +62,8 @@ interface RedactToolbarProps {
     removeSelected?: () => void;
   };
   announce: (msg: string) => void;
+  /** Asks whether to take the open file out of this browser. */
+  onClear: () => void;
   fullscreen: { active: boolean; toggle: () => void };
   output: {
     download: () => void;
@@ -157,6 +160,7 @@ function TipWithVideo({ tip, video }: { tip: string; video: OfferedVideo }) {
 export default function RedactToolbar({
   tool,
   announce: setAnnouncement,
+  onClear,
   fullscreen,
   output,
   history,
@@ -332,10 +336,7 @@ export default function RedactToolbar({
             once left a phone unable to redo at all - keep them as two. */}
         <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart labels={{ undoTitle: editorText.undoButton, undoButton: editorText.undoButton, redoTitle: editorText.redoButton, redoButton: editorText.redoButton }} />
 
-        <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} label={editorText.viewFullscreen} exitLabel={editorText.viewExitFullscreen} />
-
-        {/* The united file action, in the exact slot Start over used to hold.
-            Both meant "I want a different file"; this one says it once. */}
+        <ClearButton onClick={onClear} disabled={exporting} />
         <button
           type="button"
           className={styles.button} data-replace
@@ -348,6 +349,8 @@ export default function RedactToolbar({
           </svg>
           <span className={styles.label}>{shellText.replaceShort}</span>
         </button>
+
+        <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} label={editorText.viewFullscreen} exitLabel={editorText.viewExitFullscreen} />
 
         <EditorExportActions
           variant="toolbar" lang={editorText.lang} dir={editorText.dir} keepDownloadOnPhone

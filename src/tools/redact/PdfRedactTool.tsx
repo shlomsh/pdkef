@@ -9,7 +9,7 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
-import FeedbackMoment from './components/FeedbackMoment.tsx';
+import DidYouKnow from './components/DidYouKnow.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
@@ -145,6 +145,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
+            getFileBytes={() => fileBytesRef.current}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
@@ -152,9 +153,8 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         </div>
       )}
 
-      <FeedbackMoment file={file} marks={state.edits.elements.length} busy={saving || !!ask}
-        onShown={() => dispatch({ type: 'NOTED', did: { action: 'see_feedback_invite' } })}
-        onTap={(button) => dispatch({ type: 'NOTED', did: { action: 'answer_feedback', button } })} />
+      <DidYouKnow file={file} marks={state.edits.elements.length} busy={saving || !!ask || isFullscreenActive} announce={setAnnouncement}
+        onDid={(did) => (file ? dispatch({ type: 'NOTED', did }) : void log.noteWithoutFile(did)) /* reason: it catches everything itself */} />
 
       <DetailsSheet
         open={details.detailsOpen}

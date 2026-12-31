@@ -44,7 +44,7 @@ const canon = (names) => names.map((n) => (/^more/i.test(n) ? 'More' : /^undo/i.
 
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-groups.pdf', starts: ['More', 'Undo'] },
-  { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo'] },
+  { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo', 'Clear'] },
 ];
 
 async function expectDividersAtEachViewport(page, tool, exportStart) {

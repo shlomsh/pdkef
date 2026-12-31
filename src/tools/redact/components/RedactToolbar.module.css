@@ -26,14 +26,14 @@
     padding-inline: 0.25rem;
   }
 
-  /* Full screen, the control before Replace, has the one label of two or three words. It breaks between them when one
+  /* Full screen has the one label of two or three words. It breaks between them when one
      line is too long: "Exit full screen" was cut at both ends on a phone, "Layar penuh" a little (PDK-216). It may
      use the button's side padding, so "Full screen" keeps one line on nearly every phone. */
-  .bar.bar.bar > button:has(+ [data-replace]) > span:last-child { white-space: normal; text-align: center; margin-inline: -0.125rem; }
+  .bar.bar.bar > [data-fullscreen-button] > span:last-child { white-space: normal; text-align: center; margin-inline: -0.125rem; }
 }
 
 /* A tablet, or a narrow window: two even rows, as on a phone (PDK-209, Shlomi 2026-12-22). On one line a control was
-   44 to 61px wide, and "Full screen" and "Download" were cut off at both ends. Six a row for the eleven or twelve
+   44 to 61px wide, and "Full screen" and "Download" were cut off at both ends. Six a row for the eleven to thirteen
    controls of a PDF, five for the nine or ten of a picture, which has no Delete and no Find. The Drive arrow is part of
    Download: it is not counted, and its width comes off the row. A phone held sideways is as wide but has no height for a
    second row, so it keeps one line. */
@@ -43,6 +43,22 @@
   .bar.bar.bar:has(> [data-drive-arrow]) { --arrow: 1.75rem; }
   .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
 }
+
+/* From 920px: the free room comes before Full screen, which keeps Download company; Clear and Replace stay with Undo and
+   Redo, behind a divider. The shared sheet puts the room before the control ahead of Replace, which is Clear here. */
+@media (min-width: 920px) {
+  .bar.bar.bar > [data-clear-file] { margin-inline-start: 15px; }
+  .bar.bar.bar > [data-fullscreen-button] { min-height: 40px; height: 40px; margin-inline-start: auto; }
+}
+
+/* With Share a PDF has thirteen controls. Two lines still: the six that work on the page, then the seven that do not, so
+   Undo and Redo are never parted. The gaps close as far as a 44px control needs. */
+@media (max-width: 480px), (max-width: 919px) and (min-height: 501px) {
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 2px; }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(-n + 6) { flex: 0 0 calc((100% - 5 * var(--toolbar-gap)) / 6); }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(n + 7):not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow, 0px) - 6 * var(--toolbar-gap)) / 7); }
+}
+@media (max-width: 374px) { .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 0px; } }
 
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted
    ground of an open menu, and a firmer ring while Peek is held. */

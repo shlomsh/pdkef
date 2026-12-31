@@ -77,14 +77,14 @@ const tools = [
   // 532px, where the comment above it says they stop fitting) and 334 the first
   // 4+4+3 width; 320, 360, 390, 430 and 500 sit between.
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-toolbar-e2e.pdf', wrapCases: [320, 334, 360, 390, 430, 500, 593, 594].map(balanced) },
-  // RED-31 made it eleven (Peek joined), so 300-320px packs 4+4+3.
+  // RED-31 made it eleven (Peek joined) and Clear twelve (2026-12-31), so 300-320px packs 4+4+4.
   // RED-02 made Redact ten controls (Find joined). At 300-320px the 44px touch
   // floor caps a line at four, and ten can only pack 4+4+2 there (the comment
   // above the 251px rule in SignToolbar.module.css works through why 4+3+3 is
   // unreachable). Shlomi chose that split over moving or hiding Find
   // (2026-09-27), so those widths pin it exactly: a lone stranded control
   // still fails.
-  { name: 'Redact', path: '/redact', fixture: 'redact-toolbar-e2e.pdf', wrapCases: [pinned(300, '4+4+3', 1), pinned(320, '4+4+3', 1), balanced(340)] },
+  { name: 'Redact', path: '/redact', fixture: 'redact-toolbar-e2e.pdf', wrapCases: [pinned(300, '4+4+4', 0), pinned(320, '4+4+4', 0), balanced(340)] },
 ];
 
 // The two viewports below the 920px icon-only breakpoint where every control's
