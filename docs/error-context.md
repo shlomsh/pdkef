@@ -153,7 +153,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   limit yet, so nothing reports them.
 - Since 2026-12-21 Redact's `RedactPagesStalled` (Highlight's is `HighlightPagesStalled`; no page drawn for 30 s while some wait) says how the drawing stood
   (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages`, `softer_pages`, `before_view_pages` and
-  `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` means the pages could not be
+  `in_view_pages` as bands (since 2026-12-31 also `in_view_waiting_pages`: 0 means only pages out of view were waiting; a page that failed to draw counts as done), `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` means the pages could not be
   costed: with `width_css: 0` the page was never measured on screen, a hang in our code; with a width, not every page size
   had been read from the PDF, and `sizes_read_pages` says how many had. None: the reader stopped answering, or every read
   failed, which `RedactReadPageSize...` reports by itself. Some: it is slow, or stopped part way. Pages done with some still

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DRAWN_PAGES_BYTES, drawnPageBytes, drawnPagesBudget, pageCopyPixels, pagesToDraw } from './pageBudget.ts';
+import { MAX_DRAWN_PAGES_BYTES, drawnPageBytes, drawnPagesBudget, pageCopyPixels, pagesForNow, pagesToDraw } from './pageBudget.ts';
 
 const GB = 1024 ** 3;
 const upTo = (count: number, from = 0) => Array.from({ length: count }, (_, i) => from + i);
@@ -98,5 +98,24 @@ describe('pagesToDraw', () => {
   it('stays near the view until the page sizes are known', () => {
     expect(plan({ costs: null, count: 2 })).toEqual([0, 1]);
     expect(plan({ costs: null, count: 40, shown: { first: 5, last: 5 } })).toEqual([3, 4, 5, 6, 7]);
+  });
+});
+
+describe('pagesForNow', () => {
+  const now = (done: number[], first: number, last = first) => sorted(pagesForNow({ wanted: new Set(upTo(20)), done: new Set(done), shown: { first, last } }));
+
+  it('keeps the pages done and adds the two nearest the view, below before above', () => {
+    expect(now([], 0)).toEqual([0, 1]);
+    expect(now([0, 1, 10], 10)).toEqual([0, 1, 9, 10, 11]);
+    expect(now([9, 10, 11], 10)).toEqual([8, 9, 10, 11, 12]);
+    expect(now([], 10)).toEqual([10, 11]);
+  });
+
+  it('starts every page in view, however many', () => {
+    expect(now([], 4, 8)).toEqual([4, 5, 6, 7, 8]);
+  });
+
+  it('adds none once every page is done', () => {
+    expect(now(upTo(20), 3)).toEqual(upTo(20));
   });
 });
