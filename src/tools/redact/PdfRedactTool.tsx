@@ -9,7 +9,8 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
-import FeedbackMoment from './components/FeedbackMoment.tsx';
+import DidYouKnow from './components/DidYouKnow.tsx';
+import useClearFile from './hooks/useClearFile.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import type { OfferedVideo } from '#shell/VideoOffer.tsx';
@@ -97,6 +98,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, savedCheck: details.savedCheck, held: details.held });
   const { ask, first } = useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details });
+  const clearing = useClearFile({ file, getFileBytes: () => fileBytesRef.current, onDone: (did) => dispatch({ type: 'NOTED', did }) });
   const note = ask && <SaveNote ask={ask} />;
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.
   // PDK-186: it covers the Saved message, so after a download it says it too.
@@ -145,6 +147,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
+            onClear={clearing.ask}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
@@ -152,9 +155,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         </div>
       )}
 
-      <FeedbackMoment file={file} marks={state.edits.elements.length} busy={saving || !!ask}
-        onShown={() => dispatch({ type: 'NOTED', did: { action: 'see_feedback_invite' } })}
-        onTap={(button) => dispatch({ type: 'NOTED', did: { action: 'answer_feedback', button } })} />
+      {clearing.dialog}
+      <DidYouKnow file={file} marks={state.edits.elements.length} busy={saving || !!ask || isFullscreenActive}
+        onDid={(did) => (file ? dispatch({ type: 'NOTED', did }) : void log.noteWithoutFile(did)) /* reason: it catches everything itself */} />
 
       <DetailsSheet
         open={details.detailsOpen}

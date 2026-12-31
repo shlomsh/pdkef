@@ -12,7 +12,7 @@ export type InviteButton = 'tell_team' | 'just_browsing' | 'not_now' | 'close';
 interface InviteProps {
   tool: ToolId;
   /** A Feedback button opens the form itself. */
-  moment: Exclude<FeedbackMomentName, 'button' | 'page'>;
+  moment: Exclude<FeedbackMomentName, 'button' | 'page' | 'leaving'>;
   onClose: () => void;
   /** Which button was tapped. Escape and a click outside are none. */
   onTap?: (button: InviteButton) => void;

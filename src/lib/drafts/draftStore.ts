@@ -28,7 +28,7 @@ export { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords
 // Moved out for size (ARCH-107); the public surface of this module is unchanged.
 export { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 export { MAX_RECENT_FILES, clearCurrentEntry, readCurrentEntryId, setCurrentEntry } from './draftRecentIndex.ts';
-export { removeRecentEntry } from './draftRemoval.ts';
+export { removeOpenFile, removeRecentEntry } from './draftRemoval.ts';
 
 /** The entry is there, but its file is missing or empty, or the record will not parse. */
 class SavedFileUnreadable extends WorkError {

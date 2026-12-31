@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { resetSinkForTests } from './analyticsSink.ts';
-import { MAX_OPENED, reportBrowserSeen, reportDocumentOpened, resetBrowserTrailForTests } from './browserTrail.ts';
+import { browserId, documentId, forgetDocuments, MAX_OPENED, reportBrowserSeen, reportDocumentOpened, resetBrowserTrailForTests } from './browserTrail.ts';
 import { setReportingEnabledForTests } from './errorReport.ts';
 
 let recorder: BeaconRecorder;
@@ -47,6 +47,23 @@ describe('a browser that comes by', () => {
       tool: 'sign', stage: 'viewed', device: expect.any(String), os: expect.any(String), $geoip_disable: true,
       $process_person_profile: false, $current_url: expect.any(String), $pathname: expect.any(String),
     });
+  });
+});
+
+describe('a file cleared from a tool', () => {
+  it('gives every document a new id from then on, and the browser keeps its own', async () => {
+    const before = [await documentId('fp'), await browserId()];
+    expect(await documentId('fp')).toBe(before[0]);
+    forgetDocuments();
+    const after = await documentId('fp');
+    expect(after).not.toBe(before[0]);
+    expect(await documentId('fp')).toBe(after);
+    expect(await browserId()).toBe(before[1]);
+  });
+
+  it('makes nothing where nothing was kept', () => {
+    forgetDocuments();
+    expect(localStorage.length).toBe(0);
   });
 });
 

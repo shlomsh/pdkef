@@ -6,7 +6,8 @@
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { UnsupportedBrowser } from '#lib/app/browserSupport.ts';
 import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
-import type { InviteButton } from '#shell/feedback/FeedbackInvite.tsx';
+import type { CardButton, CardMoment } from '../components/DidYouKnow.tsx';
+import type { LeaveReason } from '../components/WhyLeave.tsx';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactElement } from './redactElements.ts';
 import type { HeldAction } from './saveStep.ts';
@@ -45,10 +46,15 @@ export type PlainAction =
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
   | { action: 'hide_page' | 'show_page' }
-  /** The window that asks someone leaving for feedback opened by itself. */
-  | { action: 'see_feedback_invite' }
-  /** The button tapped in the window that asks someone leaving for feedback; never what they write. */
-  | { action: 'answer_feedback'; button: InviteButton };
+  /** Clear was pressed; it asks first. */
+  | { action: 'press_clear' }
+  /** The answer was yes, and the file is gone from this browser. */
+  | { action: 'clear_file' }
+  /** The "Did you know?" card opened by itself. `asks`: it also asked what got in the way. */
+  | { action: 'see_did_you_know'; after: CardMoment; asks: boolean }
+  | { action: 'tap_did_you_know'; after: CardMoment; button: CardButton }
+  /** Which ready answer was tapped. Words written after it go only to the feedback list. */
+  | { action: 'answer_did_you_know'; after: CardMoment; reason: LeaveReason };
 
 function marksOf(elements: readonly RedactElement[]): Marks {
   const used = usedMarks(elements);

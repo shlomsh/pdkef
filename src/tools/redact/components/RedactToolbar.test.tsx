@@ -22,7 +22,8 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+  function mount({ onClear = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    onClear?: () => void;
     left?: { count: number; ids: string[]; show: () => void } | null;
     picturesOnly?: boolean;
     picture?: boolean;
@@ -42,6 +43,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
+          onClear={onClear}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true, left }}
@@ -129,6 +131,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: 'blackout', locked: false, set: vi.fn() }}
+          onClear={() => {}}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn() }}
@@ -190,13 +193,23 @@ describe('RedactToolbar returning-work status', () => {
     expect(root.getAttribute('data-labels')).toBe('stack');
   });
 
-  it('RED-73: Find and Undo start a group, nothing else does; Replace is marked', () => {
+  it('RED-73: Find, Undo and Clear start a group, nothing else does; Replace is marked', () => {
     mount();
     const root = container.querySelector('[data-editor-toolbar]')!;
     const starts = Array.from(root.children).filter((c) => c.hasAttribute('data-group-start')).map((c) => c.textContent?.trim());
-    expect(starts).toEqual(['Find', 'Undo']);
+    expect(starts).toEqual(['Find', 'Undo', 'Clear']);
     expect(container.querySelector('[data-redact-find-toggle]')!.hasAttribute('data-group-start')).toBe(true);
     expect(container.querySelector(`button[aria-label="${FILE_ACTIONS.replace.label}"]`)!.hasAttribute('data-replace')).toBe(true);
+  });
+
+  it('Clear and Replace follow Undo and Redo, Full screen stands by Download, and Clear only asks', () => {
+    const onClear = vi.fn();
+    mount({ onClear });
+    const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    const from = names.indexOf('Undo');
+    expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', 'Clear', FILE_ACTIONS.replace.label, 'Full screen']);
+    act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
+    expect(onClear).toHaveBeenCalledTimes(1);
   });
 
   it('RED-73: Find open and Peek held never wear the armed class', () => {
@@ -250,6 +263,7 @@ describe('RedactToolbar over the real arming, undo and reducer', () => {
     return (
       <RedactToolbar
         tool={{ active: state.tool.activeStyle, locked: state.tool.toolLocked, set: arming.setTool }}
+        onClear={() => {}}
         announce={(message) => dispatch({ type: 'ANNOUNCED', message })}
         fullscreen={{ active: false, toggle: () => {} }}
         output={{ download: () => {}, prepareShare: () => {}, share: () => {} }}

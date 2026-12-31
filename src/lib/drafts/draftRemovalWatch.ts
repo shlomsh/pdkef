@@ -91,6 +91,11 @@ export function noteTabEntry(id: string | null) {
  * transaction: it may have waited there while the news came. */
 export const wasRemoved = (id: string) => refused.has(id);
 
+/** This tab is clearing its own open file: nothing here may write it back, the reload's own flush included. */
+export const refuseWrites = (id: string) => void refused.add(id);
+/** The removal did not go through, so the file is still open and kept as before. */
+export const allowWrites = (id: string) => void refused.delete(id);
+
 /** Tell every other tab which entries are gone. */
 export function announceRemoved(removed: string[]) {
   try {

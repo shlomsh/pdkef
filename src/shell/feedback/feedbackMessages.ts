@@ -2,7 +2,6 @@
 const englishFeedbackMessages = {
   /** By the moment it opens at (`FeedbackMomentName`). */
   invite: {
-    leaving: { title: "We're early and learning", body: 'Free and open source, built by someone like you. Mind sharing a few words?' },
     error: { title: "We're sorry, this keeps going wrong", body: "That's frustrating, and we would like to get it working for you. We've already filled in the technical details, so telling us takes a moment." },
   },
   /** A tool's own Feedback button. */
@@ -46,7 +45,6 @@ type FeedbackMessages = typeof englishFeedbackMessages;
 
 const hebrewFeedbackMessages: FeedbackMessages = {
   invite: {
-    leaving: { title: 'אנחנו בתחילת הדרך, ולומדים', body: 'חינמי ובקוד פתוח, נבנה על ידי מישהו כמוכם. תרצו לשתף אותנו בכמה מילים?' },
     error: { title: 'מצטערים, זה שוב לא הצליח', body: 'זה מתסכל, ונשמח לסדר את זה בשבילכם. כבר מילאנו את הפרטים הטכניים, אז לספר לנו לוקח רגע.' },
   },
   button: 'משוב',
@@ -82,7 +80,6 @@ const hebrewFeedbackMessages: FeedbackMessages = {
 
 const indonesianFeedbackMessages: FeedbackMessages = {
   invite: {
-    leaving: { title: 'Kami masih baru dan terus belajar', body: 'Gratis dan open source, dibuat oleh orang seperti Anda. Bersedia berbagi beberapa kata?' },
     error: { title: 'Maaf, ini terus gagal', body: 'Pasti menjengkelkan, dan kami ingin ini berhasil untuk Anda. Detail teknisnya sudah kami isi, jadi memberi tahu kami hanya butuh sebentar.' },
   },
   button: 'Masukan',
