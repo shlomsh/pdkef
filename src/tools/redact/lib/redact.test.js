@@ -216,7 +216,8 @@ describe('redactPdf library integration with real fixtures', () => {
 
     describe('with pages drawn ahead of it (PDK-300)', () => {
       const all = () => [0, 1, 2, 3, 4].map((page) => blackout(`p${page}`, page));
-      const pace = () => ({ signal: new AbortController().signal, pause: vi.fn(async () => {}) });
+      let paused = 0;
+      const pace = () => ({ signal: new AbortController().signal, pause: async () => { paused += 1; } });
       const picture = () => ({ jpeg: new Uint8Array(Buffer.from(JPEG_1X1_BASE64, 'base64')), width: 595, height: 842 });
       const ahead = (marks) => {
         store.open(bytes, marks.map(({ pageIndex }) => pageIndex));
@@ -230,10 +231,11 @@ describe('redactPdf library integration with real fixtures', () => {
         const task = pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) });
         onTestFinished(() => task.destroy());
         const doc = await task.promise;
+        paused = 0;
         const { signal, pause } = pace();
         const made = await drawPageAhead(doc, 1, [blackout('a', 1)], { signal, pause });
         expect([...made.jpeg]).toEqual([...picture().jpeg]);
-        expect(pause).toHaveBeenCalled();
+        expect(paused).toBeGreaterThan(0);
         expect(fillRectStyles).toContain('#000000');
         const stop = new AbortController();
         const late = drawPageAhead(doc, 2, [blackout('a', 2)], { signal: stop.signal, pause: async () => stop.abort() });

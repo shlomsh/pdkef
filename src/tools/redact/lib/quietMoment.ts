@@ -1,7 +1,7 @@
 /** Anything the person does with the page, coming back to its tab included. Moving the mouse with nothing pressed is not in it: that alone never waits for us. */
 const TOUCHED = ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'wheel', 'touchmove', 'scroll', 'visibilitychange'] as const;
 
-export interface QuietWatch {
+interface QuietWatch {
   /** Settles once the tab is in view, nothing is held down and nothing was touched for the whole quiet time, or as soon as `signal` fires. */
   wait(signal: AbortSignal): Promise<void>;
   stop(): void;

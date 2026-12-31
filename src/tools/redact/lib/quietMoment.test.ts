@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { watchQuiet, type QuietWatch } from './quietMoment.ts';
+import { watchQuiet } from './quietMoment.ts';
 
 describe('watchQuiet', () => {
-  let quiet: QuietWatch;
+  let quiet: ReturnType<typeof watchQuiet>;
   let stop: AbortController;
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });

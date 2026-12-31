@@ -130,7 +130,7 @@ export type StayBand = (typeof STAY_BANDS)[number];
  * What drawing pages ahead of Download cost the device for this file (PDK-301), left out when nothing was: `ahead_drawn`, pages drawn
  * ahead, `ahead_ms`, the time it took, and `kept_size`, the most room the pictures of pages took at once. As bands; Redact only.
  */
-export const WORK_BANDS = ['le250ms', 'le1s', 'le2.5s', 'le4s', 'le10s', 'le30s', 'le60s', 'gt60s'] as const;
+const WORK_BANDS = ['le250ms', 'le1s', 'le2.5s', 'le4s', 'le10s', 'le30s', 'le60s', 'gt60s'] as const;
 export type WorkBand = (typeof WORK_BANDS)[number];
 export interface WorkAhead {
   ahead_drawn?: PageBand;

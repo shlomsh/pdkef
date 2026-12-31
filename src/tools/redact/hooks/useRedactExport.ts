@@ -88,13 +88,14 @@ function useRetireOnLeave(exportRun: { invalidate(): boolean }, checkGate: Check
 /** The part of what drawn pages may take on this device (pageLimit.ts) that the pictures of the last save may take beside them. */
 const KEPT_SHARE = 1 / 8;
 
-/** The pictures of covered pages, kept while their file is open (PDK-301). */
-function useKeptPictures(file: File | null, pageLimit: number): PictureStore {
+/** The pictures of covered pages, kept while their file is open (PDK-301), some drawn ahead of the save until `stopAhead` (PDK-300). */
+function useKeptPictures(state: RedactState, getSource: () => ArrayBuffer | null, pageLimit: number): { kept: PictureStore; stopAhead: () => void } {
+  const { file } = state.document;
   // A limit that went down says the device is short of room, so they go then too.
   const store = useMemo(() => createPictureStore(pageLimit * KEPT_SHARE, notePicturesKept), [file, pageLimit]);
   useEffect(resetWorkAhead, [file]);
   useEffect(() => store.close, [store]);
-  return store;
+  return { kept: store, stopAhead: useDrawAhead({ state, kept: store, getSource }) };
 }
 
 /** The marks a save now would have to draw. One with deletions, or as pictures only, uses no earlier picture. */
@@ -291,7 +292,8 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
 }
 
 /** The bar starts over for each copy made. The copy made again without its file details is the same press, so it is counted once. */
-function startPress({ cleaned }: ExportOverrides, progress: ExportProgress) {
+function startPress({ cleaned }: ExportOverrides, progress: ExportProgress, stopAhead: () => void) {
+  stopAhead();
   progress.reset(cleaned !== undefined);
   if (cleaned) return;
   recordAction('export');
@@ -381,8 +383,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
-  const kept = useKeptPictures(file, pageLimit);
-  const stopAhead = useDrawAhead({ state, kept, getSource: getFileBytes });
+  const { kept, stopAhead } = useKeptPictures(state, getFileBytes, pageLimit);
   const { checkGate, reusable, downloadedAnyway, alreadyHeldFor, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useRetireOnLeave(exportRun, checkGate);
@@ -415,7 +416,6 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     if (!file) return null;
     // A new export answers any hold still open: that copy is no longer the one being made.
     checkGate.decide({ kind: 'stale' });
-    stopAhead();
     if (elements.length === 0) { setAnnouncement(words.drawFirst); return null; }
 
     const hasBoxes = elements.some((el) => el.type !== 'delete');
@@ -423,7 +423,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       type: 'EXPORT_STARTED',
       announcement: hasBoxes ? words.exportSaving : t.exportDeleting,
     });
-    startPress(overrides, progress);
+    startPress(overrides, progress, stopAhead);
     // DEBT-18: everything this run is an export *of*, captured before the first await;
     // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();

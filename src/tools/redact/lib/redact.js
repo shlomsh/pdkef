@@ -290,6 +290,37 @@ function takeKept({ store, marked, covered, trace, bytes, pages }) {
 }
 
 /**
+ * Every blur of a page, each cut from `source`: the page as the solid boxes left it.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {HTMLCanvasElement} source
+ * @param {readonly { instruction: RedactionInstruction, stroke: Parameters<typeof cutStroke>[1] | null, x: number, y: number, w: number, h: number }[]} blurs
+ * @param {number} scale
+ * @param {import('./exportTrace.ts').ExportTrace | undefined} trace
+ * @param {() => Promise<void>} onBlurred
+ */
+async function paintBlurs(ctx, source, blurs, scale, trace, onBlurred) {
+  for (const { instruction, stroke, x, y, w, h } of blurs) {
+    const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
+    const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
+    if (stroke) {
+      const piece = cutStroke(blur, stroke);
+      ctx.drawImage(piece, x, y);
+      releaseCanvas(piece);
+    } else {
+      ctx.save();
+      if (instruction.element.roundEnds) {
+        traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
+        ctx.clip();
+      }
+      ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
+      ctx.restore();
+    }
+    releaseCanvas(blur.canvas);
+    await onBlurred();
+  }
+}
+
+/**
  * Paints the page's redaction boxes onto its rendered canvas. A whiteout placed before its page was ever drawn has no
  * colour yet (PDK-165): it is read here, before anything covers the page, and passed to `onColours`.
  * @param {CanvasRenderingContext2D} ctx
@@ -373,25 +404,7 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
     /** @type {CanvasRenderingContext2D} */ (source.getContext('2d', { willReadFrequently: true })).drawImage(canvas, 0, 0);
     trace?.pixelsRead(performance.now() - readStarted);
     try {
-      for (const { instruction, stroke, x, y, w, h } of blurs) {
-        const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
-        const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
-        if (stroke) {
-          const piece = cutStroke(blur, stroke);
-          ctx.drawImage(piece, x, y);
-          releaseCanvas(piece);
-        } else {
-          ctx.save();
-          if (instruction.element.roundEnds) {
-            traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
-            ctx.clip();
-          }
-          ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
-          ctx.restore();
-        }
-        releaseCanvas(blur.canvas);
-        await painted(1, true);
-      }
+      await paintBlurs(ctx, source, blurs, scale, trace, () => painted(1, true));
     } finally {
       releaseCanvas(source);
     }
