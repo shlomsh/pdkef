@@ -53,7 +53,7 @@ export type PlainAction =
   /** The "Did you know?" card opened by itself. `asks`: it also asked what got in the way. */
   | { action: 'see_did_you_know'; after: CardMoment; asks: boolean }
   | { action: 'tap_did_you_know'; after: CardMoment; button: CardButton }
-  /** Which ready answer was tapped. Words written after it go only to the feedback list. */
+  /** A ready answer that was sent, one of these for each. Words sent beside them go only to the feedback list. */
   | { action: 'answer_did_you_know'; after: CardMoment; reason: LeaveReason };
 
 function marksOf(elements: readonly RedactElement[]): Marks {
