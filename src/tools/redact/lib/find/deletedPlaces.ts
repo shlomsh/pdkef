@@ -21,7 +21,7 @@ import type { FindMatch, PercentBox } from './types.ts';
 export interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox }
 type DeletedMark = { pageIndex: number; kind: string; preview?: string } & PercentBox;
 
-interface DeletedPlaces<P> extends PlacesAround {
+export interface DeletedPlaces<P> extends PlacesAround {
   /** What a deletion takes out at each place. */
   pieces: ReadonlyMap<string, P[]>;
   /** The places where that is the phrase and nothing else. */
@@ -67,7 +67,7 @@ export function deletionsTogether(deletions: readonly DeleteElement[], past: rea
   return [...together.values()];
 }
 
-interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }
+export interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }
 
 /** Where the phrase that `marks`, one deletion, took out is, as whole words. Null when it is nowhere else, or too short to look for. */
 export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly SearchablePage[], measure?: MeasureText, search: PhraseSearch = phraseSearch(pages, measure)): PhrasePlaces | null {

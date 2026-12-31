@@ -1,9 +1,11 @@
 import { useMemo, useRef } from 'preact/hooks';
 import { placeLookup, placesLeft, type PlaceLookup } from '../lib/placesLeft.ts';
+import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
 import type { Uncounted } from '../lib/checkHold.ts';
 import { copyOf, isSaving } from '../lib/saveStep.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
+import useQuiet from './useQuiet.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
 /** The places with the same words that nobody has decided on yet, over everything covered or deleted; null when there are none. */
@@ -14,37 +16,57 @@ export interface PlacesLeft {
   show: () => void;
 }
 
+/** The marks as they were when the person last stopped changing them. */
+export interface QuietEdits {
+  elements: RedactState['edits']['elements'];
+  past: RedactState['edits']['history']['past'];
+  deletedIds: RedactEditing['deleteTool']['markedForDeletionIds'];
+  pieces: RedactEditing['deleteTool']['deletableObjects'];
+}
+
+/**
+ * What the note under a box and the count on Download go by. Three things count at once: a mark just made in a file
+ * that is not long, once, whose controls wait to know if the note takes them in; an answer given in the note; and everything there is when a save starts.
+ */
+export function useQuietEdits({ edits: { elements, history: { past } }, places, save, document: { pdfDocument, numPages } }: RedactState, { deleteTool: { markedForDeletionIds: deletedIds, deletableObjects: pieces } }: Pick<RedactEditing, 'deleteTool'>): QuietEdits {
+  const edits = useMemo(() => ({ elements, past, deletedIds, pieces }), [elements, past, deletedIds, pieces]);
+  const answered = places !== null && places.currentId !== null && past[0]?.operation === 'add';
+  const isNew = (known: QuietEdits) => numPages <= MAX_PAGES && places?.offering === true && !known.elements.some(({ id }) => id === places.markId);
+  return useQuiet(edits, { of: pdfDocument, now: (known) => answered || isSaving(save) || isNew(known) });
+}
+
 /** What the count and the note read about the words, read once for both. */
 export function usePlaceLookup({ find: { pages, measure } }: RedactFind): PlaceLookup | null {
   return useMemo(() => pages && placeLookup(pages, measure), [pages, measure]);
 }
 
 /**
- * PDK-186: what is left, for the Download button and the question it asks. Only once the pages' text is there, which is
- * when the note under a box can speak too. `uncounted` is what the last copy was asked for without a question about: all
+ * PDK-186: what is left, for the number on Download and the note after it. Only once the pages' text is there, which is
+ * when the note under a box can speak too. `uncounted` is what nobody had counted when the last copy was asked for: all
  * of it where the text was not there yet, and otherwise the few places no note can go to. The check of the copy says
  * nothing about the rest.
  */
-export default function usePlacesLeft({ state, dispatch, editing, findKit: { find }, lookup }: {
+export default function usePlacesLeft({ state, dispatch, quiet: { elements, past, deletedIds, pieces }, findKit: { find }, lookup }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
-  editing: Pick<RedactEditing, 'deleteTool'>;
+  quiet: QuietEdits;
   findKit: RedactFind;
   lookup: PlaceLookup | null;
 }): { left: PlacesLeft | null; uncounted: Uncounted } {
-  const { elements, history: { past } } = state.edits;
   const { pages, measure } = find;
-  const { deletableObjects, markedForDeletionIds } = editing.deleteTool;
   const { skippedPlaces } = state;
   const found = useMemo(
-    () => pages && lookup && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces: deletableObjects, deletedIds: markedForDeletionIds, lookup, measure }),
-    [elements, past, pages, skippedPlaces, deletableObjects, markedForDeletionIds, lookup, measure],
+    () => pages && lookup && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces, deletedIds, lookup, measure }),
+    [elements, past, pages, skippedPlaces, pieces, deletedIds, lookup, measure],
   );
   const open = found?.left;
   const next = open?.[0];
-  // Words read only once the copy was being made were not told about in time.
   const uncounted = useRef<Uncounted>('all');
-  if (!isSaving(state.save) && copyOf(state.save) === null) uncounted.current = found?.uncounted ?? 'all';
+  // As of the first moment of the save, which already has the last marks: words read later were not told about in time.
+  const inSave = isSaving(state.save) || copyOf(state.save) !== null;
+  const latched = useRef(false);
+  if (!inSave || !latched.current) uncounted.current = found?.uncounted ?? 'all';
+  latched.current = inSave;
   return {
     uncounted: uncounted.current,
     left: open && next ? {

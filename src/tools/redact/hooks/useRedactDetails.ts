@@ -32,7 +32,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   findKit: RedactFind;
   /** PDK-179: Fix it deletes a Delete repeat the way the person did. */
   deleteTool: Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
-  /** PDK-186: the places in plain sight that had no question before the copy was made (usePlacesLeft.ts). */
+  /** PDK-186: the places in plain sight that were not counted before the copy was made (usePlacesLeft.ts). */
   uncounted: Uncounted;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<unknown>;
   /** PDK-179: the export asks the check through this before the copy leaves the page. */
@@ -107,26 +107,38 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   const plannedFix = () => (check.status === 'done' ? planFix({
     outcome: check.outcome, detailsSurvived: survived, elements, skipped: state.skippedPlaces, file: deleteTool.deletableObjects, deletedIds: deleteTool.markedForDeletionIds,
   }) : null);
-  /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
-  const fixHeld = (heldAs: HeldAction): Promise<ExportResult> => {
+  /** Does the plan as one edit, then makes the file again without what it takes out. */
+  const fixThen = <T,>(make: (fresh: Exports, overrides: ExportOverrides) => Promise<T>): Promise<T | null> => {
     const plan = plannedFix();
     if (!plan || (plan.matches.length === 0 && plan.places.length === 0 && plan.pieces.length === 0)) return Promise.resolve(null);
     return afterEdit(() => {
       redactMatches(plan.matches, plan.styleOf);
       deleteTool.markObjects(plan.pieces);
       for (const place of plan.places) dispatch({ type: 'PLACE_REMOVED', entry: placeEntry(place) });
-    }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
+    }, (fresh) => make(fresh, { removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }));
+  };
+  /** The export that was held delivers the result. */
+  const fixHeld = (heldAs: HeldAction): Promise<ExportResult> => fixThen((fresh, overrides) => fresh.makeChecked(overrides, heldAs));
+  /** For a copy that is already saved: another one, saved the same way. */
+  const fixSaved = (mode: 'download' | 'share') => fixThen((fresh, overrides) => fresh.handleSavePdf(mode, overrides));
+
+  const fixCounts = ({ matches, places, pieces }: NonNullable<ReturnType<typeof plannedFix>>) => ({ places: places.length, covers: matches.length, pieces: pieces.length });
+
+  /** The words the check found in the copy that was saved, for the note beside it; null when there are none, or when it was stopped over them first. */
+  const wordsInSaved = () => {
+    if (state.save.at !== 'saved' || check.status !== 'done' || copyCameOutWrong(check.outcome, survived) || check.outcome.results.every(({ findings }) => findings.length === 0)) return null;
+    return { outcome: check.outcome, fix: fixCounts(plannedFix()!) };
   };
 
   /** The copy the check stopped before it left the page: what for, and what Fix it can do about it. Null when none is. */
   const heldCopy = () => {
     if (state.save.at !== 'held' || check.status !== 'done') return null;
-    const { matches, places, pieces, otherGaps, pointAt } = plannedFix()!;
+    const plan = plannedFix()!;
     return {
       action: state.save.action, outcome: check.outcome, survived: savedCheck.detailsSurvived,
       /** The copy itself came out wrong: a warning (RedactHold), where words left somewhere are a question (useSaveAsk). */
       wrong: copyCameOutWrong(check.outcome, survived),
-      fix: { counts: { places: places.length, covers: matches.length, pieces: pieces.length }, otherGaps, pointAt },
+      fix: { counts: fixCounts(plan), otherGaps: plan.otherGaps, pointAt: plan.pointAt },
     };
   };
 
@@ -140,7 +152,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     return afterEdit(commit, (fresh) => fresh.handleSavePdf('download', { details: state.edits.details }));
   };
 
-  return { traces, rows, detailsOpen, openDetails, closeDetails, savedCheck, held: heldCopy(), fixHeld };
+  return { traces, rows, detailsOpen, openDetails, closeDetails, savedCheck, held: heldCopy(), fixHeld, wordsInSaved: wordsInSaved(), fixSaved };
 }
 
 export type RedactDetails = ReturnType<typeof useRedactDetails>;

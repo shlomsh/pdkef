@@ -1,7 +1,7 @@
 /**
- * PDK-186: the one question a save can ask before it goes ahead: words the person covered are still elsewhere. Pure:
- * when it goes away, and what it says about a copy the check found something hidden in. Advice only: the way on is
- * always there, and pressing it is the answer.
+ * PDK-186: words the person covered are still elsewhere. A file that was saved says so in a note beside it; one that goes
+ * straight to another tool asks first, and there the way on is always one press. Pure: when the question goes away, and
+ * what is said about a copy the check found something hidden in.
  */
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
@@ -56,12 +56,16 @@ function helpLabel({ places, covers, pieces }: FixCounts, { ask, hold }: RedactM
   return pieces === 1 ? ask.deleteIt : ask.deleteThem;
 }
 
-/** The note for a copy the check stopped over words alone: where they still are, and what would take them out. */
+/** Each place words were found, once: two of the person's phrases in one bookmark are one place to look at. */
+const spotsOf = ({ results }: Pick<CheckOutcome, 'results'>) => new Map(results.flatMap(({ findings }) => findings).map((finding) => (
+  [finding.kind === 'in-place' ? `place-${finding.placeIndex}` : `page-${finding.pageIndex}`, finding]
+)));
+
+export const countSpots = (outcome: Pick<CheckOutcome, 'results'>) => spotsOf(outcome).size;
+
+/** The note for a copy with words left in it: where they still are, and what would take them out. */
 export function heldAskView(outcome: Pick<CheckOutcome, 'results'>, fix: FixCounts, messages: RedactMessages = englishRedactMessages): { text: string; help: string | null } {
-  // Two of the person's phrases in one bookmark are one place to look at.
-  const spots = new Map(outcome.results.flatMap(({ findings }) => findings).map((finding) => (
-    [finding.kind === 'in-place' ? `place-${finding.placeIndex}` : `page-${finding.pageIndex}`, finding]
-  )));
+  const spots = spotsOf(outcome);
   const [only] = spots.values();
   return { text: spots.size === 1 ? spotText(only!, messages) : stillInText(spots.size, messages), help: helpLabel(fix, messages) };
 }

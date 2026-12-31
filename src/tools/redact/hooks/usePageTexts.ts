@@ -11,6 +11,9 @@ type PageTextsState =
   | { status: 'ready'; pages: SearchablePage[] }
   | { status: 'failed'; pages: SearchablePage[] };
 
+/** How often the pages read so far are shown: ones read before come all at once, and each showing draws the tool again. */
+const SHOW_EVERY_MS = 100;
+
 const IDLE: PageTextsState = { status: 'idle', pages: [] };
 
 /**
@@ -35,6 +38,7 @@ export default function usePageTexts(
     setState({ status: 'reading', pages: [] });
     (async () => {
       const pages: SearchablePage[] = [];
+      let shownAt = performance.now();
       try {
         const pdfjs = await getPdfjs();
         for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
@@ -42,6 +46,8 @@ export default function usePageTexts(
           const page = await readSearchablePage(pdfjs, pdfDocument, pageIndex, { report: { pages: numPages } });
           if (!current) return;
           pages.push(page);
+          if (performance.now() - shownAt < SHOW_EVERY_MS) continue;
+          shownAt = performance.now();
           setState({ status: 'reading', pages: [...pages] });
         }
         finished = true;

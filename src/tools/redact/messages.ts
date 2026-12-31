@@ -193,7 +193,7 @@ export interface RedactMessages {
   finish: FinishMessages;
   /* PDK-179: a copy the check held back before it left the page. */
   hold: HoldMessages;
-  /* PDK-186: the question before a save (saveAsk.ts). */
+  /* PDK-186: where the words still are, after a save or before a hand-off (saveAsk.ts). */
   ask: AskMessages;
   /* Deleted-object summaries and chips (deleteMarquee.ts, sameImage.ts, useDeleteTool.ts). */
   deleted: DeletedMessages;

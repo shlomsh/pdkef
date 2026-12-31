@@ -1,5 +1,5 @@
 import { act } from 'preact/test-utils';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
@@ -10,6 +10,10 @@ import type { PlacesAction } from '../lib/placesNote.ts';
 import { planFix } from '../lib/planFix.ts';
 import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
+import { setQuietForTests } from './useQuiet.ts';
+
+beforeEach(() => setQuietForTests(0));
+afterEach(() => setQuietForTests());
 
 /**
  * PDK-233: every way to deal with a place, against everyone who says whether it is dealt with: the note under the box,

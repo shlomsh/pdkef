@@ -24,7 +24,7 @@ import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null, video, getFileBytes }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, closeDone = finish.closeStrip, first, left = null, video, getFileBytes }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -36,8 +36,10 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   finish: RedactFinishState;
   /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
   hold?: ComponentChildren;
-  /** PDK-186: the question before a save pressed here (SaveNote), or null; `first` asks it. */
+  /** PDK-186: where the words still are, for a save pressed here (SaveNote), or null; `first` asks it. */
   ask?: ComponentChildren;
+  /** Closes the Saved message with the note in it. */
+  closeDone?: () => void;
   first: SaveAskState['first'];
   /** PDK-186: places with the same words still undecided (usePlacesLeft). */
   left?: PlacesLeft | null;
@@ -135,22 +137,23 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           />
         ),
         // PDK-179: a toolbar Download the check held shows the hold where the person is looking.
-        doneStrip: ask ?? (showSaving ? (
+        doneStrip: showSaving ? (
           <DoneStrip label={t.savingLabel} data-redact-saving-strip><SaveProgress {...saving} /></DoneStrip>
         ) : showStrip && hold ? (
           <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
             {hold}
           </DoneStrip>
-        ) : showStrip && facts.phase === 'saved' && (
+        ) : showStrip && facts.phase === 'saved' ? (
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}
             handoffFailed={state.handoffFailed}
             onHandoff={(tool) => { finish.startedIn('toolbar'); void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
-            onClose={finish.closeStrip}
+            onClose={closeDone}
+            note={ask}
             picture={exp.picture}
           />
-        )),
+        ) : ask,
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
         stripFirst: Boolean(ask) || showSaving || (showStrip && Boolean(hold || facts.unchecked || facts.unread || facts.cleaned)),
       }}

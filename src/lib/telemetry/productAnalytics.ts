@@ -235,10 +235,10 @@ const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.
 
 /**
  * PDK-181: how one check of the saved copy ended, on a hold why (as categories only), and how long it took (as a
- * band). A hold starts the wait that `reportHoldAnswer` ends.
+ * band). A hold the person has to answer (`waits`) starts the wait that `reportHoldAnswer` ends.
  */
-export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, { reasons = [], tookMs }: { reasons?: readonly HoldReason[]; tookMs?: number } = {}): void {
-  if (result === 'held') heldAt = now();
+export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, { reasons = [], tookMs, waits = true }: { reasons?: readonly HoldReason[]; tookMs?: number; waits?: boolean } = {}): void {
+  if (result === 'held' && waits) heldAt = now();
   const ms = timeBucket(tookMs);
   reportFileEvent('tool_check_result', tool, { ...currentSource(), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
 }

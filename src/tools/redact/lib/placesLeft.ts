@@ -4,7 +4,7 @@
  * button. Pure; no DOM. Words only: a picture elsewhere has its note, and is not counted here.
  */
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
-import { deletedPlaces, deletionsTogether, phrasePlaces, type Piece } from './find/deletedPlaces.ts';
+import { deletedPlaces, deletionsTogether, phrasePlaces, type DeletedPlaces, type PhrasePlaces, type Piece } from './find/deletedPlaces.ts';
 import { hiddenBy, phraseSearch, type HiddenBy, type PhraseSearch, type SearchablePage } from './find/findMatches.ts';
 import type { MeasureText } from './find/matchBoxes.ts';
 import { otherPlaces } from './find/otherPlaces.ts';
@@ -12,11 +12,13 @@ import type { FindMatch } from './find/types.ts';
 import { isCover, isDeleteElement, isStroke, type RedactCoverElement, type RedactElement, type RedactStrokeElement } from './redactElements.ts';
 import { holdsText, placeStates, type PlaceState } from './placeState.ts';
 
-/** What was read for one set of pages. An edit changes one box, so the rest is not read again. */
+/** What was looked for and found in one set of pages, kept while they are open: an edit changes one box, so the rest is not worked out again. */
 export interface PlaceLookup {
   search: PhraseSearch;
   isHidden: HiddenBy;
   around: (cover: RedactCoverElement) => ReturnType<typeof otherPlaces>;
+  /** What a deletion would take out at each place of a deleted phrase. */
+  deletedAt: <P extends Piece>(said: PhrasePlaces, pieces: readonly P[]) => DeletedPlaces<P> | null;
 }
 
 /** The stretch the middle of the brush went over: its round ends often reach the word next to the one that was meant. */
@@ -29,6 +31,7 @@ function withoutEnds(stroke: RedactStrokeElement): RedactStrokeElement {
 export function placeLookup(pages: readonly SearchablePage[], measure?: MeasureText): PlaceLookup {
   const search = phraseSearch(pages, measure);
   const known = new WeakMap<RedactCoverElement, ReturnType<typeof otherPlaces>>();
+  const atPieces = new WeakMap<readonly Piece[], Map<string, DeletedPlaces<Piece> | null>>();
   const read = (cover: RedactCoverElement) => otherPlaces(cover, pages, measure, search);
   return {
     search,
@@ -36,6 +39,13 @@ export function placeLookup(pages: readonly SearchablePage[], measure?: MeasureT
     around: (cover) => {
       if (!known.has(cover)) known.set(cover, read(cover) ?? (isStroke(cover) ? read(withoutEnds(cover)) : null));
       return known.get(cover)!;
+    },
+    deletedAt: <P extends Piece>(said: PhrasePlaces, pieces: readonly P[]) => {
+      const found = atPieces.get(pieces) ?? new Map<string, DeletedPlaces<Piece> | null>();
+      atPieces.set(pieces, found);
+      const key = [said.phrase, ...said.marks.map(({ pageIndex, left, top, width, height }) => [pageIndex, left, top, width, height].join(' '))].join('\n');
+      if (!found.has(key)) found.set(key, deletedPlaces(said, pages, pieces));
+      return found.get(key) as DeletedPlaces<P> | null;
     },
   };
 }
@@ -55,7 +65,7 @@ const inOrder = (a: FindMatch, b: FindMatch) => a.pageIndex - b.pageIndex || a.s
  * `left` is in page then reading order. `uncounted` are the places of a deleted phrase that nothing can be deleted at, or
  * not yet: no note can go there, so the check of the copy is what speaks about them.
  */
-export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pieces, deletedIds, lookup: { search, isHidden, around }, measure }: {
+export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pieces, deletedIds, lookup: { search, isHidden, around, deletedAt }, measure }: {
   elements: readonly RedactElement[];
   past: readonly ActionHistoryEntry<RedactElement>[];
   pages: readonly SearchablePage[];
@@ -93,15 +103,22 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
     const said = phrasePlaces(together, pages, measure, search);
     if (!said || asked.has(said.phrase)) continue;
     asked.add(said.phrase);
-    const found = deletedPlaces(said, pages, pieces);
+    const found = deletedAt(said, pieces);
     uncounted.push(...said.places.filter((place) => !found?.pieces.get(place.id)!.length && stateOf(place) === 'open').map(({ id }) => id));
     if (found) add(together[0]!.id, found.places, found.ownId, (place) => stateOf(place, { pieces: found.pieces.get(place.id) }));
   }
 
   const left: PlaceLeft[] = [];
+  // Only the places of one page can share text, and very common words have thousands of them in a long file.
+  const ownOn = new Map<number, FindMatch[]>();
+  for (const place of own) ownOn.set(place.pageIndex, [...(ownOn.get(place.pageIndex) ?? []), place]);
+  const leftOn = new Map<number, FindMatch[]>();
   for (const one of open.sort((a, b) => inOrder(a.place, b.place))) {
-    const known = own.some((place) => holdsText(place, one.place)) || left.some(({ place }) => sharesText(place, one.place));
-    if (!known) left.push(one);
+    const { pageIndex } = one.place;
+    const onPage = leftOn.get(pageIndex) ?? [];
+    if (ownOn.get(pageIndex)?.some((place) => holdsText(place, one.place)) || onPage.some((place) => sharesText(place, one.place))) continue;
+    left.push(one);
+    leftOn.set(pageIndex, [...onPage, one.place]);
   }
   return { left, uncounted };
 }

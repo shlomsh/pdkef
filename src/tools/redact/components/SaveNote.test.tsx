@@ -37,14 +37,21 @@ describe('SaveNote', () => {
     expect(part('anyway')).not.toBeNull();
   });
 
+  it('has no way on when the file is already saved', () => {
+    mount(makeAsk({ anyway: null }));
+    expect(part('help')).not.toBeNull();
+    expect(part('anyway')).toBeNull();
+    expect(part('close')).not.toBeNull();
+  });
+
   it('calls the press of each button', () => {
     const ask = makeAsk();
     mount(ask);
     act(() => part('help')!.click());
     expect(ask.help!.press).toHaveBeenCalledOnce();
-    expect(ask.anyway.press).not.toHaveBeenCalled();
+    expect(ask.anyway!.press).not.toHaveBeenCalled();
     act(() => part('anyway')!.click());
-    expect(ask.anyway.press).toHaveBeenCalledOnce();
+    expect(ask.anyway!.press).toHaveBeenCalledOnce();
     expect(ask.close).not.toHaveBeenCalled();
   });
 
@@ -55,7 +62,7 @@ describe('SaveNote', () => {
     mount(ask);
     part(name)!.focus();
     act(() => part(name)!.click());
-    expect(name === 'close' ? ask.close : ask.anyway.press).toHaveBeenCalledOnce();
+    expect(name === 'close' ? ask.close : ask.anyway!.press).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(opener);
     opener.remove();
   });

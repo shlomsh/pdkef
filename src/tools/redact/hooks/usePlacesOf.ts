@@ -1,11 +1,12 @@
 import { useMemo } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { coverStyleOf, styleElsewhere } from '../lib/lastCover.ts';
-import { deletedPlaces, deletionsTogether, phrasePlaces } from '../lib/find/deletedPlaces.ts';
+import { deletionsTogether, phrasePlaces } from '../lib/find/deletedPlaces.ts';
 import { hasWordsUnder, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
+import type { QuietEdits } from './usePlacesLeft.ts';
 import { isCover, isDeleteElement } from '../lib/redactElements.ts';
 import { isCoveredState, placeStates } from '../lib/placeState.ts';
 import type { RedactState } from '../state/redactState.ts';
@@ -53,17 +54,20 @@ function without<T extends { places: FindMatch[]; ownId: string }>(found: T, gon
 const idsWhere = (places: readonly FindMatch[], holds: (place: FindMatch) => boolean): ReadonlySet<string> => new Set(places.filter(holds).map(({ id }) => id));
 
 /** `found` is null when what the mark `markId` is over is nowhere else, or, while `reading`, not known yet. */
-export default function usePlacesOf({ markId, state, fileBytes, editing, findKit: { find: { pages, measure }, redactMatches }, lookup }: {
+export default function usePlacesOf({ markId, state, quiet, fileBytes, editing, findKit: { find: { pages, measure }, redactMatches }, lookup }: {
   markId: string | null;
   state: RedactState;
+  /** The marks the places are worked out from; one being adjusted waits (useQuietEdits). */
+  quiet: QuietEdits;
   fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'deleteTool'>;
   findKit: RedactFind;
   lookup: PlaceLookup | null;
 }): { found: PlacesOf | null; reading: boolean } {
   const t = useRedactMessages();
-  const { skippedPlaces, edits: { elements, history } } = state;
-  const { deletableObjects, markedForDeletionIds, markObjects } = editing.deleteTool;
+  const { skippedPlaces } = state;
+  const { elements, past, deletedIds: markedForDeletionIds, pieces: deletableObjects } = quiet;
+  const { markObjects, markedForDeletionIds: goingNow } = editing.deleteTool;
   const mark = markId === null ? undefined : elements.find((el) => el.id === markId);
   const box = mark && isCover(mark) ? mark : undefined;
   const deletion = mark && isDeleteElement(mark) ? mark : undefined;
@@ -81,8 +85,8 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     [askPictures, box, pages, pictures, markedForDeletionIds],
   );
   const stateOf = useMemo(
-    () => lookup && placeStates({ elements, past: history.past, skipped: skippedPlaces, deletedIds: markedForDeletionIds, isHidden: lookup.isHidden, around: lookup.around }),
-    [elements, history.past, skippedPlaces, markedForDeletionIds, lookup],
+    () => lookup && placeStates({ elements, past, skipped: skippedPlaces, deletedIds: markedForDeletionIds, isHidden: lookup.isHidden, around: lookup.around }),
+    [elements, past, skippedPlaces, markedForDeletionIds, lookup],
   );
   const covered = useMemo(() => {
     const around = text ?? picture;
@@ -94,13 +98,13 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     };
   }, [text, picture, box, stateOf]);
 
-  const together = deletion && deletionsTogether(elements.filter(isDeleteElement), history.past).find((group) => group.includes(deletion));
+  const together = deletion && deletionsTogether(elements.filter(isDeleteElement), past).find((group) => group.includes(deletion));
   // Searching a long file takes a moment, so it is done once, not again for each edit or page of words read.
   const said = useMemo(
-    () => (together && pages ? phrasePlaces(together, pages, measure) : null),
-    [together?.map(({ id, preview }) => `${id}:${preview}`).join(), pages, measure],
+    () => (together && pages && lookup ? phrasePlaces(together, pages, measure, lookup.search) : null),
+    [together?.map(({ id, preview }) => `${id}:${preview}`).join(), pages, measure, lookup],
   );
-  const took = useMemo(() => said && pages && deletedPlaces(said, pages, deletableObjects), [said, pages, deletableObjects]);
+  const took = useMemo(() => said && lookup && lookup.deletedAt(said, deletableObjects), [said, lookup, deletableObjects]);
   const left = useMemo(() => {
     if (!took || !stateOf) return null;
     const stateAt = (place: FindMatch) => stateOf(place, { pieces: took.pieces.get(place.id) });
@@ -114,7 +118,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
 
   if (left) {
     const { places, ownId, everyPage, pieces, alone, doneIds, skippedIds } = left;
-    const waiting = (place: FindMatch) => pieces.get(place.id)!.filter(({ id }) => !markedForDeletionIds.has(id));
+    const waiting = (place: FindMatch) => pieces.get(place.id)!.filter(({ id }) => !goingNow.has(id));
     return { reading: false, found: {
       places, ownId, everyPage, alone, doneIds, skippedIds,
       tool: t.toolCopy.delete.button,
@@ -126,7 +130,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
       },
     } };
   }
-  if (!covered || !box) return { reading: markId !== null && (pages === null || (askPictures && pictures === null)), found: null };
+  if (!covered || !box) return { reading: markId !== null && (pages === null || mark === undefined || (askPictures && pictures === null)), found: null };
   const { places, ownId, everyPage, doneIds, skippedIds } = covered;
   const style = styleElsewhere(box);
   return { reading: false, found: {

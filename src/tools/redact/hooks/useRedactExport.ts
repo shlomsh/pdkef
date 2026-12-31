@@ -167,13 +167,16 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, chec
     return { ...made, ...verdict };
   }
   if (verdict.clean && remake) return remake(verdict.clean);
-  reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
+  const wrong = verdict.undeleted || cameOutWrong(verdict.found);
+  const waits = wrong || heldAs === 'handoff';
+  reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs, waits });
   // A copy made without its details that still shows a word outside its pages claims no removal.
   const unclaimed = made.cleaned !== undefined && verdict.found.some((reason) => reason === 'word' || reason === 'detail');
   const copy = unclaimed ? { blob: made.blob, name: made.name } : made;
+  // Words left somewhere are told beside the file that was saved (Shlomi, 2026-12-31: a note, not a blocker). A copy on its way to the next tool leaves this page with them, so that one asks (useSaveAsk.ts).
+  if (!waits) return { ...copy, wordsLeft: true };
   const answer = gate.hold();
-  // Words left somewhere are a question, which speaks for itself (useSaveAsk.ts).
-  dispatch({ type: 'EXPORT_HELD', copy, action: heldAs, announcement: verdict.undeleted || cameOutWrong(verdict.found) ? heldLine : '' });
+  dispatch({ type: 'EXPORT_HELD', copy, action: heldAs, announcement: wrong ? heldLine : '' });
   const decision = await answer;
   reportHoldAnswer('redact', decision.kind === 'stale' ? 'neither' : decision.kind, verdict.found);
   if (decision.kind === 'anyway') return copy;
@@ -187,7 +190,7 @@ function useExportHold({ save }: RedactState, dispatch: (action: RedactAction) =
     checkGate,
     /** Only a copy the check cleared is passed along as it is: the chips and Drive make and check any other again. */
     reusable: save.at === 'saved' && save.anyway === null ? save.copy : null,
-    /** PDK-204: the copy "Download anyway" let go, which Download gives again until the document drops it. */
+    /** PDK-204: the copy that went out with words left in it, or by "Download anyway", which Download gives again until the document drops it. */
     downloadedAnyway: save.at === 'saved' && save.anyway === 'download' ? save.copy : null,
     /** Whether a copy is already held for this action: asking again shows that hold, and makes nothing. */
     alreadyHeldFor: (action: HeldAction) => save.at === 'held' && save.action === action,
@@ -234,20 +237,21 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
   t: RedactMessages;
   words: Pick<RedactMessages, 'readyShare'>;
 }): void {
+  const wordsLeft = saved.wordsLeft && { copy: saved, anyway: exportAction };
   if (exportAction === 'handoff') {
     // The chips want the file, not a download: make it, keep it, deliver nothing.
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
+    dispatch({ type: 'EXPORT_DELIVERED', wordsLeft, announcement: t.readyHandoff });
     return;
   }
   const said = (...lines: (string | null)[]) => [...lines, notFullyCheckedText(saved, t)].filter(Boolean).join(' ');
   if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: said(words.readyShare) });
+    dispatch({ type: 'EXPORT_DELIVERED', wordsLeft, announcement: said(words.readyShare) });
   } else {
     whenSaved(download(saved.blob, saved.name), (taken) => {
       if (!taken) { dispatch({ type: 'EXPORT_DECLINED', announcement: t.downloadDeclined }); return; }
       recordAction('download');
       dispatch(got('download'));
-      dispatch({ type: 'EXPORT_DELIVERED', announcement: said(t.savedStarted, finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t)) });
+      dispatch({ type: 'EXPORT_DELIVERED', wordsLeft, announcement: said(t.savedStarted, finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t)) });
     });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');

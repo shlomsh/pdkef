@@ -32,7 +32,7 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
     return { toolbar, note };
   }
 
-  test('Show me on the question under Download brings the words into view, whether the note was closed or left behind there (PDK-186)', async ({ page }) => {
+  test('Show me on the note under Download brings the words into view, whether the note was closed or left behind there (PDK-186)', async ({ page }) => {
     const { toolbar, note } = await coverFirst(page);
     await page.keyboard.press('Escape');
     const question = page.locator('[data-redact-save-ask]');
@@ -43,11 +43,11 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
       const download = toolbar.getByRole('button', { name: 'Download', exact: true });
       await download.click();
       await expect(question, time).toContainText('Still in 1 other place');
-      // Under the toolbar card, by the button that was pressed.
-      const [asked, card, button] = await Promise.all([question, toolbar, download].map((part) => part.boundingBox()));
+      // In the Saved message under the toolbar card, not over it.
+      await expect(page.locator('[data-redact-done-strip] [data-redact-save-ask]'), time).toHaveCount(1);
+      await expect(question).toHaveCSS('position', 'static');
+      const [asked, card] = await Promise.all([question, toolbar].map((part) => part.boundingBox()));
       expect(asked.y, `${time}: under the toolbar`).toBeGreaterThanOrEqual(card.y + card.height);
-      expect(asked.y - (card.y + card.height)).toBeLessThan(40);
-      expect(asked.x + asked.width, `${time}: at the Download end`).toBeGreaterThan(button.x);
 
       await question.getByRole('button', { name: 'Show me' }).click();
       await expect(note, time).toContainText('2 of 2');

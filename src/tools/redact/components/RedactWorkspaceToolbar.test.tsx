@@ -560,11 +560,11 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(q('[data-brush-controls]')).toBeNull();
     });
 
-    it.each([false, true])('the question takes the strip place, in front of the hung brush row, saved strip open: %s (PDK-186)', (open) => {
+    it.each([false, true])('the note about words left is in front of the hung brush row, inside the Saved message when that is open: %s (PDK-186)', (open) => {
       mount({ coarse: true, finish: open ? saved() : makeFinish(), ask: <p data-ask>ask first</p> });
       click(toolButton('Blur'));
       expect(q('[data-ask]')).not.toBeNull();
-      expect(q('[data-redact-done-strip]')).toBeNull();
+      expect(q('[data-redact-done-strip] [data-ask]') !== null).toBe(open);
       expect(q('[data-brush-controls]')).toBeNull();
     });
 

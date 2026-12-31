@@ -25,7 +25,7 @@ export interface RedactFinishProps {
   rating?: ComponentChildren;
   /** PDK-179: the copy the check held back, shown where the actions were. */
   hold?: ComponentChildren;
-  /** PDK-186: the question before a save pressed here (SaveNote), or null. */
+  /** PDK-186: where the words still are, for a save pressed here (SaveNote), or null. */
   ask?: ComponentChildren;
   /** The bar of a running save, unless the toolbar shows it. */
   saving?: ComponentChildren;

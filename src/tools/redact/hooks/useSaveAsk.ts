@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'preact/hooks';
-import { letGoIds } from '../lib/checkHold.ts';
-import { heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { letGoIds, undecided, type Uncounted } from '../lib/checkHold.ts';
+import { countSpots, heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
+import { copyOf } from '../lib/saveStep.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { PlacesLeft } from './usePlacesLeft.ts';
@@ -13,36 +14,42 @@ interface AskButton {
   press: () => void;
 }
 
-/** The one question before a save goes ahead: where the words still are, what helps, and the way on. */
+/** Where the words still are, and what helps: a note beside a saved file, or the one question before a copy goes to the next tool. */
 export interface SaveAsk {
   text: string;
   /** Which of the two Download rows it hangs under. */
   at: SaveAsking['at'];
   /** Show me, or what takes the words out; null where nothing here can. */
   help: AskButton | null;
-  anyway: AskButton;
+  /** The way on; null once the file is saved, when there is nothing to go on with. */
+  anyway: AskButton | null;
   close: () => void;
 }
 
 /**
- * PDK-186: a save pressed with places nobody has decided on asks once, before anything is made; going ahead decides on
- * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing. The
- * status line is emptied when it goes, so the same question is read out when it is asked again.
+ * PDK-186, changed by Shlomi on 2026-12-31: Download and Share never wait for an answer. The file is saved, and a note
+ * beside it says where else the words are. Only a copy going to the next tool asks first, because the page is left with
+ * it: going ahead decides on all the places, and closing the question makes nothing. The status line is emptied when it
+ * goes, so the same words are read out when they are said again.
  */
-export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details: { held, fixHeld } }: {
+export default function useSaveAsk({ state, dispatch, setAnnouncement, left, uncounted, exp, finish, details: { held, fixHeld, wordsInSaved, fixSaved } }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   left: PlacesLeft | null;
+  uncounted: Uncounted;
   exp: Pick<ReturnType<typeof useRedactExport>, 'answerHold'>;
   finish: Pick<RedactFinishState, 'followFix'>;
-  details: Pick<RedactDetails, 'held' | 'fixHeld'>;
+  details: Pick<RedactDetails, 'held' | 'fixHeld' | 'wordsInSaved' | 'fixSaved'>;
 }) {
   const t = useRedactMessages();
   const { asking } = state;
   const goOn = useRef(() => {});
-  /** The row the last save was pressed in, so a copy stopped by the check asks there. */
-  const pressedAt = useRef<SaveAsking['at']>('page');
+  /** The last save that was pressed, so what is said about its copy is said there. */
+  const pressed = useRef<SaveAsking>({ action: 'download', at: 'page' });
+  /** The saved copy whose note was closed, and the one that had a note at all. */
+  const [closedFor, setClosedFor] = useState<Blob | null>(null);
+  const toldFor = useRef<Blob | null>(null);
 
   /** Each control's save as of the latest render: the name can be changed while the question is open. */
   const latest = useRef(new Map<string, unknown>());
@@ -52,8 +59,9 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
     const control = `${asked.at} ${asked.action}`;
     latest.current.set(control, save);
     return (...args: A) => {
-      pressedAt.current = asked.at;
-      if (!left) { save(...args); return; }
+      pressed.current = asked;
+      setClosedFor(null);
+      if (!left || asked.action !== 'handoff') { save(...args); return; }
       goOn.current = () => (latest.current.get(control) as typeof save)(...args);
       dispatch({ type: 'SAVE_ASKED', asking: asked });
     };
@@ -75,7 +83,7 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
     const { text, help } = heldAskView(held.outcome, held.fix.counts, t);
     return {
       text,
-      at: pressedAt.current,
+      at: pressed.current.at,
       help: help === null ? null : {
         label: help,
         press: () => { finish.followFix(); exp.answerHold({ kind: 'fix', result: fixHeld(held.action) }); },
@@ -88,13 +96,38 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
     };
   };
 
-  const ask = aboutLeft() ?? aboutHeld();
+  const aboutSaved = (): SaveAsk | null => {
+    const copy = copyOf(state.save);
+    const { action, at } = pressed.current;
+    if (state.save.at !== 'saved' || state.save.waitsFor || copy === null || copy.blob === closedFor || action === 'handoff') return null;
+    // With no words read in time the check looked everywhere, so it has these places too.
+    const seen = uncounted === 'all' ? null : left;
+    if (!seen && !wordsInSaved) return null;
+    toldFor.current = copy.blob;
+    const close = () => setClosedFor(copy.blob);
+    const found = wordsInSaved && heldAskView(wordsInSaved.outcome, wordsInSaved.fix, t);
+    if (seen) {
+      return {
+        // A place on a page where nobody sees it is one of these, and the check speaks of it as well.
+        text: stillInText(seen.count + (wordsInSaved ? countSpots(undecided(wordsInSaved.outcome, [], seen.ids)) : 0), t), at, anyway: null, close,
+        help: { label: t.places.showMe, press: () => { close(); seen.show(); } },
+      };
+    }
+    return {
+      text: found!.text, at, anyway: null, close,
+      help: found!.help === null ? null : { label: found!.help, press: () => { finish.followFix(); void fixSaved(action); /* reason: the export catches and reports its own failure */ } },
+    };
+  };
+
+  const ask = aboutLeft() ?? aboutHeld() ?? aboutSaved();
   const said = useRef<string | null>(null);
   useEffect(() => {
     if (ask) setAnnouncement(said.current = `${ask.text}.`);
     else if (said.current === state.view.announcement) setAnnouncement('');
   }, [ask?.text]);
-  return { ask, first };
+  const copy = copyOf(state.save);
+  /** Whoever was told that words are left has something to go back to, so nothing else is asked about that copy. */
+  return { ask, first, told: copy !== null && toldFor.current === copy.blob };
 }
 
 export type SaveAskState = ReturnType<typeof useSaveAsk>;

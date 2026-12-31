@@ -12,8 +12,9 @@ import useReadAhead from './useReadAhead.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
+let readAll = false;
 function Harness({ state }: { state: RedactState }) {
-  useReadAhead(state);
+  readAll = useReadAhead(state);
   return null;
 }
 
@@ -47,6 +48,10 @@ describe('useReadAhead', () => {
     show();
     await waitUntil(() => pagesRead().length === 3);
     expect(pagesRead()).toEqual([1, 2, 3]);
+    await waitUntil(() => readAll);
+    // It stays so beside a save, and says nothing about a short file.
+    show({ at: 'making' });
+    expect(readAll).toBe(true);
   });
 
   it('waits for a mark, a long file and no save, and stops where it is when a save starts', async () => {

@@ -5,6 +5,7 @@ import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { noteEnding, placesNoteView, type NoteEnding, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
+import type { QuietEdits } from './usePlacesLeft.ts';
 import { isCover, isStroke, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -72,8 +73,9 @@ function anchorOf(place: FindMatch, over: readonly PercentBox[]): PlacesNoteStat
  * and picked up again at any box over words that are in more than one place. After a deletion it is the same note, about the
  * same phrase to delete (usePlacesOf.ts). Advice only (placesWalk.ts says what ends it).
  */
-export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup }: {
+export default function usePlaces({ state, quiet, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup }: {
   state: RedactState;
+  quiet: QuietEdits;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
@@ -87,7 +89,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const { find } = findKit;
 
   const mark = walk ? elements.find((el) => el.id === walk.markId) : undefined;
-  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit, lookup });
+  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, quiet, fileBytes, editing, findKit, lookup });
 
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);

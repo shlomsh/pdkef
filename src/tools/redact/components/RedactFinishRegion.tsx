@@ -22,7 +22,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
   /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
   hold?: ComponentChildren;
   rating: ComponentChildren;
-  /** PDK-186: the question before a save pressed here (SaveNote), or null; `first` asks it. */
+  /** PDK-186: where the words still are, for a save pressed here (SaveNote), or null; `first` asks it. */
   ask?: ComponentChildren;
   first: SaveAskState['first'];
 }) {

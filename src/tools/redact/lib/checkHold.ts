@@ -72,8 +72,8 @@ export const letGoIds = ({ results, context }: CheckOutcome): string[] => result
 }));
 
 /**
- * PDK-186: what of the check's outcome the person has not decided on. A word in plain sight had its question before the
- * copy was made, unless it is `uncounted`; one nobody sees did not. A place that was let go (`skipped`) is decided.
+ * PDK-186: what of the check's outcome the person has not decided on. A word in plain sight was counted before the
+ * copy was made, unless it is `uncounted`; one nobody sees may not have been. A place that was let go (`skipped`) is decided.
  */
 export function undecided(outcome: CheckOutcome, uncounted: Uncounted, skipped: readonly string[] = []): CheckOutcome {
   const asks = (term: CheckTerm, finding: Finding) => {

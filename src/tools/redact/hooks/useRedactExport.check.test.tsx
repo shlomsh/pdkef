@@ -229,7 +229,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
     vi.advanceTimersByTime(2000);
-    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     vi.advanceTimersByTime(60_000);
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
@@ -258,6 +258,36 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(finishPhaseOf(state)).toBe('saved');
   });
 
+  it.each(['download', 'share'] as const)('words left somewhere never hold a %s: the copy goes, and says it has them', async (way) => {
+    const beacons = installBeaconRecorder();
+    onTestFinished(() => { setReportingEnabledForTests(false); beacons.restore(); });
+    setReportingEnabledForTests(true);
+    await act(async () => { void api.handleSavePdf(way); });
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    // jsdom cannot share files, so a share is downloaded too.
+    await until(() => clicks.length === 1);
+    expect(state.save).toMatchObject({ at: 'saved', anyway: way });
+    expect(state.view.announcement).toContain(englishRedactMessages.savedStarted);
+    expect(counted()).toEqual([result({ result: 'held', why_word: true })]);
+  });
+
+  it('a copy that went out with words left in it goes nowhere else as it is: a hand-off checks its own, and asks', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await until(() => clicks.length === 1);
+    verdict = deferred<CheckVerdict>();
+    const handoff = api.requestHandoff('compress');
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await until(() => heldFor() === 'handoff');
+    expect(sendHandoff).not.toHaveBeenCalled();
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await handoff;
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
   it('a hold answered as stale, the note closed, is released with nothing downloaded and no error', async () => {
     await holdDownload();
     await act(async () => { api.answerHold({ kind: 'stale' }); });
@@ -268,10 +298,9 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   });
 
   it.each([
-    { over: 'words alone', found: ['word'] as const, line: '' },
     { over: 'words a Delete left behind', found: ['word'] as const, undeleted: true as const, line: formatMessage(englishRedactMessages.finish.held, { name: 'redacted_secret.pdf' }) },
     { over: 'a box not solid', found: ['word', 'box'] as const, line: formatMessage(englishRedactMessages.finish.held, { name: 'redacted_secret.pdf' }) },
-  ])('announces the held line only for more than words: $over', async ({ found, line, undeleted }) => {
+  ])('announces the held line over a copy that came out wrong: $over', async ({ found, line, undeleted }) => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
     await act(async () => { verdict.resolve({ found, undeleted }); });
@@ -447,7 +476,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('preparing Share again on a copy held for Share keeps the hold too (PDK-204)', async () => {
     await act(async () => { void api.handleSavePdf('share'); });
     await checking();
-    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => heldFor() === 'share');
     await act(async () => { void api.handleSavePdf('share'); });
     await act(async () => { await drainPromises(); });
@@ -649,16 +678,14 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
       expect(noted).toEqual(['press_download download', 'get_file download']);
     });
 
-    it('does not do it twice: a second copy that still has the word there is held, and claims no removal', async () => {
+    it('does not do it twice: a second copy that still has the word there goes with it left, and claims no removal', async () => {
       verdicts = [dirty, dirty];
       await act(async () => { api.handleDownloadPdf(); });
-      await until(() => finishPhaseOf(state) === 'held');
-      expect(buildRedactedFile).toHaveBeenCalledTimes(2);
-      expect(clicks).toEqual([]);
-      expect(copyOf(state.save)?.cleaned).toBeUndefined();
-      await act(async () => { api.answerHold({ kind: 'anyway' }); });
       await until(() => clicks.length === 1);
+      expect(heldFor()).toBeNull();
       expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+      expect(copyOf(state.save)?.cleaned).toBeUndefined();
+      expect(state.view.announcement).toBe(englishRedactMessages.savedStarted);
     });
 
     it('delivers nothing when the document changed while the second copy was made', async () => {

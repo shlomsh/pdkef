@@ -776,6 +776,15 @@ describe('the check of the saved copy (PDK-181)', () => {
       expect(await readyMs()).toEqual(['le1s']);
     });
 
+    it('is none for a copy that went out with what was found: the next answer takes nothing off', async () => {
+      reportToolLifecycleEvent('tool_operation_started', 'redact');
+      reportCheckResult('redact', 'held', { reasons: ['word'], waits: false });
+      vi.advanceTimersByTime(3000);
+      reportHoldAnswer('redact', 'neither', ['word']);
+      reportToolLifecycleEvent('tool_result_ready', 'redact');
+      expect(await readyMs()).toEqual(['le4s']);
+    });
+
     it('does not shorten a new export that let the held one go: its own work counts in full', async () => {
       heldThenThinking();
       reportToolLifecycleEvent('tool_operation_started', 'redact');

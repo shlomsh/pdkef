@@ -96,12 +96,13 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, savedCheck: details.savedCheck, held: details.held });
-  const { ask, first } = useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details });
-  const note = ask && <SaveNote ask={ask} />;
+  const { ask, first, told } = useSaveAsk({ state, dispatch, setAnnouncement, left, uncounted, exp, finish, details });
+  const note = ask && <SaveNote ask={ask} inStrip={finish.showStrip && finish.finishFacts.phase === 'saved'} />;
+  const closeDone = () => { finish.closeStrip(); ask?.close(); };
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.
   // PDK-186: it covers the Saved message, so after a download it says it too.
   const lead = finish.taken === 'download' ? <SavedLead facts={finish.finishFacts} /> : undefined;
-  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow} lead={lead} messages={shell} />;
+  const rating = <RatingPrompt tool="redact" downloaded={finish.askHow && !told} lead={lead} messages={shell} />;
   // PDK-179: a copy that came out wrong, shown in the strip (toolbar Download) and in the finish row.
   const hold = details.held?.wrong && <HeldCopy held={details.held} exp={exp} fixHeld={details.fixHeld} followFix={finish.followFix} />;
 
@@ -144,7 +145,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} closeDone={closeDone} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
             getFileBytes={() => fileBytesRef.current}
           />
           <StillOpenNote line={stillOpenLine} />

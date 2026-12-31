@@ -45,8 +45,9 @@ test('a place removed from the saved file stays removed on the next Download', a
   await page.locator('[class*="delete-candidate"][title*="SECRET 123"]').click();
   const download = () => toolbar.getByRole('button', { name: 'Download', exact: true }).click();
 
-  await download();
   const question = page.locator('[data-redact-save-ask]');
+  const [first] = await Promise.all([page.waitForEvent('download'), download()]);
+  expect(hasNote(await savedPdf(first)), 'the file is saved at once, and the note says what is left').toBe(true);
   await expect(question).toContainText('Still in a comment, page 1', { timeout: 15_000 });
   const [removed] = await Promise.all([page.waitForEvent('download'), question.getByRole('button', { name: 'Remove it', exact: true }).click()]);
   const firstDoc = await savedPdf(removed);
@@ -69,8 +70,7 @@ test('a place removed from the saved file stays removed on the next Download', a
   expect(hasNote(reloadedDoc), 'the removed comment came back after a reload').toBe(false);
 
   await toolbar.getByRole('button', { name: 'Undo', exact: true }).click();
-  await download();
+  const [afterUndo] = await Promise.all([page.waitForEvent('download'), download()]);
   await expect(question).toContainText('Still in a comment, page 1', { timeout: 15_000 });
-  const [afterUndo] = await Promise.all([page.waitForEvent('download'), question.getByRole('button', { name: 'Download anyway' }).click()]);
   expect(hasNote(await savedPdf(afterUndo)), 'Undo did not bring the comment back').toBe(true);
 });

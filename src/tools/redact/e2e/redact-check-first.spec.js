@@ -3,9 +3,10 @@ import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { clearStorageKeepingRatingQuiet } from '../../../../e2e/support/rating.js';
 
-// PDK-179, PDK-186: the saved copy is checked before it leaves the page. What jsdom cannot show: that the browser starts
-// no download while a question is open, that the question is on screen with a mouse and on touch, whatever tool is armed,
-// and that a real page render tells a word in plain sight from a hidden one.
+// PDK-179, PDK-186: the saved copy is checked before it leaves the page, and words left somewhere are a note beside the
+// saved file. What jsdom cannot show: that the browser really downloads with words left, that the note is on screen with
+// the Saved message, with a mouse and on touch, whatever tool is armed, and that a real page render tells a word in plain
+// sight from a hidden one.
 
 /** Dana Levi on the first two pages; `unseen` writes the second in white, which no reader sees. */
 const pagesNamingDana = ({ pages = 2, unseen = false } = {}) => makePdfBuffer('Letter', { pages, lines: (i) => [
@@ -45,33 +46,34 @@ async function coverFirstName(page, buffer) {
   return toolbar;
 }
 
-/** The question before a save, with the names of the copies saved so far. */
+/** The note beside a saved file, with the names of the copies saved so far. */
 function watchSaves(page) {
   const names = [];
   page.on('download', (download) => names.push(download.suggestedFilename()));
   return { names, question: page.locator('[data-redact-save-ask]') };
 }
 
-test('a file too long to read beforehand asks after its check, and Cover it too saves the covered copy', async ({ page }) => {
+test('Download on a long file never waits for an answer: the note comes with the Saved message, and Show me leads there', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { names, question } = watchSaves(page);
   const toolbar = await coverFirstName(page, await pagesNamingDana({ pages: 51 }));
   await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
-  await expect(question).toContainText('Still on page 2');
-  await expectInViewport(page, question, 'the question');
-  expect(names, 'nothing downloads while the question is open').toEqual([]);
-
-  await question.getByRole('button', { name: 'Cover it too' }).click();
   await expect.poll(() => names).toEqual(['redacted_letter.pdf']);
-  await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
-  await expect(page.locator('[data-redact-done-strip] [data-redact-done-result]')).toContainText('Saved');
+  // Pressed before its pages are read, the check of the copy names the page; after, the count does.
+  await expect(question).toContainText(/Still (on page 2|in 1 other place)/);
+  await expectInViewport(page, question, 'the note');
+  const saved = page.locator('[data-redact-done-strip]');
+  await expect(saved.locator('[data-redact-done-result]')).toContainText('Saved');
+  await expect(saved.locator('[data-redact-save-ask]'), 'one card, not one over the other').toHaveCount(1);
+
+  await question.getByRole('button', { name: /Cover it too|Show me/ }).click();
   await expect(question).toHaveCount(0);
 });
 
 test.describe('on touch, with Blur armed', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('Download asks in the bar at the bottom of the screen, once, also about words nobody sees', async ({ page }) => {
+  test('Download saves, and says in the bar at the bottom of the screen what is left, also words nobody sees', async ({ page }) => {
     const { names, question } = watchSaves(page);
     const toolbar = await coverFirstName(page, await pagesNamingDana({ unseen: true }));
     // PDK-186: Download says a place is left, on screen, clear of its own label, and is no bigger for it.
@@ -86,18 +88,17 @@ test.describe('on touch, with Blur armed', () => {
     await expect(page.locator('[data-brush-controls]')).toBeVisible();
 
     await download.tap();
+    await expect.poll(() => names).toEqual(['redacted_letter.pdf']);
     await expect(question).toContainText('Still in 1 other place');
-    await expectInViewport(page, question, 'the question');
+    await expectInViewport(page, question, 'the note');
     const bar = await question.boundingBox();
     expect(bar.y + bar.height, 'at the bottom of the screen').toBeGreaterThan(844 - 24);
-    for (const name of ['Show me', 'Download anyway', 'Close']) {
+    for (const name of ['Show me', 'Close']) {
       expect((await question.getByRole('button', { name }).boundingBox()).height, name).toBeGreaterThanOrEqual(44);
     }
-    expect(names, 'nothing downloads while the question is open').toEqual([]);
 
-    await question.getByRole('button', { name: 'Download anyway' }).tap();
-    await expect.poll(() => names).toEqual(['redacted_letter.pdf']);
+    await question.getByRole('button', { name: 'Close' }).tap();
     await expect(question).toHaveCount(0);
-    await expect(badge).toHaveCount(0);
+    await expect(badge, 'the place is still left').toHaveText('1 left');
   });
 });

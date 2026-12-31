@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { phrasePlaces } from './find/deletedPlaces.ts';
 import { boxOver as box, deletionOf as deletion, glyphPage as page, pieceAt as piece, strokeOver as stroke } from './glyphPages.test-helper.ts';
 import { placeLookup, placesLeft } from './placesLeft.ts';
 import type { RedactElement } from './redactElements.ts';
@@ -68,6 +69,19 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
     const none = all(deleted, { pieces: [] });
     expect([ids(none.left), none.uncounted]).toEqual([[], ['1:8-20', '3:0-12']]);
     expect(all([...deleted, box('b', 1, 20)], { pieces: [own, second] }).uncounted).toEqual([]);
+  });
+
+  it('works out what goes at the places of a deleted phrase once, until what can be deleted changes', () => {
+    const lookup = placeLookup(pages);
+    const [own, second] = [piece('p0', 0, NAME), piece('p3', 3, NAME)];
+    const gone = (over: object = {}) => [{ ...deletion(own), ...over }] as Parameters<typeof phrasePlaces>[0];
+    const said = phrasePlaces(gone(), pages)!;
+    const pieces = [own, second];
+    const first = lookup.deletedAt(said, pieces);
+    expect(first!.pieces.size).toBeGreaterThan(0);
+    expect(lookup.deletedAt(phrasePlaces(gone(), pages)!, pieces)).toBe(first);
+    expect(lookup.deletedAt(said, [own])).not.toBe(first);
+    expect(lookup.deletedAt(phrasePlaces(gone({ left: 11 }), pages)!, pieces)).not.toBe(first);
   });
 
   it('adds up several names, in page order, and counts no place twice', () => {

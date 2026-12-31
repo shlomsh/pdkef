@@ -21,6 +21,8 @@ export interface SavedExport {
   unread?: UnreadParts;
   /** Set, like `unread`, once a copy the check could not run on is let go. */
   unchecked?: UncheckedReason;
+  /** Set, like `unread`, on a copy let go with words left in it, which a note beside it tells. */
+  wordsLeft?: true;
 }
 
 export type SaveStep =
@@ -30,7 +32,7 @@ export type SaveStep =
   | { at: 'checking'; copy: SavedExport }
   /** The check found something: the copy waits for the person's answer. */
   | { at: 'held'; copy: SavedExport; action: HeldAction }
-  /** `anyway`: what a copy the check had stopped was let go for. Any other use of it makes and checks a new one.
+  /** `anyway`: what a copy the check had stopped, or found words left in, was let go for. Any other use of it makes and checks a new one.
    * `waitsFor`: the tool it was made for, when the person has something to read before going there. */
   | { at: 'saved'; copy: SavedExport; anyway: HeldAction | null; waitsFor?: RedactHandoffTarget }
   /** The document changed while a copy was being made or checked. */
@@ -47,8 +49,8 @@ export type SaveAction =
   | { type: 'EXPORT_HELD'; copy: SavedExport; action: HeldAction; announcement: string }
   /** The person chose a fix, or to leave it: that copy goes nowhere. */
   | { type: 'EXPORT_HOLD_RELEASED' }
-  /** The copy left the page, or is ready for whoever asked for it. */
-  | { type: 'EXPORT_DELIVERED'; announcement: string }
+  /** The copy left the page, or is ready for whoever asked for it. `wordsLeft`: it has words left in it, so this is what may be said about it, and what it was let go for. */
+  | { type: 'EXPORT_DELIVERED'; wordsLeft?: { copy: SavedExport; anyway: HeldAction }; announcement: string }
   /** The person closed the sheet the copy was to be saved through (PDK-200): a copy saved before stays saved. */
   | { type: 'EXPORT_DECLINED'; announcement: string }
   | { type: 'HANDOFF_WAITS'; tool: RedactHandoffTarget; announcement: string }
@@ -80,7 +82,7 @@ export function saveAfter(step: SaveStep, action: SaveAction): SaveStep {
     case 'EXPORT_HOLD_RELEASED':
       return leave(step, 'held');
     case 'EXPORT_DELIVERED':
-      if (step.at === 'checking') return { at: 'saved', copy: step.copy, anyway: null };
+      if (step.at === 'checking') return { at: 'saved', copy: step.copy, anyway: null, ...action.wordsLeft };
       return step.at === 'held' ? { at: 'saved', copy: step.copy, anyway: step.action } : step;
     case 'EXPORT_DECLINED':
       return step.at === 'saved' ? step : NOTHING_SAVED;

@@ -2,6 +2,7 @@ import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import type { RoundEnds } from '#editor/model/editorModel.ts';
 import { solidPart } from '../brushEnds.ts';
+import { pageGlyphMap } from './itemGlyphs.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
 import { foldForSearch } from './finders.ts';
 import { phraseFinder } from './phrase.ts';
@@ -22,6 +23,12 @@ function foldOf(page: PageText): FoldedText {
   const known = folds.get(page) ?? foldForSearch(page.text);
   folds.set(page, known);
   return known;
+}
+
+/** Does ahead what the first search of a page has to do: folds its text, and finds which letter is which. Both are kept. */
+export function readyPage({ text, glyphs }: SearchablePage): void {
+  foldOf(text);
+  if (glyphs) pageGlyphMap(text, glyphs);
 }
 
 /** The ranges `finder` proposes in one page's text, folded once however many words are looked for in it. */

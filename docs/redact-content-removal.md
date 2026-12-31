@@ -85,8 +85,9 @@ positions.
   the original, as he asked.
 - OCR is out.
 - The check of the saved file never claims a secret is absent. It leaves the decision that the file is safe
-  to share with the person. Since PDK-186 it speaks only in one small question before the save: where the
-  words still are, what takes them out, and Download anyway, whose answer is final. A copy that came out
+  to share with the person. Since PDK-186 it speaks only in one small line: where the words still are and
+  what takes them out. Download and Share never wait for an answer to it (Shlomi, 2026-12-31): the file is
+  saved, and the line is in the Saved message. Only a copy going to the next tool or to Drive asks first. A copy that came out
   wrong (a box not solid, a page of the wrong shape, a detail left) is a warning instead. The list of
   findings and the search of the saved copy under the pages are gone; after a save there is one line,
   "Look it over before you share. I can't read words inside pictures."

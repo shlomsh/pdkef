@@ -1,5 +1,5 @@
 import { act } from 'preact/test-utils';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
@@ -9,6 +9,10 @@ import type { PlacesAction } from '../lib/placesNote.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { groupMembers } from '../lib/repeatGroup.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
+import { setQuietForTests } from './useQuiet.ts';
+
+beforeEach(() => setQuietForTests(0));
+afterEach(() => setQuietForTests());
 
 const pdfjs = await getPdfjs();
 const open = async (pages: PageSpec[]) => {
@@ -118,6 +122,24 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       await read();
       expect(note()).toBeNull();
     });
+  });
+
+  it('waits for a quiet moment to count a box that is still being fitted, and counts an answer in the note at once', async () => {
+    mount();
+    await drawAndRead();
+    act(() => m.dispatch({ type: 'ESCAPED' }));
+    expect(m.editor().placesLeft.left?.count).toBe(2);
+    setQuietForTests(200);
+    act(() => { m.editor().editing.commitDrawn(1, 'blackout', { left: 0, top: 0, width: 100, height: 100 }); });
+    act(() => m.editor().editing.undoLast());
+    act(() => { m.editor().editing.commitDrawn(1, 'blackout', { left: 0, top: 0, width: 100, height: 100 }); });
+    expect(m.editor().placesLeft.left?.count).toBe(2);
+    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().placesLeft.left?.count).toBe(1); });
+
+    act(() => m.editor().placesLeft.left!.show());
+    setQuietForTests(60_000);
+    press('cover');
+    expect(m.editor().placesLeft.left).toBeNull();
   });
 
   describe('what is left, over everything covered (PDK-186)', () => {

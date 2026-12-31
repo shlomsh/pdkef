@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
-import useReadAhead from './useReadAhead.ts';
+import useReadAhead, { useReadyPages } from './useReadAhead.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
 import usePlaces, { useOfferPlaces, useReadForPlaces } from './usePlaces.ts';
-import usePlacesLeft, { usePlaceLookup } from './usePlacesLeft.ts';
+import usePlacesLeft, { usePlaceLookup, useQuietEdits } from './usePlacesLeft.ts';
+import { isSaving } from '../lib/saveStep.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
 import { wordsBand, type WordsBand } from '../lib/wordsBand.ts';
 import type { RedactPages } from './useRedactPages.ts';
@@ -38,16 +39,19 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs: pages.pageWrapperRefs,
     samplePage: pages.samplePage, arming, onDrawn,
   });
-  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
-  useReadAhead(state);
+  const readShort = useReadForPlaces(state);
+  const readLong = useReadAhead(state);
+  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: readShort || readLong });
   const { pages: read } = findKit.find;
   useEffect(() => {
     if (read) onRead(wordsBand(read, pictureTypeOf(state.document.file) !== null));
   }, [read]);
+  useReadyPages(read, isSaving(state.save));
   const lookup = usePlaceLookup(findKit);
+  const quiet = useQuietEdits(state, editing);
   useOfferPlaces({ drawnId, state, dispatch, lookup });
-  const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });
-  const placesLeft = usePlacesLeft({ state, dispatch, editing, findKit, lookup });
+  const places = usePlaces({ state, quiet, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });
+  const placesLeft = usePlacesLeft({ state, dispatch, quiet, findKit, lookup });
 
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();
