@@ -6,7 +6,7 @@ import type { ExportProgress, SaveProgressNow } from '../lib/exportProgress.ts';
  * again: on one slow core, drawing every step cost more than making the file (PDK-249).
  * @testSeam
  */
-export const SHOW_EVERY_MS = 250;
+export const SHOW_EVERY_MS = 100;
 
 /** PDK-171: where the running save is, re-rendering only the caller, never the island. */
 export default function useExportProgress(progress: ExportProgress): SaveProgressNow {

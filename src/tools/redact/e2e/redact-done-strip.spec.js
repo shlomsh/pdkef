@@ -61,7 +61,7 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
     window.__saveSaid = [];
     new MutationObserver(() => {
       const bar = document.querySelector('[data-redact-saving-strip] [role="progressbar"]');
-      if (bar) window.__saveSaid.push([Number(bar.getAttribute('aria-valuenow')), bar.getAttribute('aria-valuetext')]);
+      if (bar) window.__saveSaid.push([Number(bar.getAttribute('aria-valuenow')), bar.getAttribute('aria-valuetext'), bar.getAnimations({ subtree: true }).length]);
     }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
   });
   // PDK-249: whatever moves without end, in view or not, has the browser draw the page again all through the save.
@@ -70,6 +70,8 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
     return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map((a) => a.animationName);
   });
   expect(await moving()).toEqual([]);
+  // The clouds are tied to the scrolling, not merely still.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.rs-cloud')].flatMap((c) => c.getAnimations()).filter((a) => a.timeline instanceof ViewTimeline).length)).toBeGreaterThan(0);
   await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
   await download;
   const said = await page.evaluate(() => window.__saveSaid);
@@ -77,6 +79,7 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
   expect(shares).toEqual([...shares].sort((a, b) => a - b));
   // A save this short can end before its second drawing: what each step says is RedactWorkspaceToolbar.test.tsx's.
   expect(said[0][1]).toContain('%');
+  expect(said.map(([, , moves]) => moves), 'the bar steps, it never glides or shimmers').toEqual(said.map(() => 0));
 
   const strip = page.locator('[data-redact-done-strip]');
   await expect(strip).toBeVisible();

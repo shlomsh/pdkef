@@ -150,7 +150,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(statusText()).not.toContain('kept.pdf');
     });
 
-    it('PDK-171, PDK-249: drawn at most four times a second, a save started under the pages is one line here, from exp.progress', () => {
+    it('PDK-171, PDK-249: drawn at most ten times a second, a save started under the pages is one line here, from exp.progress', () => {
       vi.useFakeTimers();
       const exp = makeExp();
       mount({ exp, finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }) }) });
