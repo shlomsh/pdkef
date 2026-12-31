@@ -55,6 +55,8 @@ export async function holdUntil(page, locator, shown) {
     await cdp.detach();
     return;
   }
+  // After a scroll WebKit repeats a mouse move at the last tapped spot; on the target it reads as the finger moving and ends the hold.
+  await page.mouse.move(0, 0);
   const init = { pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true };
   await locator.dispatchEvent('pointerdown', init);
   await expect(shown).toBeVisible();
