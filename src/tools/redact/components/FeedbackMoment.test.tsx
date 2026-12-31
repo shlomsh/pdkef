@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import { noteSuccess } from '#lib/telemetry/success.ts';
 import { setScreen } from '../../../test/support/screen.ts';
 import FeedbackMoment from './FeedbackMoment.tsx';
 
@@ -79,9 +79,18 @@ describe('the invitation to give feedback in Redact (PDK-299)', () => {
     ['another file was chosen', () => { marks(1); wait(60); marks(0, { of: new File([], 'other.pdf') }); wait(60); }],
     ['another window is up', () => { giveUp(); document.body.appendChild(document.createElement('dialog')).setAttribute('open', ''); }],
     ['a save is running', () => { giveUp(); marks(0, { busy: true }); }],
-    ...(['download', 'share', 'save_to_drive'] as const).map((how): [string, () => void] => [`they took the file (${how})`, () => { marks(1); wait(60); act(() => recordAction(how)); marks(0); wait(60); }]),
+    ...(['download', 'share', 'save_to_drive'] as const).map((how): [string, () => void] => [`they took the file (${how})`, () => { marks(1); wait(60); act(() => noteSuccess(how)); marks(0); wait(60); }]),
   ])('stays away when %s', (_, before) => {
     before();
+    leaveByTheTop();
+    expect(invited()).toBe(false);
+  });
+
+  it('never comes to someone who got any file before, however long ago', () => {
+    noteSuccess('download');
+    act(() => render(null, container)); // another visit: only what the device keeps is left
+    wait(60 * 24 * 60 * 60);
+    giveUp();
     leaveByTheTop();
     expect(invited()).toBe(false);
   });

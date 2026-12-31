@@ -5,6 +5,7 @@
  */
 import { sendBeacon } from './reportBeacon.ts';
 import { isVoteKey, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent, RATING_TOOLS, type RatingTool, type Stars, type VoteKey } from './ratingSchema.ts';
+import { ASKED_AT_KEY } from './success.ts';
 import { isSendable } from './unsentEvents.ts';
 
 export type RatingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -12,11 +13,6 @@ export type RatingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** @testSeam */
 export const ratedKey = (tool: RatingTool): string => `pdkef:rated:${tool}`;
 
-/**
- * Device-wide: when any rating prompt was last shown (epoch ms).
- * @testSeam
- */
-export const ASKED_AT_KEY = 'pdkef:rating-asked-at';
 /** @testSeam */
 export const RATING_ASK_GAP_MS = 14 * 24 * 60 * 60 * 1000;
 

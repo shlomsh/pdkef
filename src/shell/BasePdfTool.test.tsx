@@ -5,6 +5,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import BasePdfTool from './BasePdfTool.tsx';
 // Assert state classes on purpose (Dropzone's is-dragover, ToolShell's icon-loaded); the tool card, drop overlay, identity, meta and note have no role, label or text, so they are found by class.
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import { everSucceeded } from '#lib/telemetry/success.ts';
 import { fileArrivalOf, takeArrival } from '#lib/handoff/fileArrival.ts';
 import { setInputFiles } from '../test/support/setInputFiles.js';
 
@@ -83,6 +85,16 @@ describe('BasePdfTool', () => {
       );
     });
   }
+
+  it('remembers on the device that the person got a file, in any tool (PDK-299)', () => {
+    localStorage.clear();
+    mount({ analyticsTool: 'merge' });
+    act(() => recordAction('export'));
+    expect(everSucceeded()).toBe(false);
+    act(() => recordAction('download'));
+    expect(everSucceeded()).toBe(true);
+    localStorage.clear();
+  });
 
   it('renders initial state without files', () => {
     mount({ hasFiles: false, onFilesAdded: vi.fn() });

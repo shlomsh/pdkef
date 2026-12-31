@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 
 import { setReportingEnabledForTests } from './errorReport.ts';
-import { clearWordsKept, hasRated, markAsked, markRated, markWordsKept, MY_STARS_KEY, ownStars, ownVote, reportRatingChange, voteKey, ratedKey, RATING_ASK_GAP_MS, ASKED_AT_KEY, reportRating, reportRatingComment, shouldAsk } from './ratingReport.ts';
+import { clearWordsKept, hasRated, markAsked, markRated, markWordsKept, MY_STARS_KEY, ownStars, ownVote, reportRatingChange, voteKey, ratedKey, RATING_ASK_GAP_MS, reportRating, reportRatingComment, shouldAsk } from './ratingReport.ts';
+import { ASKED_AT_KEY } from './success.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
