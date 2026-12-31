@@ -4,7 +4,7 @@ import RatingModal from '#shell/RatingModal.tsx';
 import { GITHUB_REPO_URL, ReviewAsk } from '#shell/RatingPrompt.tsx';
 import ReviewWindow, { MOOD_MS, StarPicker } from '#shell/ReviewWindow.tsx';
 import { leftAlone, rememberInvited } from '#lib/telemetry/feedbackReport.ts';
-import { CARD_ASK_GAP_MS, markAsked, rate, shouldAskInCard } from '#lib/telemetry/ratingReport.ts';
+import { markAsked, rate, shouldAsk } from '#lib/telemetry/ratingReport.ts';
 import type { Stars } from '#lib/telemetry/ratingSchema.ts';
 import { useFeedbackMoment } from '../hooks/useFeedbackMoment.ts';
 import { reportFeedbackCard, type FeedbackCardFact } from '../lib/feedbackCardEvent.ts';
@@ -17,11 +17,11 @@ const READ_ON_PX = 200;
 
 const say = (fact: FeedbackCardFact) => void reportFeedbackCard(fact); // reason: it never rejects
 
-/** Says yes, and remembers it, on a device that never gave feedback and passed over no request in the last week, in any tool. Without storage never. */
+/** Says yes, and remembers it, on a device that never gave feedback and passed over no request in the last 14 days, in any tool. Without storage never. */
 function mayAsk(): boolean {
   const now = Date.now();
   // leftAlone first: it is the one that answers no where storage is blocked.
-  if (!leftAlone(CARD_ASK_GAP_MS, now) || !shouldAskInCard(localStorage, now)) return false;
+  if (!leftAlone(now) || !shouldAsk(localStorage, TOOL, now)) return false;
   markAsked(localStorage, now);
   return rememberInvited(now);
 }

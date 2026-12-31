@@ -58,10 +58,10 @@ function rememberWrote(): void {
   }
 }
 
-/** Whether this device never sent a private message and was not invited to in the last `gap` milliseconds. Blocked storage reads as no. Asks nothing and remembers nothing. */
-export function leftAlone(gap: number, now = Date.now()): boolean {
+/** Whether this device never sent a private message and was not invited to in the last 14 days. Blocked storage reads as no. Asks nothing and remembers nothing. */
+export function leftAlone(now = Date.now()): boolean {
   try {
-    return localStorage.getItem(WROTE_KEY) === null && !(now - Number(localStorage.getItem(INVITED_AT_KEY) ?? NaN) < gap);
+    return localStorage.getItem(WROTE_KEY) === null && !(now - Number(localStorage.getItem(INVITED_AT_KEY) ?? NaN) < INVITE_GAP_MS);
   } catch {
     // expected: blocked storage counts as already invited
     return false;

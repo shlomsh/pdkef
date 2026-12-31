@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { INVITED_AT_KEY, sendFeedback } from '#lib/telemetry/feedbackReport.ts';
-import { CARD_ASK_GAP_MS, MY_STARS_KEY } from '#lib/telemetry/ratingReport.ts';
+import { MY_STARS_KEY, RATING_ASK_GAP_MS } from '#lib/telemetry/ratingReport.ts';
 import { ASKED_AT_KEY } from '#lib/telemetry/success.ts';
 import { ENOUGH_HIGHLIGHTS, QUIET_MS, WORKED_MS } from '../hooks/useFeedbackMoment.ts';
 import FeedbackCard from './FeedbackCard.tsx';
@@ -87,24 +87,24 @@ describe("Highlight's feedback card", () => {
   it.each([
     ['rated in any tool', () => localStorage.setItem(MY_STARS_KEY, '4'), false],
     ['sent a private message long ago', () => { sendFeedback('redact', 'button', 'problem', 'The page never opened', { facts: {}, steps: [] }); localStorage.removeItem(INVITED_AT_KEY); }, false],
-    ['passed over the stars six days ago', () => localStorage.setItem(ASKED_AT_KEY, String(Date.now() - CARD_ASK_GAP_MS + 864e5)), false],
-    ['passed over an invitation six days ago', () => localStorage.setItem(INVITED_AT_KEY, String(Date.now() - CARD_ASK_GAP_MS + 864e5)), false],
-    ['passed over both a week ago', () => { for (const key of [ASKED_AT_KEY, INVITED_AT_KEY]) localStorage.setItem(key, String(Date.now() - CARD_ASK_GAP_MS)); }, true],
+    ['passed over the stars 13 days ago', () => localStorage.setItem(ASKED_AT_KEY, String(Date.now() - RATING_ASK_GAP_MS + 864e5)), false],
+    ['passed over an invitation 13 days ago', () => localStorage.setItem(INVITED_AT_KEY, String(Date.now() - RATING_ASK_GAP_MS + 864e5)), false],
+    ['passed over both 14 days ago', () => { for (const key of [ASKED_AT_KEY, INVITED_AT_KEY]) localStorage.setItem(key, String(Date.now() - RATING_ASK_GAP_MS)); }, true],
   ])('someone who %s: asked %#', (_who, before, asked) => {
     before();
     work();
     expect(card() !== null).toBe(asked);
   });
 
-  it('closed, it leaves them alone for a week and then may ask again', () => {
+  it('closed, it leaves them alone for 14 days and then may ask again', () => {
     work();
     tap('Close');
     expect(card()).toBeNull();
     const later = new File([], 'next.pdf');
     work(later);
     expect(card()).toBeNull();
-    wait(CARD_ASK_GAP_MS);
-    work(new File([], 'week.pdf'));
+    wait(RATING_ASK_GAP_MS);
+    work(new File([], 'later.pdf'));
     expect(card()).not.toBeNull();
   });
 
