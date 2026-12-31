@@ -7,7 +7,7 @@ import { reportSlowSave } from './slowSave.ts';
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const save = (ms: SaveTimings['ms'], rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms, phases: {}, drawn: [], bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 4, marked: 3, blurs: 4, solids: 0, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms, phases: {}, drawn: [], bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 4, marked: 3, blurs: 4, solids: 0, reused: { covered: 0, blurs: 0, solids: 0 }, ahead: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 const sent = () => vi.mocked(reportError).mock.calls.map(([area, error, step]) => ({ area, name: (error as Error).name, step, facts: diagnosisOf(error)?.facts }));
 
 describe('reportSlowSave', () => {

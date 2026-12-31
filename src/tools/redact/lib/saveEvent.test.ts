@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { resetSinkForTests } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
@@ -7,9 +7,10 @@ import type { SaveTimings } from './exportTrace.ts';
 import { PRE_WARM_POLICY } from './preWarmPolicy.ts';
 import { exportTrace } from './exportTrace.ts';
 import { MAX_SAVE_EVENTS, reportSave, reportUnfinishedSave, resetSaveEventsForTests } from './saveEvent.ts';
+import { noteDrawnAhead, notePicturesKept, resetWorkAhead } from './workAhead.ts';
 
 const save = (rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, phases: {}, drawn: [], bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms: { load: 100, open: 200, draw: 1500, render: 1400, finish: 100 }, phases: {}, drawn: [], bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 73, marked: 12, blurs: 70, solids: 3, reused: { covered: 0, blurs: 0, solids: 0 }, ahead: { covered: 0, blurs: 0, solids: 0 }, pageMs: null, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 
 describe('reportSave', () => {
   let recorder: BeaconRecorder;
@@ -44,6 +45,19 @@ describe('reportSave', () => {
     reportSave(save(), 60_000);
     reportSave(save(), 0);
     expect((await sent()).map(({ properties }) => [properties.predicted_from, properties.pre_warm])).toEqual([['typical', expect.anything()], ['last_save', 'yes']]);
+  });
+
+  it('counts pages drawn ahead apart, predicts the wait there would have been without them, and learns no speed from them', async () => {
+    const long = { pages: 48, covered: 48, blurs: 48, solids: 0 };
+    noteDrawnAhead(5000, true);
+    notePicturesKept(20 * 1024 ** 2);
+    onTestFinished(resetWorkAhead);
+    reportSave(save({ ...long, ahead: { covered: 47, blurs: 47, solids: 0 } }), 0);
+    reportSave(save(long), 0);
+    const [{ properties }, next] = await sent();
+    expect(properties).toMatchObject({ reused_pages: '0', ahead_used: '41_50', ahead_drawn: '1', ahead_ms: 'le10s', kept_size: 'under_25mb', pre_warm: 'yes' });
+    expect(next.properties.predicted_from).toBe('typical');
+    expect(next.properties).not.toHaveProperty('ahead_used');
   });
 
   it('learns nothing from a save the tab was hidden in', async () => {

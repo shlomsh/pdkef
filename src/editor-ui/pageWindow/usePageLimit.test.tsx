@@ -12,6 +12,7 @@ describe('usePageLimit', () => {
   let host: HTMLElement;
   let limit: number;
   beforeEach(() => {
+    most = 0;
     localStorage.clear();
     sessionStorage.clear();
     host = document.createElement('div');
@@ -24,8 +25,11 @@ describe('usePageLimit', () => {
     vi.unstubAllGlobals();
   });
 
+  let most = 0;
+  let grew = () => {};
+  const kept = { most: () => most, follow: (onMore: () => void) => { grew = onMore; return () => { grew = () => {}; }; } };
   function Probe({ working }: { working: boolean }) {
-    ({ limit } = usePageLimit({ tool: 'redact', working, memoryGb: 8 }));
+    ({ limit } = usePageLimit({ tool: 'redact', working, memoryGb: 8, kept }));
     return null;
   }
   const show = (working = true) => act(() => render(<Probe working={working} />, host));
@@ -147,6 +151,18 @@ describe('usePageLimit', () => {
       show();
       stop();
       expect(diagnosisOf(reported[0])?.facts).toMatchObject({ nav: 'back_forward' });
+    });
+
+    it('says how much room was taken beside the pages, however late', () => {
+      show();
+      most = 30 * MB;
+      grew();
+      killed();
+      const reported: Error[] = [];
+      const stop = onReportedError((error) => reported.push(error as Error));
+      show();
+      stop();
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ kept_bytes: 'under_50mb' });
     });
 
     it('counts once, on the next visit', () => {

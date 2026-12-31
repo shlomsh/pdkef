@@ -21,9 +21,11 @@ import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
-import { boxWork, drawWork, pageWork, writeWork } from './saveWork.ts';
+import { boxWork, drawWork, isBlur, pageWork, writeWork } from './saveWork.ts';
 import { createBreather } from './breather.ts';
-import { marksKey } from './pictureStore.ts';
+import { marksKey, sameMarks } from './pictureStore.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
 /** @typedef {import('pdfjs-dist').PDFPageProxy} PDFPageProxy */
@@ -219,11 +221,13 @@ function imagesMpOn(pdfjsPage) {
  * @param {OnColours} [onColours]
  * @param {import('./exportTrace.ts').ExportTrace} [trace] told the page and canvas, for the report of a page that fails
  * @param {OnPainted} [onPainted]
+ * @param {{ signal: AbortSignal, pause: () => Promise<void> }} [ahead] for a page drawn before anybody waits for it
  */
-async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted) {
+async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted, ahead) {
   const size = pdfjsPage.getViewport({ scale: 1 });
   trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
   const picture = await rasterizePageToJpeg(pdfjsPage, {
+    ahead,
     paint: (ctx, viewport, canvas, renderMs) => {
       // Now and not at the end, so a page that fails or hangs after this still says it.
       trace?.rendered(renderMs);
@@ -234,6 +238,86 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace, onPainted)
   });
   trace?.encoded(picture.encodeMs);
   return picture;
+}
+
+/**
+ * One covered page's picture, drawn ahead of a save from the document on screen (PDK-300): what the save itself would draw, in
+ * small steps with `pause` between them. Rejects once `signal` fires.
+ * @param {import('pdfjs-dist').PDFDocumentProxy} pdfjsDoc
+ * @param {number} pageIndex
+ * @param {readonly PageElement[]} pageElements
+ * @param {{ signal: AbortSignal, pause: () => Promise<void> }} ahead
+ */
+export function drawPageAhead(pdfjsDoc, pageIndex, pageElements, ahead) {
+  const step = async () => {
+    await ahead.pause();
+    ahead.signal.throwIfAborted();
+  };
+  return withPage(pdfjsDoc, pageIndex + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, undefined, undefined, step, ahead));
+}
+
+/** A kept picture was not of the marks being saved. It was not used, and the page was drawn again. Expected never. */
+class RedactPictureOutdated extends DocumentError {
+  /** @param {import('#lib/telemetry/diagnosedError.ts').DocumentFacts} facts */
+  constructor(facts) {
+    super('RedactPictureOutdated', 'a kept page picture was not of the marks being saved', facts);
+  }
+}
+
+/**
+ * The pictures that need no drawing: from an earlier save, or drawn ahead. Each goes into `covered` and out of `marked`.
+ * @param {{ store: import('./pictureStore.ts').PictureStore, marked: Map<number, PageElement[]>, covered: Map<number, import('./pictureStore.ts').PagePicture>, trace?: import('./exportTrace.ts').ExportTrace, bytes: number, pages: number }} save
+ * @returns {number} how many marks are in them
+ */
+function takeKept({ store, marked, covered, trace, bytes, pages }) {
+  let before = 0;
+  for (const [i, pageElements] of marked) {
+    const kept = store.take(i, marksKey(/** @type {RedactElement[]} */ (pageElements)));
+    if (!kept) continue;
+    if (!sameMarks(kept.drawnFrom, pageElements)) {
+      store.drop(i);
+      reportError('redact', new RedactPictureOutdated({ bytes, pages, elements: pageElements.length, has_blur: pageElements.some(isBlur), ahead: kept.ahead }), 'picture_outdated');
+      continue;
+    }
+    covered.set(i, kept.picture);
+    trace?.reused(pageElements, kept.ahead);
+    // From here on it is an earlier save's picture.
+    kept.ahead = false;
+    before += pageElements.length;
+    marked.delete(i);
+  }
+  return before;
+}
+
+/**
+ * Every blur of a page, each cut from `source`: the page as the solid boxes left it.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {HTMLCanvasElement} source
+ * @param {readonly { instruction: RedactionInstruction, stroke: Parameters<typeof cutStroke>[1] | null, x: number, y: number, w: number, h: number }[]} blurs
+ * @param {number} scale
+ * @param {import('./exportTrace.ts').ExportTrace | undefined} trace
+ * @param {() => Promise<void>} onBlurred
+ */
+async function paintBlurs(ctx, source, blurs, scale, trace, onBlurred) {
+  for (const { instruction, stroke, x, y, w, h } of blurs) {
+    const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
+    const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
+    if (stroke) {
+      const piece = cutStroke(blur, stroke);
+      ctx.drawImage(piece, x, y);
+      releaseCanvas(piece);
+    } else {
+      ctx.save();
+      if (instruction.element.roundEnds) {
+        traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
+        ctx.clip();
+      }
+      ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
+      ctx.restore();
+    }
+    releaseCanvas(blur.canvas);
+    await onBlurred();
+  }
 }
 
 /**
@@ -319,26 +403,11 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
     const readStarted = performance.now();
     /** @type {CanvasRenderingContext2D} */ (source.getContext('2d', { willReadFrequently: true })).drawImage(canvas, 0, 0);
     trace?.pixelsRead(performance.now() - readStarted);
-    for (const { instruction, stroke, x, y, w, h } of blurs) {
-      const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
-      const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
-      if (stroke) {
-        const piece = cutStroke(blur, stroke);
-        ctx.drawImage(piece, x, y);
-        releaseCanvas(piece);
-      } else {
-        ctx.save();
-        if (instruction.element.roundEnds) {
-          traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
-          ctx.clip();
-        }
-        ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
-        ctx.restore();
-      }
-      releaseCanvas(blur.canvas);
-      await painted(1, true);
+    try {
+      await paintBlurs(ctx, source, blurs, scale, trace, () => painted(1, true));
+    } finally {
+      releaseCanvas(source);
     }
-    releaseCanvas(source);
     paintSolids();
   }
 }
@@ -385,7 +454,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
 export async function redactPdf(file, elements, onProgress, options = {}) {
   options.trace?.phase('parse');
   // repair: a page list the latest revision lost is rebuilt (DEBT-55); the details read already reported it.
-  const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
+  const { doc: sourceDoc, bytes, repaired } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
 
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();
@@ -397,15 +466,9 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   }
   options.trace?.pages(pageCount, marked.size);
   options.store?.open(file, marked.keys());
-  let before = 0;
-  for (const [i, pageElements] of marked) {
-    const picture = options.store?.take(i, marksKey(/** @type {RedactElement[]} */ (pageElements)));
-    if (!picture) continue;
-    covered.set(i, picture);
-    options.trace?.reused(pageElements);
-    before += pageElements.length;
-    marked.delete(i);
-  }
+  // What is drawn ahead comes from the file as it was opened on screen, and a repaired one may have other pages.
+  if (repaired) options.store?.drop('ahead');
+  const before = options.store ? takeKept({ store: options.store, marked, covered, trace: options.trace, bytes: bytes.byteLength, pages: pageCount }) : 0;
   const count = countDrawing([...marked.values()].flat(), { written: pageCount, before }, onProgress);
   if (marked.size > 0) await drawPages(file, bytes, marked, covered, count, options);
   options.trace?.page(pageCount);
@@ -445,7 +508,7 @@ async function drawPages(file, bytes, marked, covered, count, { trace, onColours
     let read;
     const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, (colours) => { read = colours; onColours?.(colours); }, trace, counted.onPainted));
     covered.set(i, picture);
-    store?.keep(file, i, marksKey(/** @type {RedactElement[]} */ (pageElements), read), picture);
+    store?.keep(file, i, /** @type {RedactElement[]} */ (pageElements), picture, { colours: read });
     counted.done();
     trace?.page(i + 1);
   }

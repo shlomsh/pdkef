@@ -26,9 +26,9 @@ const WRITTEN_PAGE = 0.05;
 /** The check: reading a page of the original, reading one of the copy, looking at a page's solid boxes, and matching at the end. */
 export const CHECK_WORK = { original: 0.05, saved: 0.3, solid: 0.3, end: 0.5 };
 
-const isBlur = ({ type }: { type: string }) => type === 'blur' || type === 'blurStroke';
+export const isBlur = ({ type }: { type: string }) => type === 'blur' || type === 'blurStroke';
 
-const pagesOf = (elements: readonly Marked[]) => new Set(elements.map((el) => el.pageIndex)).size;
+export const pagesOf = (elements: readonly Marked[]) => new Set(elements.map((el) => el.pageIndex)).size;
 
 /** Turning pages into pictures with these boxes in them. */
 export const boxWork = (blurred: boolean) => (blurred ? BLUR : SOLID);

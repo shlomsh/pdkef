@@ -64,9 +64,10 @@ function stepOffAnimationFramesWhileHidden(renderTask) {
  * the field or MessageChannel is missing, pdf.js is left alone.
  *
  * @param {any} renderTask a pdf.js RenderTask; call right after `page.render`, before any await
+ * @param {() => Promise<void>} [pause] waited for before each next slice
  * @returns {(() => void) | null} closes the channel (call when the render settles); null if not installed
  */
-export function stepOnMacrotasks(renderTask) {
+export function stepOnMacrotasks(renderTask, pause) {
   const internal = renderTask?._internalRenderTask;
   if (typeof MessageChannel === 'undefined' || !internal || !('_useRequestAnimationFrame' in internal)) return null;
   internal._useRequestAnimationFrame = false;
@@ -74,10 +75,12 @@ export function stepOnMacrotasks(renderTask) {
   /** @type {(() => void)[]} */
   const waiting = [];
   port1.onmessage = () => waiting.shift()?.();
-  renderTask.onContinue = (cont) => {
+  /** @param {() => void} cont */
+  const next = (cont) => {
     waiting.push(cont);
     port2.postMessage(null);
   };
+  renderTask.onContinue = pause ? (cont) => void pause().then(() => next(cont)) : next; // reason: a pause never rejects
   return () => {
     waiting.length = 0;
     port1.onmessage = null;
@@ -91,7 +94,7 @@ export function stepOnMacrotasks(renderTask) {
  * canvas stays inside the browser's limits (DEBT-63), then the page painted over `background`.
  *
  * @param {import('pdfjs-dist').PDFPageProxy} page
- * @param {{ scale: number, rotation?: number, background?: string | null, signal?: AbortSignal, offscreen?: boolean }} options
+ * @param {{ scale: number, rotation?: number, background?: string | null, signal?: AbortSignal, offscreen?: boolean, pause?: () => Promise<void> }} options
  *   `rotation` is the absolute turn (default: the page's own /Rotate). `background` is the fill
  *   behind the page, white by default (paper, and JPEG has no alpha); `null` leaves it transparent.
  *   A `signal` that fires mid-render cancels the pdf.js RenderTask (so it stops painting and
@@ -99,9 +102,11 @@ export function stepOnMacrotasks(renderTask) {
  *   settles throws too, so a caller that gave up gets no result.
  *   `offscreen` (a picture nobody sees being drawn, read back once it is) steps on tasks rather than animation
  *   frames, and keeps the canvas in memory: a slow graphics card took up to a second a page to hand one over (PDK-249).
+ *   `pause`, with `offscreen`, is waited for between slices, for a picture drawn before anybody waits for it.
  * @returns {Promise<HTMLCanvasElement>}
  */
-export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal, offscreen = false }) {
+export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal, offscreen = false, pause }) {
+  throwIfAborted(signal);
   const unit = page.getViewport({ scale: 1, rotation });
   const viewport = page.getViewport({ scale: clampScaleToCanvas(unit.width, unit.height, scale), rotation });
   const canvas = document.createElement('canvas');
@@ -115,10 +120,13 @@ export async function renderPageToCanvas(page, { scale, rotation, background = '
   const renderTask = page.render({ canvasContext: context, viewport });
   const onAbort = () => renderTask.cancel();
   signal?.addEventListener('abort', onAbort);
-  const stopStepping = (offscreen && stepOnMacrotasks(renderTask)) || stepOffAnimationFramesWhileHidden(renderTask);
+  const stopStepping = (offscreen && stepOnMacrotasks(renderTask, pause)) || stepOffAnimationFramesWhileHidden(renderTask);
   try {
     await renderTask.promise;
   } catch (err) {
+    // Given up: its memory goes now, not at the next garbage collection.
+    canvas.width = 0;
+    canvas.height = 0;
     throwIfAborted(signal);
     throw err;
   } finally {

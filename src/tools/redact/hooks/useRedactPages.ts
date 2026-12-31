@@ -4,6 +4,7 @@ import useCurrentPage from '#editor-ui/hooks/useCurrentPage.js';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { isFullscreenActive as isFullscreenActiveOf, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { isSaving } from '../lib/saveStep.ts';
+import { picturesKept } from '../lib/workAhead.ts';
 import usePageColours from './usePageColours.ts';
 import usePageLimit from '#editor-ui/pageWindow/usePageLimit.ts';
 import usePageSizesPt from './usePageSizesPt.ts';
@@ -39,7 +40,7 @@ export default function useRedactPages({ state, dispatch }: {
   const pageWrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
   const sizesRead = useRef(0);
   const pageSizesPt = usePageSizesPt(pdfDocument, numPages, sizesRead);
-  const { limit: pageLimit } = usePageLimit({ tool: 'redact', working: state.document.status === 'loading' || !!pdfDocument, saving: isSaving(state.save), bytes: state.document.file?.size, pages: numPages });
+  const { limit: pageLimit } = usePageLimit({ tool: 'redact', working: state.document.status === 'loading' || !!pdfDocument, saving: isSaving(state.save), bytes: state.document.file?.size, pages: numPages, kept: picturesKept });
   const { samplePage, handlePagePainted, handlePageReleased } = usePageColours({ elements: state.edits.elements, dispatch, pageWrapperRefs });
   // ENC-02: a protected PDF is not a failed load. It gets one quiet state in place of the editor
   // (src/shell/NeedsUnlock.tsx), reset whenever a new file is chosen.

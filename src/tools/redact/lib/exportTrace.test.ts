@@ -40,7 +40,7 @@ describe('exportTrace', () => {
     expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, encode: 50, blur: 65, pause: 5, finish: 230 },
       phases: { import: 100, parse: 40, delete: 30, pdfjs_open: 30, pages: 500, assemble: 50, save: 150 },
       drawn: [{ ms: 400, parts: { render: 250, pixels: 90, encode: 50, blur: 65, pause: 5 }, blurs: 2, canvasMp: 15, imagesMp: 2.5 }],
-      bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, marked: 3, blurs: 2, solids: 1, reused: { covered: 0, blurs: 0, solids: 0 }, pageMs: 40, blur: true, deleted: false, pictures: false, hidden: false });
+      bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, marked: 3, blurs: 2, solids: 1, reused: { covered: 0, blurs: 0, solids: 0 }, ahead: { covered: 0, blurs: 0, solids: 0 }, pageMs: 40, blur: true, deleted: false, pictures: false, hidden: false });
   });
 
   it('leaves out a step that did not happen', () => {

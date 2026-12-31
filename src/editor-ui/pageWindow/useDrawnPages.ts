@@ -4,7 +4,7 @@ import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
 import { known } from '#lib/telemetry/failed.ts';
 import { ERROR_PREFIX, REPORT_AREA, isDeviceTrouble, type PageWindowTool } from './pageLimit.ts';
-import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesToDraw, type PageSizesPt, type ShownPages } from './pageBudget.ts';
+import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesForNow, pagesToDraw, type PageSizesPt, type ShownPages } from './pageBudget.ts';
 
 const NO_PAGES: ReadonlySet<number> = new Set();
 const START: ShownPages = { first: 0, last: 0 };
@@ -28,21 +28,23 @@ const MB = 1024 ** 2;
  * `sizes_read_pages` says how many had. Pages done but some still waiting point at a slow device.
  * Counts of pages carry `_pages` so a report bands them (factBands.ts); nothing here comes from the document's contents.
  */
-function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, sizesRead, softer, limit }: {
-  bytes: number | undefined; numPages: number; drawn: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean; sizesRead: number;
+function stallFacts({ bytes, numPages, wanted, done, shown, width, sized, sizesRead, softer, limit }: {
+  bytes: number | undefined; numPages: number; wanted: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean; sizesRead: number;
   softer: ReadonlySet<number>; limit: number;
 }): Facts {
-  const finished = [...drawn].filter((page) => done.has(page)).length;
+  const waiting = [...wanted].filter((page) => !done.has(page));
   return {
     bytes: known(bytes),
     pages: numPages,
-    wanted_pages: drawn.size,
-    done_pages: finished,
-    waiting_pages: drawn.size - finished,
+    wanted_pages: wanted.size,
+    done_pages: wanted.size - waiting.length,
+    waiting_pages: waiting.length,
     softer_pages: softer.size,
     // Where the view is, banded too: an exact place would tell the page count the band hides.
     before_view_pages: shown.first,
     in_view_pages: shown.last - shown.first + 1,
+    // Whether a page on screen was still waiting, or only pages further on. A page that failed to draw counts as done.
+    in_view_waiting_pages: waiting.filter((page) => page >= shown.first && page <= shown.last).length,
     width_css: width,
     sized,
     sizes_read_pages: sizesRead,
@@ -73,6 +75,13 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
   const [view, setView] = useState<{ document: PDFDocumentProxy | null; shown: ShownPages; width: number }>({ document: null, shown: START, width: 0 });
   const [refused, setRefused] = useState<{ document: PDFDocumentProxy | null; softer: ReadonlySet<number> }>({ document: null, softer: NO_PAGES });
   const doneRef = useRef(new Set<number>()); // pages drawn, or that could not be
+  const doneOfRef = useRef(pdfDocument);
+  if (doneOfRef.current !== pdfDocument) {
+    // Another file has nothing drawn yet. Its first render must know, or it starts every page at once.
+    doneOfRef.current = pdfDocument;
+    doneRef.current = new Set();
+  }
+  const [, setDoneCount] = useState(0); // a page done lets the next one start
   // Read when the time is up, so it says how the drawing stood then. The watch keeps its first callback, hence the ref.
   const factsRef = useRef<() => Facts>(() => ({}));
   const stall = useStallWatch(REPORT_AREA[tool], 'stall_draw_pages', () => new PagesStalled(tool, { limitMs: 30_000 }), () => factsRef.current());
@@ -125,19 +134,20 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
     })
     : null;
   const shown = current ? view.shown : START;
-  const near = pagesToDraw({
+  const wanted = pagesToDraw({
     costs,
     count: numPages,
     shown,
     drawn: doneRef.current,
     limit,
   });
+  const near = pagesForNow({ wanted, done: doneRef.current, shown });
   const heldRef = useRef<number | null>(null);
   const held = heldRef.current;
   const drawn = held !== null && doneRef.current.has(held) && !near.has(held) ? new Set([...near, held]) : near;
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
-  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width: widthOf(shown.first), sized: costs !== null, sizesRead: sizesRead.current, softer, limit });
+  factsRef.current = () => stallFacts({ bytes, numPages, wanted, done: doneRef.current, shown, width: widthOf(shown.first), sized: costs !== null, sizesRead: sizesRead.current, softer, limit });
 
   /** Watches for silence: every page that gets done starts the wait again. A re-render does not. */
   const watch = useCallback((again: boolean) => {
@@ -155,6 +165,7 @@ export default function useDrawnPages({ tool, pdfDocument, numPages, pageSizes, 
 
   const handlePainted = useCallback((index: number) => {
     doneRef.current.add(index);
+    setDoneCount((count) => count + 1);
     watch(true);
   }, []);
   const handleReleased = useCallback((index: number) => { doneRef.current.delete(index); }, []);

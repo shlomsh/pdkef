@@ -1,6 +1,6 @@
 /**
  * How long a save will take, before it starts, and whether that is long enough to draw its pages ahead (PDK-300). Pure, and
- * without a number of its own: they are all in preWarmPolicy.ts. Nothing is drawn ahead yet; each save only reports what
+ * without a number of its own: they are all in preWarmPolicy.ts. hooks/useDrawAhead.ts draws by it, and each save reports what
  * was predicted beside what it took (saveEvent.ts).
  */
 import type { DeviceClass, PreWarmPolicy } from './preWarmPolicy.ts';

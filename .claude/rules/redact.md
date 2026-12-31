@@ -28,7 +28,7 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   page it is on. Long work on the main thread pauses through `lib/breather.ts`, or the bar freezes. Measure again when a
   part gets much faster or slower. **Nothing moves while a file is open** (PDK-249).
 - **A page's picture is reused only for the very same bytes and exactly the same marks** (PDK-301): `lib/pictureStore.ts`.
-- **Predicted wait decides who gets pages drawn ahead** (Shlomi, 2026-12-30: most people never wait, so they never pay). Every
+- **Predicted wait decides who gets pages drawn ahead** (`useDrawAhead.ts`; Shlomi, 2026-12-30: most people never wait, so they never pay). Every
   number is in `lib/preWarmPolicy.ts`, none in `lib/predictedWait.ts`; it is scored against saves seen in production. Tuning:
   [docs/redact-predicted-wait.md](../../docs/redact-predicted-wait.md).
 - **Redact selects the box a one-shot tool just drew** (PDK-188), so its strength and colour are one press away. Not with a

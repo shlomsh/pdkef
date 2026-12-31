@@ -39,6 +39,8 @@ export type SaveTimings = {
   solids: number;
   /** The part of `covered`, `blurs` and `solids` that needed no drawing, since an earlier save's pictures were used again. */
   reused: { covered: number; blurs: number; solids: number };
+  /** The part that was drawn ahead of this save, which `reused` leaves out. */
+  ahead: { covered: number; blurs: number; solids: number };
   /** What a page on screen took to draw, as it stood when the save began (pageClock.ts). */
   pageMs: number | null;
   blur: boolean;
@@ -55,8 +57,8 @@ export type ExportTrace = {
   phase(phase: ExportPhase): void;
   /** Once the page count is known; `covered` is how many pages get rendered. */
   pages(total: number, covered: number): void;
-  /** A page whose picture an earlier save made, with these marks: nothing is drawn for it. */
-  reused(marks: readonly { type: string }[]): void;
+  /** A page whose picture an earlier save made, or that was drawn `ahead`, with these marks: nothing is drawn for it. */
+  reused(marks: readonly { type: string }[], ahead: boolean): void;
   /** Pages finished so far in the current pass. */
   page(done: number): void;
   /** What is being drawn right now: the page, its size, the canvas. Forgotten once it is done. */
@@ -95,6 +97,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
   let total = 0;
   let covered = 0;
   const reused = { covered: 0, blurs: 0, solids: 0 };
+  const drawnAhead = { covered: 0, blurs: 0, solids: 0 };
   let canvasMp = 0;
   let done = 0;
   let current_drawing: Facts = {};
@@ -129,7 +132,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
     clearTimeout(late);
     globalThis.document?.removeEventListener?.('visibilitychange', watch);
   };
-  const read = (): SaveTimings => ({ ms: { ...spent }, phases: { ...phases }, drawn: [...drawn], bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, marked: start.marked, blurs: start.blurs ?? 0, solids: start.solids ?? 0, reused: { ...reused }, pageMs: start.pageMs ?? null, blur: !!start.blurs, deleted: !!start.deleted, pictures: start.pictures, hidden });
+  const read = (): SaveTimings => ({ ms: { ...spent }, phases: { ...phases }, drawn: [...drawn], bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, marked: start.marked, blurs: start.blurs ?? 0, solids: start.solids ?? 0, reused: { ...reused }, ahead: { ...drawnAhead }, pageMs: start.pageMs ?? null, blur: !!start.blurs, deleted: !!start.deleted, pictures: start.pictures, hidden });
   return {
     phase(phase) { endStep(); current = phase; current_drawing = {}; sign(); pageSince = lastSign; },
     drawing(facts) {
@@ -156,11 +159,12 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
       return { save, checkMs: building ? 0 : now() - since };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
-    reused(marks) {
+    reused(marks, ahead) {
+      const part = ahead ? drawnAhead : reused;
       const blurs = marks.filter(({ type }) => type === 'blur' || type === 'blurStroke').length;
-      reused.covered += 1;
-      reused.blurs += blurs;
-      reused.solids += marks.length - blurs;
+      part.covered += 1;
+      part.blurs += blurs;
+      part.solids += marks.length - blurs;
     },
     page(count) {
       done = count;

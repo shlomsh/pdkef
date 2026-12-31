@@ -69,6 +69,7 @@ describe('drawing that stops', () => {
       softer_pages: '1',
       before_view_pages: '0',
       in_view_pages: '1',
+      in_view_waiting_pages: '0',
       sizes_read_pages: '0',
       // jsdom's observers never answer: no width yet, so the page sizes cannot be costed (a hang in our code, not a slow device).
       width_css: 0,
@@ -83,6 +84,12 @@ describe('drawing that stops', () => {
     sizesRead.current = 2; // read after the last render: the hook is handed the sizes only once every page has answered
     pass(30_500);
     expect((heard[0] as { facts: Record<string, unknown> }).facts).toMatchObject({ sized: false, sizes_read_pages: '2_10' });
+  });
+
+  it('says the page on screen was one of those waiting', () => {
+    show();
+    pass(30_500);
+    expect((heard[0] as { facts: Record<string, unknown> }).facts).toMatchObject({ in_view_waiting_pages: '1', waiting_pages: '2_10' });
   });
 
   it('waits afresh for another file opened while pages were still being drawn', () => {
@@ -141,6 +148,13 @@ describe('pages of different widths', () => {
   }
   const show = (widths: number[]) => act(() => render(<Probe widths={widths} />, host));
   const narrow = Array.from({ length: 8 }, () => 100);
+  /** Every page that is started gets done, until no other starts. */
+  const drawAll = () => {
+    for (let page; (page = [...drawing.drawn].find((index) => !drawing.isPainted(index))) !== undefined;) {
+      const next = page;
+      act(() => drawing.handlePainted(next));
+    }
+  };
 
   beforeEach(() => {
     class Observer { observe() {} disconnect() {} }
@@ -154,9 +168,10 @@ describe('pages of different widths', () => {
 
   it('costs each page at its own width, with no page measured on screen', () => {
     show(narrow);
+    drawAll();
     expect(drawing.drawn.size).toBe(8);
     show(narrow.map((width, index) => (index === 7 ? 1000 : width)));
-    expect([...drawing.drawn]).toEqual([0, 1, 2]);
+    expect(drawing.drawn.has(7)).toBe(false);
   });
 
   it('gives each page the shape of a drawing at its own width', () => {
@@ -166,8 +181,57 @@ describe('pages of different widths', () => {
 
   it('costs nothing until every page has a width', () => {
     show(narrow.map((width, index) => (index === 7 ? 0 : width)));
+    drawAll();
     expect([...drawing.drawn]).toEqual([0, 1, 2]);
     expect(drawing.shapeOf(7)).toBe('100 / 100');
+  });
+});
+
+describe('the order pages are drawn in, where all of them fit', () => {
+  const host = document.createElement('div');
+  const wrappers = Array.from({ length: 18 }, () => document.createElement('div'));
+  const sizes = wrappers.map(() => ({ width: 600, height: 800 }));
+  const widths = wrappers.map(() => 600);
+  let drawing: DrawnPages;
+  let scrollTo: (index: number) => void = () => {};
+  function Probe({ file }: { file: PDFDocumentProxy }) {
+    drawing = useDrawnPages({ tool: 'redact', pdfDocument: file, numPages: 18, pageSizes: sizes, sizesRead: { current: 18 }, pageWrapperRefs: { current: wrappers }, limit: 1024 ** 3, widths });
+    return null;
+  }
+  const open = () => act(() => render(<Probe file={{} as PDFDocumentProxy} />, host));
+  const started = () => [...drawing.drawn].filter((page) => !drawing.isPainted(page)).sort((a, b) => a - b);
+  beforeEach(() => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no IntersectionObserver.
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(tell: (entries: object[]) => void) {
+        scrollTo = (index) => act(() => tell(wrappers.map((target, at) => ({ target, isIntersecting: at === index }))));
+      }
+      observe() {}
+      disconnect() {}
+    });
+    open();
+  });
+  afterEach(() => { act(() => render(null, host)); vi.unstubAllGlobals(); });
+
+  it('starts two pages, and another as each one is done', () => {
+    expect(started()).toEqual([0, 1]);
+    act(() => drawing.handlePainted(0));
+    expect(started()).toEqual([1, 2]);
+    act(() => drawing.handlePainted(1));
+    expect(started()).toEqual([2, 3]);
+    expect(drawing.isPainted(0) && drawing.drawn.has(0), 'a page done stays').toBe(true);
+  });
+
+  it('gives the turn to the page scrolled to', () => {
+    scrollTo(9);
+    expect(started()).toEqual([9, 10]);
+  });
+
+  it('starts another file from two pages too, however many of the one before were done', () => {
+    for (let page = 0; page < 18; page += 1) act(() => drawing.handlePainted(page));
+    open();
+    expect(started()).toEqual([0, 1]);
+    expect(drawing.drawn.size).toBe(2);
   });
 });
 

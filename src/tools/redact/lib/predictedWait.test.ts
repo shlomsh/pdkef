@@ -9,6 +9,7 @@ const POLICY: PreWarmPolicy = {
   devices: ['desktop'],
   typicalMs: { save: 100, filePage: 10, coveredPage: 1000, blur: 50, solid: 5 },
   speed: { typicalPageMs: 100, slowest: 5, fastest: 0.5, pagesKept: 20 },
+  ahead: { quietMs: 1000 },
 };
 const facts = (rest: Partial<SaveFacts> = {}): SaveFacts => ({ pages: 10, covered: 2, blurs: 4, solids: 2, ...rest });
 

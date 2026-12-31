@@ -21,10 +21,10 @@ class TabKilled extends DocumentError {
   }
 }
 
-/** The note left in the tab: whether a save was running, and the file's size and pages. */
+/** The note left in the tab: whether a save was running, the file's size and pages, and the most room the kept page pictures took. */
 function readNote(note: string) {
-  const [state, bytes, pages] = note.split(':');
-  return { saving: state === 'saving', bytes: known(Number(bytes)), pages: known(Number(pages)) };
+  const [state, bytes, pages, kept] = note.split(':');
+  return { saving: state === 'saving', bytes: known(Number(bytes)), pages: known(Number(pages)), ...(Number(kept) > 0 ? { kept_bytes: Number(kept) } : {}) };
 }
 
 /** Runs a storage read or write; blocked storage gives undefined. */
@@ -49,6 +49,7 @@ export default function usePageLimit({
   saving = false,
   bytes,
   pages,
+  kept,
   memoryGb = (globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory,
   handheld = isIOSDevice(globalThis.navigator) || isAndroidDevice(globalThis.navigator),
 }: {
@@ -57,6 +58,8 @@ export default function usePageLimit({
   saving?: boolean;
   bytes?: number;
   pages?: number;
+  /** Room taken beside the drawn pages, for the same report: the most so far, and a call for each time it grows. */
+  kept?: { most: () => number; follow: (onMore: () => void) => () => void };
   /** The device's memory as the browser says it. */
   memoryGb?: number;
   /** A phone or tablet; an iPad that says it is a Mac counts, by its touch screen (platform.ts). */
@@ -76,8 +79,8 @@ export default function usePageLimit({
 
   useEffect(() => {
     if (!killedRef.current) return;
-    const { saving, bytes, pages } = readNote(killedRef.current);
-    reportError(REPORT_AREA[tool], new TabKilled(tool, saving, { bytes, pages, limit_mb: Math.round(limitRef.current / 1024 ** 2), nav: loadedAs() }), 'tab_killed');
+    const { saving, ...facts } = readNote(killedRef.current);
+    reportError(REPORT_AREA[tool], new TabKilled(tool, saving, { ...facts, limit_mb: Math.round(limitRef.current / 1024 ** 2), nav: loadedAs() }), 'tab_killed');
   }, []);
 
   useEffect(() => onReportedError((error) => {
@@ -90,18 +93,20 @@ export default function usePageLimit({
   useEffect(() => {
     if (!working) return undefined;
     const clear = () => inStorage(() => sessionStorage.removeItem(workingKey));
-    const note = () => (document.visibilityState === 'hidden' ? clear() : inStorage(() => sessionStorage.setItem(workingKey, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}`)));
+    const note = () => (document.visibilityState === 'hidden' ? clear() : inStorage(() => sessionStorage.setItem(workingKey, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}:${kept?.most() ?? 0}`)));
     note();
+    const unfollow = kept?.follow(note);
     document.addEventListener('visibilitychange', note);
     window.addEventListener('pagehide', clear);
     window.addEventListener('pageshow', note);
     return () => {
       clear();
+      unfollow?.();
       document.removeEventListener('visibilitychange', note);
       window.removeEventListener('pagehide', clear);
       window.removeEventListener('pageshow', note);
     };
-  }, [working, saving, bytes, pages]);
+  }, [working, saving, bytes, pages, kept]);
 
   return { limit, killed: killedRef.current !== null };
 }
