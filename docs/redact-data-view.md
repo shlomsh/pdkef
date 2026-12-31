@@ -10,7 +10,7 @@ already saved before this began. The per-visit numbers from before counted only 
 
 | Chart | Report |
 | --- | --- |
-| Where do people drop off, over all their visits? (`VfGolKwP`) | Funnel steps, `tool_visitor` (`tool` redact), `tool_browser` `opened` and `finished` (none `practice`), window 90 days, from December 30, 2026 |
+| Where do people drop off, over all their visits? (`VfGolKwP`) | Funnel steps, `tool_visitor` (`tool` redact), `tool_browser` `opened` (not `practice`), `tool_action` `add`, `tool_browser` `finished` (not `practice`), window 90 days, from December 30, 2026, 16:23, when `tool_action` began. Someone whose marks all came from reopened saved work never sends `add`, so they stop at "Opened a file" |
 | How many of the files people open get downloaded? (`Chgx2kPg`) | Funnel steps, `tool_document` `opened` (own file), `used`, `finished`, window 90 days, breakdown `device`, from December 27, 2026 |
 | Where do people drop off on their first visit? (`BJ9XGj5R`), and the same by device (`BEtCHYyn`) | Funnel steps, `tool_page_viewed` with `newtool` (redact), `tool_file_accepted` (not `practice` or `restore`), `tool_first_edit` and `tool_result_ready` (neither `practice`), 28 days |
 | Does the page get more people to open a file on their first visit? (`XDg4rAZi`) | The same funnel's first two steps by day, with releases as annotations |
@@ -300,3 +300,41 @@ SELECT feature, device, people FROM (SELECT feature, device, uniq(person) AS peo
   GROUP BY feature, device)
 ORDER BY everyone DESC, feature, device
 ```
+
+## Why do they leave after hiding something?
+
+The charts in this section count people from `tool_action` (since December 30, 2026, 16:23) and set those who left beside those who got a file:
+
+- **Left:** hid at least one thing (`add`) in their own file, never a `get_file`, and nothing for an hour. They can still come back, and then move to the other group.
+- **Got a file:** hid something before their first `get_file`. Only what came before that file counts.
+- The practice letter is out by its `document` (ever opened with `source` `practice`), as only `open_file` carries `source`. People with only reopened marks are out.
+- Sort by timestamp: `order` starts again on every page load.
+
+Every chart starts with this, with its own facts per person in place of `<FACTS>`:
+
+```sql
+WITH acts AS (
+  SELECT distinct_id AS person, timestamp AS t, toString(properties.action) AS a, toInt(properties.marks) AS m,
+    toString(properties.kind) AS k, toString(properties.what) AS w, toString(properties.device) AS dev,
+    minIf(timestamp, properties.action = 'get_file') OVER (PARTITION BY distinct_id) AS got,
+    countIf(properties.action = 'get_file') OVER (PARTITION BY distinct_id) > 0 AS done,
+    minIf(timestamp, properties.action IN ('pick_type', 'draw_nothing', 'add')) OVER (PARTITION BY distinct_id) AS tried
+  FROM events
+  WHERE {filters} AND event = 'tool_action' AND toString(properties.document) NOT IN (
+    SELECT toString(properties.document) FROM events WHERE event = 'tool_action' AND properties.source = 'practice')),
+people AS (
+  SELECT person, any(dev) AS device, any(done) AS finished, <FACTS>
+  FROM acts WHERE NOT done OR t < got GROUP BY person
+  HAVING countIf(a = 'add') > 0 AND (any(done) OR max(t) < now() - INTERVAL 1 HOUR))
+```
+
+| Chart | Facts per person |
+| --- | --- |
+| Have enough people been counted yet? (`FGisKXpL`) | How many so far against how many are needed: 60 on a phone in each group, 70 on desktop with two or more types, 60 who took everything off |
+| What was the last thing people did before they left? (`F6EZiRez`) | The last of `add`, `redo`, `undo`, `remove`, `change`, `pick_type`, `draw_nothing`, and for those who left also `press_download`. `undo` or `remove` with `marks` 0 is "Took everything off" |
+| Did they struggle in the first minute? (`UR9XVonj`) | `draw_nothing`, `undo`, or `change` with `what` `resize`, less than a minute after `tried`; phone and desktop |
+| Did they switch types or start over? (`AyxWAarL`) | More than one `kind` on `add` (`mixed` left out); any `undo` or `remove` with `marks` 0; phone and desktop |
+| How soon did they stop? (`KWsLQbTZ`) | Seconds from the first event to the last one that isn't `open_file`, `hide_page` or `show_page` |
+| Do people who left come back within two weeks? (`TQYhidCo`, in the closed section) | Its own query: how the first 6 hours ended, and whether an `open_file` came between then and day 14. Only people first seen over 14 days ago, so empty until January 13, 2027 |
+
+Checked December 31, 2026 against the raw list of actions of all 30 people (6 left, 24 got a file).
