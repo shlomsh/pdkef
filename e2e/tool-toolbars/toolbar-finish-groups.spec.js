@@ -40,11 +40,11 @@ async function dividerNames(page) {
   });
 }
 
-const canon = (names) => names.map((n) => (/^more/i.test(n) ? 'More' : /^undo/i.test(n) ? 'Undo' : /^find/i.test(n) ? 'Find' : /^share/i.test(n) ? 'Share' : /^download/i.test(n) ? 'Download' : n));
+const canon = (names) => names.map((n) => (/^more/i.test(n) ? 'More' : /^undo/i.test(n) ? 'Undo' : /^find/i.test(n) ? 'Find' : /^replace/i.test(n) ? 'Replace' : /^share/i.test(n) ? 'Share' : /^download/i.test(n) ? 'Download' : n));
 
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-groups.pdf', starts: ['More', 'Undo'] },
-  { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo', 'Clear'] },
+  { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo', 'Replace'] },
 ];
 
 async function expectDividersAtEachViewport(page, tool, exportStart) {

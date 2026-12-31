@@ -193,21 +193,21 @@ describe('RedactToolbar returning-work status', () => {
     expect(root.getAttribute('data-labels')).toBe('stack');
   });
 
-  it('RED-73: Find, Undo and Clear start a group, nothing else does; Replace is marked', () => {
+  it('RED-73: Find, Undo and Replace start a group, nothing else does; Replace is marked', () => {
     mount();
     const root = container.querySelector('[data-editor-toolbar]')!;
     const starts = Array.from(root.children).filter((c) => c.hasAttribute('data-group-start')).map((c) => c.textContent?.trim());
-    expect(starts).toEqual(['Find', 'Undo', 'Clear']);
+    expect(starts).toEqual(['Find', 'Undo', 'Replace']);
     expect(container.querySelector('[data-redact-find-toggle]')!.hasAttribute('data-group-start')).toBe(true);
     expect(container.querySelector(`button[aria-label="${FILE_ACTIONS.replace.label}"]`)!.hasAttribute('data-replace')).toBe(true);
   });
 
-  it('Clear and Replace follow Undo and Redo, Full screen stands by Download, and Clear only asks', () => {
+  it('Replace and Clear follow Undo and Redo, Full screen stands by Download, and Clear only asks', () => {
     const onClear = vi.fn();
     mount({ onClear });
     const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
     const from = names.indexOf('Undo');
-    expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', 'Clear', FILE_ACTIONS.replace.label, 'Full screen']);
+    expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', FILE_ACTIONS.replace.label, 'Clear', 'Full screen']);
     act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
     expect(onClear).toHaveBeenCalledTimes(1);
   });

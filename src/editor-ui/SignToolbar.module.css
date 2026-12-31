@@ -784,7 +784,7 @@
    and kept-on (.locked) looks are production's and are excluded from the ghost.
    Sign's groups: [Text Date Mark Whiteout Sign] | [More] | [Undo Redo] ... [Full screen
    Replace] | [Share Download]. Redact's: [Blur Blackout Whiteout Delete] | [Find Peek] |
-   [Undo Redo] ... [Full screen Replace] | [Share Download]. A divider is a ::before on the
+   [Undo Redo] | [Replace Clear] ... [Full screen] | [Share Download]. A divider is a ::before on the
    group's first control, never a toolbar child (specs count the children): the control
    carrying `data-group-start` (More's root, Find, Undo) draws it, and Share (or Download
    when there is no Share) is picked by class. */
@@ -827,8 +827,8 @@
   .toolbar[data-finish="strip"] .button { gap: 7px; min-height: 44px; height: 44px; padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
   .toolbar[data-finish="strip"] .button[data-icon-only] { width: 40px; padding: 0; }
   /* Full screen, Replace and Share sit a step smaller, as in the design. */
-  .toolbar[data-finish="strip"] > :has(+ [data-replace]), .toolbar[data-finish="strip"] > [data-replace], .toolbar[data-finish="strip"] > .share { min-height: 40px; height: 40px; padding: 0 10px; }
-  .toolbar[data-finish="strip"] > :has(+ [data-replace]) { margin-inline-start: auto; }
+  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]), .toolbar[data-finish="strip"] > :is([data-replace], [data-clear-file]), .toolbar[data-finish="strip"] > .share { min-height: 40px; height: 40px; padding: 0 10px; }
+  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]) { margin-inline-start: auto; }
   /* Download's 1.5px frame is a 1px border plus a 0.5px inset ring (SIGN-51): Chromium
      floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so a
      1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings.

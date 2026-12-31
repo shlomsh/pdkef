@@ -111,8 +111,8 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   - the same pair, in the same order, as Redact), then the chrome group (Full screen, Replace, both
   labelled), then export at the far edge (Share, Download). Groups are divided by a `::before` on the
   group's first control (`data-group-start`: More's root, Undo), never a toolbar child. Redact's
-  groups: Blur, Blackout, Whiteout, Delete | Find, Peek (they look, they mark nothing) | Undo, Redo ...
-  Full screen, Replace | Share, Download; its order is unchanged, led by Blur since f48fcbd8.
+  groups: Blur, Blackout, Whiteout, Delete | Find, Peek (they look, they mark nothing) | Undo, Redo |
+  Replace, Clear ... Full screen | Share, Download (Shlomi, 2026-12-31), led by Blur since f48fcbd8.
 - **The row is quiet**: tools, Replace and Share are ghost controls (Sign, Redact; Highlight, a reading
   tool, keeps its framed tiles under `data-finish="tile"` and takes only the strip's soft hover and
   outlined Download, READ-28), and Download is the one outlined control, joined in one outline with the

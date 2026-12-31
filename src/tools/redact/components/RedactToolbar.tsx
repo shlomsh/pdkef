@@ -336,10 +336,9 @@ export default function RedactToolbar({
             once left a phone unable to redo at all - keep them as two. */}
         <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart labels={{ undoTitle: editorText.undoButton, undoButton: editorText.undoButton, redoTitle: editorText.redoButton, redoButton: editorText.redoButton }} />
 
-        <ClearButton onClick={onClear} disabled={exporting} />
         <button
           type="button"
-          className={styles.button} data-replace
+          className={styles.button} data-replace data-group-start
           onClick={requestReplace}
           title={shellText.replaceTitle}
           aria-label={shellText.replaceLabel}
@@ -349,6 +348,7 @@ export default function RedactToolbar({
           </svg>
           <span className={styles.label}>{shellText.replaceShort}</span>
         </button>
+        <ClearButton onClick={onClear} disabled={exporting} />
 
         <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} label={editorText.viewFullscreen} exitLabel={editorText.viewExitFullscreen} />
 

@@ -44,10 +44,9 @@
   .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
 }
 
-/* From 920px: the free room comes before Full screen, which keeps Download company; Clear and Replace stay with Undo and
-   Redo, behind a divider. The shared sheet puts the room before the control ahead of Replace, which is Clear here. */
+/* From 920px: the free room comes before Full screen, which keeps Download company; Replace and Clear stay with Undo and
+   Redo, behind a divider. */
 @media (min-width: 920px) {
-  .bar.bar.bar > [data-clear-file] { margin-inline-start: 15px; }
   .bar.bar.bar > [data-fullscreen-button] { min-height: 40px; height: 40px; margin-inline-start: auto; }
 }
 
