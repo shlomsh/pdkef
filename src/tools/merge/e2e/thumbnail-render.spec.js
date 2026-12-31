@@ -31,6 +31,7 @@ const FIXTURES_DIR = path.resolve(__dirname, '../../../../src/lib/__fixtures__')
 // decoding of the actual data: URL the app produced, not a mock.
 async function countNonWhitePixels(img) {
   return img.evaluate(async (imgEl) => {
+    await imgEl.decode(); // its address is set before its picture is there
     const bitmap = await createImageBitmap(imgEl);
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
