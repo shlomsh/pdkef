@@ -14,6 +14,7 @@ import type { EditorLoadLines } from '#shell/shellMessages.ts';
 import { redactSessionMessages } from '../lib/sessionMessages.ts';
 import useDocumentTrail from './useDocumentTrail.ts';
 import useLeftReport from './useLeftReport.ts';
+import usePageActions from './usePageActions.ts';
 import type { ActionLog } from '../lib/actionLog.ts';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
@@ -45,6 +46,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;
   const { onKept, onRead, onVisibility } = useDocumentTrail(state, log.know);
+  // Before the session below, which takes away the marks that say a file is on its way.
+  usePageActions(!!file);
   useLeftReport(state, () => {
     onVisibility();
     if (file) log.note(file, { action: document.visibilityState === 'hidden' ? 'hide_page' : 'show_page' }, state.edits.elements.length);
