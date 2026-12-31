@@ -2281,15 +2281,18 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
   const CHUNK = '/_astro/pdf.Ab12Cd.js';
   const pages = { '/': ['/', CSS], '/merge/': ['/merge/', ENTRY, CHUNK, CSS], '/sign/': ['/sign/'] };
   const THIS = { '/': 'home', '/merge/': 'merge page', '/sign/': 'sign page', [ENTRY]: 'merge entry', [CSS]: 'merge css', [CHUNK]: 'pdf chunk' };
-  const hashes = Object.fromEntries(Object.entries(THIS).filter(([url]) => !url.startsWith('/_astro/')).map(([url, bytes]) => [url, pageHash(bytes)]));
+  const hashesOf = (files) => Object.fromEntries(Object.entries(files).filter(([url]) => !url.startsWith('/_astro/')).map(([url, bytes]) => [url, pageHash(bytes)]));
+  const hashes = hashesOf(THIS);
   // Installs this build while the network serves `during`, then switches the network to `after`
   // (a map of pathname to body; a missing pathname answers 404, null means offline).
   // MEM-35: `open` lists the pages open in a tab at install, which is what picks the install set.
-  const installThen = async (during, after, open = ['/merge/']) => {
+  // `serves` is the build whose manifest the network then has, or a function that answers for it.
+  const installThen = async (during, after, open = ['/merge/'], serves = after === during || after === THIS ? '__BUILD_ID__' : 'nextbuild') => {
     let serving = during;
+    let build = '__BUILD_ID__';
     const site = (async (request) => {
       const { pathname } = new URL(request.url);
-      if (pathname === '/precache-manifest.json') return new Response(JSON.stringify({ version: 2, build: '__BUILD_ID__', shell: ['/'], pages, hashes }));
+      if (pathname === '/precache-manifest.json') return typeof build === 'function' ? build() : new Response(JSON.stringify({ version: 2, build, shell: ['/'], pages, hashes: build === '__BUILD_ID__' ? hashes : hashesOf(after) }));
       if (serving === null) return offline();
       return pathname in serving ? new Response(serving[pathname]) : new Response('missing', { status: 404 });
     });
@@ -2297,6 +2300,7 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     worker.windows = open.map((path) => ({ id: path, url: `https://pdkef.test${path}` }));
     await dispatchInstall(worker);
     serving = after;
+    build = serves;
     return worker;
   };
   const withoutCss = Object.fromEntries(Object.entries(THIS).filter(([url]) => url !== CSS));
@@ -2355,6 +2359,78 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     // Any other tab runs this build's cached page and keeps this build's files.
     const other = await dispatchFetch(worker, asset(ENTRY), { clientId: 'tab-2' });
     expect(await other.response.text()).toBe('merge entry');
+  });
+
+  // PDK-311: most releases change a tool's code and leave the page's HTML as it was.
+  const SAME_HTML = { ...NEXT, '/merge/': 'merge page', [CSS]: 'next merge css' };
+  const filesOf = async (worker, tab) => {
+    const got = [];
+    for (const url of [ENTRY, CSS]) got.push(await (await dispatchFetch(worker, asset(url), { clientId: tab })).response.text());
+    return got;
+  };
+
+  it('gives a page the files of one build when a newer one has the same HTML and this one misses a file', async () => {
+    const worker = await installThen(withoutCss, SAME_HTML);
+    const nav = await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-1' });
+    expect(await nav.response.text()).toBe('merge page');
+    expect(await filesOf(worker, 'tab-1')).toEqual(['next merge entry', 'next merge css']);
+    await Promise.all(nav.background);
+    // A reload is the same page again, so it gets the same answer.
+    await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-2' });
+    expect(await filesOf(worker, 'tab-2')).toEqual(['next merge entry', 'next merge css']);
+    expect(await (await worker.stored(`https://pdkef.test${ENTRY}`)).text()).toBe('merge entry');
+  });
+
+  it.each([
+    ['still serves this build', '__BUILD_ID__'],
+    ['is busy', () => new Response('busy', { status: 503 })],
+    ['drops the question', offline],
+    ['answers with something else', () => new Response('<html>')],
+  ])('keeps using this build\'s files when the network %s', async (_name, serves) => {
+    const worker = await installThen(withoutCss, THIS, ['/merge/'], serves);
+    await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-1' });
+    worker.requests.length = 0;
+    expect(await filesOf(worker, 'tab-1')).toEqual(['merge entry', 'merge css']);
+    expect(worker.fetchedPaths(), 'the held file is not asked for again').not.toContain(ENTRY);
+  });
+
+  it('keeps a page for offline when a newer build changed other pages only', async () => {
+    const worker = await installThen(withoutCss, { ...THIS, '/sign/': 'next sign page' }, ['/merge/'], 'nextbuild');
+    const nav = await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-1' });
+    await Promise.all(nav.background);
+    worker.site = offline;
+    const { response } = await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-2' });
+    expect(response.type).not.toBe('error');
+    expect(await response.text()).toBe('merge page');
+    expect(await filesOf(worker, 'tab-1')).toEqual(['merge entry', 'merge css']);
+  });
+
+  it('does not hold a page up for long to hear which build the network serves, and then serves it as this build', async () => {
+    let answer;
+    const late = new Promise((resolve) => { answer = () => resolve(new Response('busy', { status: 503 })); });
+    const worker = await installThen(withoutCss, SAME_HTML, ['/merge/'], () => late);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let answered = false;
+      const asked = dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-1' }).then((nav) => { answered = true; return nav; });
+      await vi.waitFor(() => expect(worker.fetchedPaths().filter((path) => path === '/precache-manifest.json')).toHaveLength(2));
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await (await asked).response.text()).toBe('merge page');
+      expect(await (await dispatchFetch(worker, asset(ENTRY), { clientId: 'tab-1' })).response.text()).toBe('merge entry');
+    } finally {
+      answer();
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks which build the network serves only for a page it cannot serve itself', async () => {
+    const worker = await installThen(THIS, SAME_HTML);
+    worker.requests.length = 0;
+    const { response } = await dispatchFetch(worker, navigate('/merge/'), { resultingClientId: 'tab-1' });
+    expect(await response.text()).toBe('merge page');
+    expect(await filesOf(worker, 'tab-1')).toEqual(['merge entry', 'merge css']);
+    expect(worker.fetchedPaths()).toEqual([]);
   });
 
   it('remembers that page across a worker restart', async () => {
@@ -2872,7 +2948,7 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     const { response, background } = await dispatchFetch(worker, navigate);
     await response.text();
     await awaitAll(background);
-    expect(await dispatchMessage(worker, TAKE)).toEqual({ addtool: 1, forwarded: 1 });
+    expect(await dispatchMessage(worker, TAKE)).toEqual({ addtool: 2, forwarded: 1 }); // its missing file, and which build the network serves
   });
 
   it('counts the background refresh of a page answered from cache as refresh', async () => {

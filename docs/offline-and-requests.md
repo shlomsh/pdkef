@@ -151,6 +151,10 @@ Measure after each one. The estimates are sums of today's sizes, not builds.
 | The install page | On the first visit | The open page |
 | Any page, app installed | At launch | The home page too, so the app opens offline (MEM-40) |
 
+A page the worker cannot serve whole from its cache, such as a tool opened for the first time, costs one more small
+request: the manifest, to learn whether a newer build on the network changed any of its files (PDK-311). Without it, a page whose
+HTML did not change between two builds got files from both.
+
 A device that already has the worker keeps it and updates as before. The update protocol (MEM-10) did not
 change.
 

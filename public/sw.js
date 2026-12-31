@@ -126,6 +126,8 @@ const NETWORK_CLIENTS_PATH = '/__pdkef/network-clients/';
 const NETWORK_CLIENTS_KEPT = 50;
 // How long the silent takeover waits for the waiting worker's answer.
 const TAKEOVER_TIMEOUT_MS = 3000;
+// PDK-311: how long a page waits to hear whether the network has a newer build of it.
+const MOVED_ON_TIMEOUT_MS = 1500;
 // After one granted takeover, navigations are served normally for this long.
 // Activation waits for the old worker to go idle; were every navigation in
 // that window answered with another takeover page, it would never go idle.
@@ -1326,6 +1328,27 @@ async function claimLatePage(startedAt) {
   await cacheOpenPages(cache);
 }
 
+// PDK-311: whether a newer build on the network changed any file of this page. Most releases leave a page's HTML as it
+// was, so the HTML cannot tell, and many leave the page's other files too, so the build id says too much. On any doubt
+// (offline, an error, a slow answer) it did not, and the page is served as this build's.
+async function pageMovedOn(cache, cacheKey) {
+  const filesOf = ({ pages, hashes }) => JSON.stringify(pages[cacheKey].map((url) => `${url} ${hashes[url]}`).sort());
+  let timer;
+  const slow = new Promise((resolvePromise) => { timer = setTimeout(() => resolvePromise(false), MOVED_ON_TIMEOUT_MS); });
+  const asked = (async () => {
+    try {
+      addReason(resolve(PRECACHE_MANIFEST_URL), 'addtool');
+      const theirs = validManifest(await (await fetchFresh(PRECACHE_MANIFEST_URL)).json());
+      return theirs.build !== BUILD_ID && filesOf(theirs) !== filesOf(await manifestOfThisBuild(cache));
+    } catch {
+      return false;
+    }
+  })();
+  const movedOn = await Promise.race([asked, slow]);
+  clearTimeout(timer);
+  return movedOn;
+}
+
 // Resolves to the network's page and whether it is this build's (and so
 // stored), or null without a network.
 async function refreshNavigation(request, cache, cacheKey, reason = 'forwarded') {
@@ -1828,10 +1851,11 @@ self.addEventListener('fetch', (event) => {
           event.waitUntil(recordOfflineMiss(cache, url.pathname, home ? 'home' : 'error'));
           return home ?? Response.error();
         }
-        if (fresh.ours) event.waitUntil(cacheRestOfPage(cache, cacheKey));
+        const ours = fresh.ours && !await pageMovedOn(cache, cacheKey);
+        if (ours) event.waitUntil(cacheRestOfPage(cache, cacheKey));
         // Remembered before the page is answered, so its first file request
         // finds it. A redirect is not a page: the browser asks again for its target.
-        if (!fresh.ours && fresh.response.type !== 'opaqueredirect') await rememberNetworkClient(cache, event.resultingClientId);
+        if (!ours && fresh.response.type !== 'opaqueredirect') await rememberNetworkClient(cache, event.resultingClientId);
         return fresh.response;
       });
     })());
