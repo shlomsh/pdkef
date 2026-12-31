@@ -203,6 +203,60 @@ describe('usePageLimit', () => {
       expect(limit).toBe(512 * MB);
     });
 
+    describe('a copied tab, which starts with a copy of the note', () => {
+      /** The person copies the tab: the copy has its notes as they are now, and the first goes behind it. */
+      const copied = () => {
+        const notes = { ...sessionStorage };
+        hide('hidden');
+        act(() => render(null, host));
+        for (const [key, value] of Object.entries(notes)) sessionStorage.setItem(key, value as string);
+        hide('visible');
+      };
+      const namesReported = (start: () => void) => {
+        const names: string[] = [];
+        const stop = onReportedError((error) => names.push((error as Error).name));
+        start();
+        stop();
+        return names;
+      };
+
+      it('is no killed tab: nothing is reported and the limit stays', () => {
+        show();
+        copied();
+        expect(namesReported(() => show())).toEqual([]);
+        expect(limit).toBe(1024 * MB);
+        expect(localStorage.getItem('pdf-toolkit:redact-page-limit:v1')).toBeNull();
+      });
+
+      it('is none either when the first one was closed since', () => {
+        show();
+        const notes = { ...sessionStorage };
+        hide('hidden');
+        window.dispatchEvent(new Event('pagehide'));
+        act(() => render(null, host));
+        for (const [key, value] of Object.entries(notes)) sessionStorage.setItem(key, value as string);
+        hide('visible');
+        expect(namesReported(() => show())).toEqual([]);
+      });
+
+      it('is still counted when it is killed itself', () => {
+        show();
+        copied();
+        show();
+        killed();
+        expect(namesReported(() => show())).toEqual(['RedactTabKilled']);
+        expect(limit).toBe(512 * MB);
+      });
+
+      it('leaves the first one counted when that is killed later, back in front', () => {
+        show();
+        hide('hidden');
+        hide('visible');
+        killed();
+        expect(namesReported(() => show())).toEqual(['RedactTabKilled']);
+      });
+    });
+
     it('does not count a tab with no file open', () => {
       show(false);
       killed();

@@ -11,7 +11,16 @@ const ONE_CAUSE_MS = 10_000;
 /** Kept in the tab while a file is open and on screen. Still there when the tab loads again: the browser killed it. */
 const workingKeyOf = (tool: PageWindowTool) => `pdf-toolkit:${tool}-working:v1`;
 
-/** How this page was loaded: a killed tab comes back as a `reload`, a tab copied with its note does not. */
+/**
+ * The id of the last note a tab put away itself, for every tab to read (PDK-291). A copied tab ("Duplicate") starts with a copy of the
+ * note; the tab it came from goes behind it and puts that note away, which a killed tab never does. A copy opened in the background
+ * still counts as killed: the first tab stays in front.
+ */
+const putAwayKeyOf = (tool: PageWindowTool) => `pdf-toolkit:${tool}-put-away:v1`;
+
+const newNoteId = () => Math.random().toString(36).slice(2);
+
+/** How this page was loaded, for the report. */
 const loadedAs = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? 'unknown';
 
 /** The browser killed the tab with a file open; the name says whether a save was running. */
@@ -21,10 +30,19 @@ class TabKilled extends DocumentError {
   }
 }
 
-/** The note left in the tab: whether a save was running, the file's size and pages, and the most room the kept page pictures took. */
+/** The note left in the tab: whether a save was running, the file's size and pages, the most room the kept page pictures took, and its id. */
 function readNote(note: string) {
   const [state, bytes, pages, kept] = note.split(':');
   return { saving: state === 'saving', bytes: known(Number(bytes)), pages: known(Number(pages)), ...(Number(kept) > 0 ? { kept_bytes: Number(kept) } : {}) };
+}
+
+/** Takes this tab's note away. Returns it, unless the tab it was copied from has put it away. */
+function takeKilledNote(tool: PageWindowTool): string | null {
+  const note = inStorage(() => sessionStorage.getItem(workingKeyOf(tool))) ?? null;
+  inStorage(() => sessionStorage.removeItem(workingKeyOf(tool)));
+  const id = note?.split(':')[4];
+  const copied = !!id && inStorage(() => localStorage.getItem(putAwayKeyOf(tool))) === id;
+  return copied ? null : note;
 }
 
 /** Runs a storage read or write; blocked storage gives undefined. */
@@ -68,9 +86,10 @@ export default function usePageLimit({
   const workingKey = workingKeyOf(tool);
   const loweredAtRef = useRef(-Infinity);
   const killedRef = useRef<string | null>(null);
+  const noteIdRef = useRef('');
+  noteIdRef.current ||= newNoteId();
   const [limit, setLimit] = useState(() => {
-    killedRef.current = inStorage(() => sessionStorage.getItem(workingKey)) ?? null;
-    inStorage(() => sessionStorage.removeItem(workingKey));
+    killedRef.current = takeKilledNote(tool);
     if (!killedRef.current) return readPageLimit(tool, memoryGb, undefined, undefined, handheld);
     loweredAtRef.current = Date.now(); // the same file failing again on reopening is the same cause
     return lowerPageLimit(memoryGb, { tool, handheld });
@@ -93,17 +112,23 @@ export default function usePageLimit({
   useEffect(() => {
     if (!working) return undefined;
     const clear = () => inStorage(() => sessionStorage.removeItem(workingKey));
-    const note = () => (document.visibilityState === 'hidden' ? clear() : inStorage(() => sessionStorage.setItem(workingKey, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}:${kept?.most() ?? 0}`)));
+    const putAway = () => {
+      if (!inStorage(() => sessionStorage.getItem(workingKey))) return; // put away already: a closing tab says so twice
+      clear();
+      inStorage(() => localStorage.setItem(putAwayKeyOf(tool), noteIdRef.current));
+      noteIdRef.current = newNoteId(); // the next note is another one: this tab may still be killed with it
+    };
+    const note = () => (document.visibilityState === 'hidden' ? putAway() : inStorage(() => sessionStorage.setItem(workingKey, `${saving ? 'saving' : 'open'}:${bytes ?? 0}:${pages ?? 0}:${kept?.most() ?? 0}:${noteIdRef.current}`)));
     note();
     const unfollow = kept?.follow(note);
     document.addEventListener('visibilitychange', note);
-    window.addEventListener('pagehide', clear);
+    window.addEventListener('pagehide', putAway);
     window.addEventListener('pageshow', note);
     return () => {
       clear();
       unfollow?.();
       document.removeEventListener('visibilitychange', note);
-      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('pagehide', putAway);
       window.removeEventListener('pageshow', note);
     };
   }, [working, saving, bytes, pages, kept]);
