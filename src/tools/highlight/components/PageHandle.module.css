@@ -1,0 +1,81 @@
+/* PDK-307. The track runs beside the pages, under the bar above them (--reading-top, usePageHandle.ts). It stays at the
+   right in every language, where the thumb and the phone's own scroll bar are. Only the handle takes a press, and only
+   while it shows, so a line can be marked to its end. */
+.track {
+  --handle: 3.25rem;
+  position: fixed;
+  inset-block: var(--reading-top, 5rem) calc(1rem + env(safe-area-inset-bottom));
+  right: 0;
+  width: 2.75rem;
+  /* Under the full-screen capsule and the phone's note panes (30). */
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease-out);
+}
+.track[data-shown], .track[data-dragging], .track:has(.handle:focus-visible) { opacity: 1; }
+.track[data-shown] .handle, .track[data-dragging] .handle, .handle:focus-visible { pointer-events: auto; }
+/* A mouse resting on it keeps it. A finger leaves :hover behind where it lifted, so not for touch. */
+@media (hover: hover) {
+  .track:has(.handle:hover) { opacity: 1; }
+  .handle:hover { pointer-events: auto; }
+}
+.handle {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--at, 0) * (100% - var(--handle)));
+  height: var(--handle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  direction: ltr;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.track[data-dragging] .handle { cursor: grabbing; }
+.handle:focus { outline: none; }
+.grip {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 3rem;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.handle:focus-visible .grip { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-primary); }
+.bubble {
+  position: absolute;
+  right: calc(100% + 0.25rem);
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font: 600 var(--type-ui)/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  visibility: hidden;
+}
+.bubble:empty { display: none; }
+.track[data-dragging] .bubble, .handle:focus-visible .bubble { visibility: visible; }
+/* The marker's own yellow, with an edge so it shows on white paper too. */
+.tick {
+  position: absolute;
+  right: 0.1875rem;
+  top: calc(var(--place) * (100% - var(--handle)) + var(--handle) / 2 - 2px);
+  width: 0.75rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-highlighter);
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+@media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+@media print { .track { display: none; } }

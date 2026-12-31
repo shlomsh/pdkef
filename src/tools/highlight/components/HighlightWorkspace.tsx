@@ -10,6 +10,7 @@ import { useHighlightEditorMessages, useHighlightMessages, useHighlightShellMess
 import ZoomMenu from './ZoomMenu.tsx';
 import HighlightPage from './HighlightPage.tsx';
 import MarkerButton from './MarkerButton.tsx';
+import PageHandle from './PageHandle.tsx';
 import PhoneNotes from './PhoneNotes.tsx';
 import type { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useToolShell } from '#shell/ToolShell.tsx';
@@ -158,6 +159,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
         </div>
       )}
       {fullscreen && <PrintMenu {...printMenu} />}
+      <PageHandle pageRefs={pageRefs} numPages={zoom.pages.length} workspaceRef={workspaceRef} fullscreen={fullscreen} elements={elements} />
       {print.sheets}
       <div className={fullscreen ? `${styles.board} ${styles.fullscreenBoard}` : styles.board} data-fullscreen-part="board" style={{ width: `${fullscreen ? zoom.board.boardWidth : columnW}px` }}>
       <div
