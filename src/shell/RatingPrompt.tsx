@@ -11,7 +11,8 @@ import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import RatingModal, { type LowRating, type RatingChange, type RatingModalMessages } from './RatingModal.tsx';
 import { STAR_PATH } from './RatingStars.tsx';
-import ReviewWindow, { type ReviewDid, type ReviewStart, type ReviewWindowMessages } from './ReviewWindow.tsx';
+import type ReviewWindow from './ReviewWindow.tsx';
+import type { ReviewDid, ReviewStart, ReviewWindowMessages } from './ReviewWindow.tsx';
 import RatingVotedLine, { type VotedLineMessages } from './RatingVotedLine.tsx';
 
 type RatingMessages = Pick<
@@ -24,9 +25,6 @@ type RatingMessages = Pick<
 
 /** These tools ask in a dialog right after the download; every other tool keeps the quiet inline row. */
 const MODAL_TOOLS: ReadonlySet<RatingTool> = new Set<RatingTool>(['redact', 'sign', 'highlight-pdf', 'merge', 'scan-to-pdf']);
-
-/** These open the review window instead (ReviewWindow.tsx, PDK-303), which also asks earlier five-star voters for a few words. */
-const REVIEW_TOOLS: ReadonlySet<RatingTool> = new Set<RatingTool>(['redact']);
 
 // Same value as GITHUB_REPO_URL in src/data/organizationSchema.js; src/shell does not import src/data.
 const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
@@ -89,9 +87,9 @@ function pageUrl(): string {
 type Phase = 'hidden' | 'asking' | 'words' | 'high' | 'low' | 'voted' | 'closed';
 
 /** What a finished file brings on this device: the stars, a request for words, the quiet line, or nothing. An ask is remembered here. */
-function nextPhase(tool: RatingTool, store: RatingStorage | null): 'asking' | 'words' | 'voted' | null {
+function nextPhase(tool: RatingTool, store: RatingStorage | null, reviews: boolean): 'asking' | 'words' | 'voted' | null {
   const now = Date.now();
-  const words = REVIEW_TOOLS.has(tool) && shouldAskForWords(store, now);
+  const words = reviews && shouldAskForWords(store, now);
   if (hasRated(store) && !words) return 'voted';
   if (!words && !shouldAsk(store, tool, now)) return null;
   markAsked(store, now);
@@ -138,15 +136,17 @@ function CommentForm({ tool, stars, messages, settling, onSent }: {
 }
 
 /** The review window, and the reason dialog that takes over from it for one to four stars. */
-function ReviewAsk({ from, reasonModal, ...window }: { from: ReviewStart; reasonModal: (low: LowRating) => ComponentChild } & Omit<ComponentProps<typeof ReviewWindow>, 'start' | 'onLow'>) {
+function ReviewAsk({ Window, from, reasonModal, ...props }: { Window: typeof ReviewWindow; from: ReviewStart; reasonModal: (low: LowRating) => ComponentChild } & Omit<ComponentProps<typeof ReviewWindow>, 'start' | 'onLow'>) {
   const [start, setStart] = useState(from);
   const [low, setLow] = useState<Stars | null>(null);
-  if (low === null) return <ReviewWindow {...window} start={start} onLow={setLow} />;
-  const back = (to: ReviewStart) => () => {
+  const [reason, setReason] = useState('');
+  if (low === null) return <Window {...props} start={start} onLow={setLow} />;
+  const back = (to: ReviewStart, typed = '') => {
     setStart(to);
+    setReason(typed);
     setLow(null);
   };
-  return <>{reasonModal({ stars: low, onBack: back('stars'), onFive: back('five') })}</>;
+  return <>{reasonModal({ stars: low, words: reason, onBack: (typed) => back('stars', typed), onFive: () => back('five') })}</>;
 }
 
 /**
@@ -154,12 +154,14 @@ function ReviewAsk({ from, reasonModal, ...window }: { from: ReviewStart; reason
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
  * swaps the content inside the same fixed-height row. Never modal, never takes focus.
  */
-export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages, lead, onReview }: {
+export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages, lead, review, onReview }: {
   tool: RatingTool;
   downloaded: boolean;
   messages?: RatingMessages;
   /** What the tool says of the saved file, in the review window only. */
   lead?: ComponentChildren;
+  /** The review window (PDK-303), handed in by a tool that asks in it, so no other page carries it. It also asks earlier five-star voters for a few words. */
+  review?: typeof ReviewWindow;
   /** Told what happened in the review window. */
   onReview?: (did: ReviewDid) => void;
 }) {
@@ -182,11 +184,11 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
   useEffect(() => {
     if (!downloaded || phase !== 'hidden') return;
     return onceQuiet(() => {
-      const next = nextPhase(tool, localStore());
+      const next = nextPhase(tool, localStore(), !!review);
       if (next === null) return;
       setPhase(next);
       if (next === 'asking') reportToolLifecycleEvent('rating_asked', tool);
-      if (next !== 'voted' && REVIEW_TOOLS.has(tool)) onReview?.({ action: 'see_review_window', asks: next === 'words' ? 'words' : 'stars' });
+      if (next !== 'voted' && review) onReview?.({ action: 'see_review_window', asks: next === 'words' ? 'words' : 'stars' });
     });
   }, [downloaded, tool]);
 
@@ -236,10 +238,10 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
 
   const close = () => setPhase('closed');
 
-  if (phase === 'words' || REVIEW_TOOLS.has(tool)) {
+  if (review) {
     return (
       <ReviewAsk
-        tool={tool} from={phase === 'words' ? 'again' : 'stars'} messages={messages} storage={localStore()} lead={lead}
+        Window={review} tool={tool} from={phase === 'words' ? 'again' : 'stars'} messages={messages} storage={localStore()} lead={lead}
         reasonModal={(low) => modal(close, { low })} onDid={onReview} onClose={close}
       />
     );

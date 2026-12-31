@@ -34,8 +34,10 @@ export interface RatingChange {
 /** One to four stars picked in the review window (ReviewWindow.tsx), which asks for the stars itself: this dialog then starts at the reason. */
 export interface LowRating {
   stars: Stars;
-  /** Back to the review window's stars. */
-  onBack: () => void;
+  /** A reason typed before going back to change the stars. */
+  words: string;
+  /** Back to the review window's stars, with what was typed. */
+  onBack: (words: string) => void;
   /** Five after all, already sent: the review window takes the words. */
   onFive: () => void;
 }
@@ -154,7 +156,7 @@ export default function RatingModal({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [step, setStep] = useState<Step>(low ? 'explain' : 'pick');
   const [stars, setStars] = useState<Stars | null>(change?.stars ?? low?.stars ?? null);
-  const [words, setWords] = useState('');
+  const [words, setWords] = useState(low?.words ?? '');
   const [failed, setFailed] = useState(false);
   const [unclear, setUnclear] = useState(false);
   useModalDialog(dialogRef, true, onClose, { escape: 'cancel' });
@@ -261,7 +263,7 @@ export default function RatingModal({
             {step === 'explain' && (
               <>
                 <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={onClose}>{messages.ratingNotNow}</button>
-                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={low?.onBack ?? (() => setStep('pick'))}>{messages.ratingBack}</button>
+                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => (low ? low.onBack(words) : setStep('pick'))}>{messages.ratingBack}</button>
                 <button type="submit" form="rating-explain" class={`${dialogStyles.button} ${dialogStyles.primary} ${styles.send}`} disabled={!longEnough}>{messages.ratingCommentSend}</button>
               </>
             )}

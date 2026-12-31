@@ -174,8 +174,8 @@ describe('vote key (PDK-143)', () => {
 
   it('keeps words private until cleared', () => {
     const s = memoryStorage();
-    markWordsKept(s);
-    expect(s.getItem('pdkef:my-words-kept')).toBe('1');
+    markWordsKept(s, 'redact');
+    expect(s.getItem('pdkef:my-words-kept')).toBe('redact');
     clearWordsKept(s);
     expect(s.getItem('pdkef:my-words-kept')).toBeNull();
     expect(() => clearWordsKept(blocked)).not.toThrow();
@@ -183,9 +183,9 @@ describe('vote key (PDK-143)', () => {
 
   it('ownVote needs key, a valid tool and stars', () => {
     const full: Record<string, string> = { 'pdkef:my-vote-key': KEY, 'pdkef:my-vote-tool': 'merge', 'pdkef:my-stars': '5', 'pdkef:my-words-kept': '1' };
-    expect(ownVote(memoryStorage(full))).toEqual({ tool: 'merge', key: KEY, stars: 5, wordsKept: true });
+    expect(ownVote(memoryStorage(full))).toEqual({ tool: 'merge', key: KEY, stars: 5, wordsKept: 'merge' });
     const { 'pdkef:my-words-kept': _kept, ...noWords } = full;
-    expect(ownVote(memoryStorage(noWords))?.wordsKept).toBe(false);
+    expect(ownVote(memoryStorage(noWords))?.wordsKept).toBeNull();
     for (const missing of Object.keys(full).filter((k) => k !== 'pdkef:my-words-kept')) {
       const { [missing]: _drop, ...rest } = full;
       expect(ownVote(memoryStorage(rest))).toBeNull();

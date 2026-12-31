@@ -202,7 +202,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
     expect(container.querySelector('textarea')).toBeNull();
     expect(container.querySelector('[role="status"]')!.textContent).toBe('Got it, thank you. Only I will read it.');
-    expect(localStorage.getItem('pdkef:my-words-kept')).toBe('1');
+    expect(localStorage.getItem('pdkef:my-words-kept')).toBe('merge');
     act(() => button(/^done$/i)!.click());
     expect(await comments()).toHaveLength(1);
   });

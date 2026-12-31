@@ -7,7 +7,7 @@ import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import { answerNetwork, server } from '../test/support/network.ts';
 import RatingPrompt, { resetRatingPromptForTests } from './RatingPrompt.tsx';
-import type { ReviewDid } from './ReviewWindow.tsx';
+import ReviewWindow, { type ReviewDid } from './ReviewWindow.tsx';
 import { hebrewShellMessages } from './shellMessages';
 
 answerNetwork();
@@ -29,7 +29,7 @@ describe("Redact's review window (PDK-303)", () => {
     did = [];
     container = document.createElement('div');
     document.body.appendChild(container);
-    placeIs({ country: 'KE', region: 'Nakuru' });
+    placeIs({ country: 'KE', place: 'Nakuru, Kenya' });
   });
   afterEach(() => {
     rec.restore();
@@ -38,14 +38,14 @@ describe("Redact's review window (PDK-303)", () => {
     render(null, container);
     container.remove();
   });
-  function placeIs(answer: object | null) {
+  function placeIs(answer: object) {
     placeAnswered = new Promise((resolve) => {
-      server.use(http.get('*/api/place', () => { resolve(); return answer ? HttpResponse.json(answer) : new HttpResponse(null, { status: 404 }); }));
+      server.use(http.get('*/api/place', () => { resolve(); return HttpResponse.json(answer); }));
     });
   }
   const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   const open = (messages?: typeof hebrewShellMessages) => {
-    act(() => render(<RatingPrompt tool="redact" downloaded={true} lead="Saved to your device." onReview={(d) => did.push(d)} {...(messages ? { messages } : {})} />, container));
+    act(() => render(<RatingPrompt tool="redact" downloaded={true} lead="Saved to your device." review={ReviewWindow} onReview={(d) => did.push(d)} {...(messages ? { messages } : {})} />, container));
     wait(1500);
   };
   const dialog = () => container.querySelector<HTMLDialogElement>('dialog');
@@ -102,16 +102,20 @@ describe("Redact's review window (PDK-303)", () => {
       expect(await sent()).toHaveLength(1);
     });
 
-    it('two stars send nothing yet and open the reason with two stars filled; Back returns to the stars', async () => {
+    it('two stars send nothing yet and open the reason with two stars filled; Back returns to the stars and keeps what was typed', async () => {
       open();
       act(() => stars()[1].click());
       wait(900);
+      type('The boxes were hard to draw.');
       expect(container.querySelector('#rating-explain')).not.toBeNull();
       expect(container.querySelectorAll('[data-filled]')).toHaveLength(2);
       expect(await sent()).toEqual([]);
       act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Back')!.click());
       expect(step()).toBe('stars');
       expect(mood()).toBeUndefined();
+      act(() => stars()[0].click());
+      wait(900);
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('The boxes were hard to draw.');
     });
 
     it('five stars after all, picked on the reason, are sent once and bring the words', async () => {
@@ -220,7 +224,7 @@ describe("Redact's review window (PDK-303)", () => {
       expect(step()).toBe('hidden');
       expect(container.querySelector('[data-rating-note]')).toBeNull();
       expect(dialog()!.textContent).toContain('Nobody else will see it.');
-      expect(localStorage.getItem('pdkef:my-words-kept')).toBe('1');
+      expect(localStorage.getItem('pdkef:my-words-kept')).toBe('redact');
       expect(did[1]).toEqual({ action: 'send_review', asks: 'words', hidden: true });
     });
 
@@ -286,10 +290,8 @@ describe("Redact's review window (PDK-303)", () => {
       expect(dialog()).toBeNull();
     });
 
-    it('shows no place when the server cannot say', async () => {
-      placeIs(null);
+    it('stands without a place until the server says one', () => {
       open();
-      await placeAnswered;
       expect(container.querySelector('[data-rating-place]')).toBeNull();
       expect(container.querySelector('[data-rating-note]')!.textContent).toContain('Blur & Redact');
     });

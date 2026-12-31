@@ -9,11 +9,10 @@ const answer = (reply: () => Response) => server.use(http.get('*/api/place', rep
 
 describe('readRatingPlace', () => {
   it.each([
-    [{ country: 'KE', region: 'Nakuru' }, { country: 'KE', region: 'Nakuru' }],
-    [{ country: 'KE' }, { country: 'KE' }],
-    [{ country: 'KE', region: 7 }, { country: 'KE' }],
-    [{ region: 'Nakuru' }, null],
-    [{ country: '../x' }, null],
+    [{ country: 'KE', place: 'Nakuru, Kenya' }, { country: 'KE', place: 'Nakuru, Kenya' }],
+    [{}, null],
+    [{ country: 'KE', place: '' }, null],
+    [{ country: '../x', place: 'Nakuru, Kenya' }, null],
   ])('reads %o as %o', async (reply, place) => {
     answer(() => HttpResponse.json(reply));
     expect(await readRatingPlace()).toEqual(place);

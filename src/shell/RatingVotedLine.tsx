@@ -49,9 +49,9 @@ export default function RatingVotedLine({
   if (shown) return <p class={styles.voted} role="note">{messages.ratingWordsNowShown}</p>;
 
   const showWords = () => {
-    if (vote === null) return;
+    if (!vote?.wordsKept) return;
     // Not sent (offline): say so and keep the link, so it can be tried again.
-    if (!reportRatingChange(vote.tool, vote.key, { share: true })) {
+    if (!reportRatingChange(vote.wordsKept, vote.key, { share: true })) {
       setFailed(true);
       return;
     }

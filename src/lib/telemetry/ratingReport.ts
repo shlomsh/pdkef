@@ -121,10 +121,10 @@ export function voteKey(storage: RatingStorage | null): VoteKey | undefined {
   }
 }
 
-/** Remember that this browser's words were sent private, so a later visit can offer to show them. */
-export function markWordsKept(storage: RatingStorage | null): void {
+/** Remember that this browser's words were sent private, and from which tool, so a later visit can offer to show them. */
+export function markWordsKept(storage: RatingStorage | null, tool: RatingTool): void {
   try {
-    storage?.setItem(WORDS_KEPT_KEY, '1');
+    storage?.setItem(WORDS_KEPT_KEY, tool);
   } catch {
     // expected: blocked storage only means no "Show my words" link later
   }
@@ -139,14 +139,17 @@ export function clearWordsKept(storage: RatingStorage | null): void {
   }
 }
 
-/** This browser's own vote, or null unless the key, a valid tool and the stars are all present (a legacy vote has no key). */
-export function ownVote(storage: RatingStorage | null): { tool: RatingTool; key: VoteKey; stars: Stars; wordsKept: boolean } | null {
+const isRatingTool = (v: unknown): v is RatingTool => (RATING_TOOLS as readonly unknown[]).includes(v);
+
+/** This browser's own vote, with the tool its private words were sent from (not always the tool it voted on; an old mark says only that they were), or null unless the key, a valid tool and the stars are all present (a legacy vote has no key). */
+export function ownVote(storage: RatingStorage | null): { tool: RatingTool; key: VoteKey; stars: Stars; wordsKept: RatingTool | null } | null {
   try {
     const key = storage?.getItem(VOTE_KEY_KEY);
     const tool = storage?.getItem(VOTE_TOOL_KEY);
     const stars = ownStars(storage);
-    if (!isVoteKey(key) || stars === null || !(RATING_TOOLS as readonly (string | null | undefined)[]).includes(tool)) return null;
-    return { tool: tool as RatingTool, key, stars, wordsKept: storage?.getItem(WORDS_KEPT_KEY) === '1' };
+    if (!isVoteKey(key) || stars === null || !isRatingTool(tool)) return null;
+    const kept = storage?.getItem(WORDS_KEPT_KEY);
+    return { tool, key, stars, wordsKept: isRatingTool(kept) ? kept : kept === '1' ? tool : null };
   } catch {
     // expected: blocked storage has nothing to read
     return null;

@@ -6,7 +6,6 @@ import { markWordsKept, rate, reportRatingComment, voteKey, type RatingStorage }
 import { isMeaningfulComment, MAX_COMMENT_LENGTH, STARS, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
-import { placeName } from '#lib/text/placeName.ts';
 import MoodLogo from './MoodLogo.tsx';
 import { FiveStars, STAR_PATH } from './RatingStars.tsx';
 import type { ShellMessages } from './shellMessages';
@@ -72,7 +71,7 @@ function Note({ tool, place, starsLabel, children }: { tool: RatingTool; place: 
         {place && (
           <span dir="ltr" class={styles.place} data-rating-place>
             <img class={styles.flag} src={`/flags/${place.country}.svg`} alt="" width="21" height="14" onError={(event) => event.currentTarget.remove()} />
-            {placeName(place)}
+            {place.place}
           </span>
         )}
       </div>
@@ -155,7 +154,7 @@ export default function ReviewWindow({ tool, start, messages, storage, lead, onL
 
   useEffect(() => {
     const closed = new AbortController();
-    void readRatingPlace(closed.signal).then((found) => { if (!closed.signal.aborted) setPlace(found); });
+    void readRatingPlace(closed.signal).then((found) => { if (!closed.signal.aborted) setPlace(found); }); // reason: it never rejects
     return () => closed.abort();
   }, []);
 
@@ -185,7 +184,7 @@ export default function ReviewWindow({ tool, start, messages, storage, lead, onL
     if (!isMeaningfulComment(words)) return setProblem('unclear');
     if (!reportRatingComment(tool, 5, words, !hidden, voteKey(storage))) return setProblem('failed');
     // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
-    if (hidden) markWordsKept(storage);
+    if (hidden) markWordsKept(storage, tool);
     onDid?.({ action: 'send_review', asks: start === 'again' ? 'words' : 'stars', hidden });
     sentAt.current = Date.now();
     setStep(hidden ? 'hidden' : 'shown');

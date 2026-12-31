@@ -88,7 +88,7 @@ export default function RatingWords({ tool, stars, starsLabel, messages, storage
     if (!isMeaningfulComment(words)) return setProblem('unclear');
     if (!reportRatingComment(tool, stars, words, share, voteKey(storage))) return setProblem('failed');
     // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
-    if (!share) markWordsKept(storage);
+    if (!share) markWordsKept(storage, tool);
     setSent(share ? 'shown' : 'private');
   };
   const answerClass = `${dialogStyles.button} ${dialogStyles.secondary} ${styles.answer}`;
