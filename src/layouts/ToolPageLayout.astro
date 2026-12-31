@@ -29,6 +29,8 @@ import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layo
 import { heroLineOf } from '../site-lib/practiceOffers';
 import { quietFirstScreenStyle, redactStoryStyle, registerInlineStyle, registerToolPageStyles, toolQuestionsStyle } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
+import { cspSha256 } from '../site-lib/cspHash.js';
+import { toolNotLoadedScript } from '../site-lib/toolNotLoaded.ts';
 import '../styles/toolPage.css';
 
 interface Variant {
@@ -136,6 +138,7 @@ const prePaintScript = `
 const editionPaths = locale === 'en' ? [] : await getPublishedEditionPaths(locale as any);
 const video = locale === 'en' ? toolVideos[tool.slug] : undefined;
 const heroLine = heroLineOf(tool, locale);
+Astro.csp?.insertScriptHash(cspSha256(toolNotLoadedScript));
 if (heroLine) registerInlineStyle(Astro.csp, quietFirstScreenStyle);
 // The one page-level exception for the player: a frame, made only when a person presses play.
 if (video) {
@@ -197,6 +200,8 @@ if (video) {
         IndexedDB restore will promptly clear a stale pointer before any hidden
         empty state can become visible. */}
     <script is:inline set:html={prePaintScript} />
+    {/* PDK-309: beside the script that hides the file box, and listening before any island can fail. */}
+    <script is:inline set:html={toolNotLoadedScript} />
     {/* The page streams: without this the first paint can come with half a sheet, which is centred
         and jumps up as the rest lands. */}
     <link rel="expect" href="#tool-stage-end" blocking="render" />
