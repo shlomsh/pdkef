@@ -17,7 +17,7 @@ import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { installBrowserToolHarness } from '../../test/harness/browserToolHarness.ts';
-import { answerNetwork, worker } from '../../test/support/network.browser.ts';
+import { answerInTurn, answerNetwork, worker } from '../../test/support/network.browser.ts';
 import { http, HttpResponse } from 'msw';
 import { useRedactSuite, required, query, settleUntil, buildPdf, makePdfFile, clientPoint, centerOf, percentOn } from '../../test/support/redactTool.browser.tsx';
 import numOneUrl from '../../lib/__fixtures__/num-1.pdf?url';
@@ -270,6 +270,8 @@ describe('PdfRedactTool flows', () => {
 
   it('Download while peeking, under a typed name: the editor stays open, both files show the box, and the second Download keeps the strip and the one rating dialog', async () => {
     resetRatingPromptForTests();
+    // The window asks which place its note would name.
+    answerInTurn('get', '/api/place', () => HttpResponse.json({ country: 'KE', place: 'Nakuru, Kenya' }));
     const strip = () => s.container.querySelector('[data-redact-done-strip]');
     const asks = () => document.querySelectorAll('dialog[aria-labelledby="rating-modal-title"]').length;
     const drawArea = await loadFileAndGetDrawArea();
