@@ -4,6 +4,7 @@ import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import { SHOW_EVERY_MS } from '../hooks/useExportProgress.ts';
 import { HOLD_DELAY_MS } from '../hooks/usePressAndHold.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
@@ -149,21 +150,28 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(statusText()).not.toContain('kept.pdf');
     });
 
-    it('PDK-171: a save started under the pages is one line here, from exp.progress', () => {
+    it('PDK-171, PDK-249: drawn at most four times a second, a save started under the pages is one line here, from exp.progress', () => {
+      vi.useFakeTimers();
       const exp = makeExp();
       mount({ exp, finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }) }) });
       expect(root.querySelector('[role="progressbar"]')).toBeNull();
       expect(statusText()).toContain('0%');
-      act(() => exp.progress.set(0.4));
+      act(() => { exp.progress.set(0.2); exp.progress.set(0.4); vi.advanceTimersByTime(SHOW_EVERY_MS - 1); });
+      expect(statusText()).toContain('0%');
+      act(() => vi.advanceTimersByTime(1));
       expect(statusText()).toContain('40%');
-      act(() => exp.progress.set(0.75));
+      act(() => { exp.progress.set(0.75); vi.advanceTimersByTime(SHOW_EVERY_MS); });
       expect(statusText()).toContain('75%');
+      act(() => exp.progress.set(0.9));
+      act(() => render(null, root));
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it('a save started here hangs its bar under the toolbar, with the box and page it is on', () => {
+      vi.useFakeTimers();
       const exp = makeExp();
       mount({ exp, finish: makeFinish({ finishFacts: facts({ phase: 'exporting' }), showSaving: true }) });
-      act(() => exp.progress.set(0.43, { step: 'cover', page: 7, box: 48, boxes: 210 }));
+      act(() => { exp.progress.set(0.43, { step: 'cover', page: 7, box: 48, boxes: 210 }); vi.advanceTimersByTime(SHOW_EVERY_MS); });
       const strip = root.querySelector('[data-redact-saving-strip]')!;
       expect(strip.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('43');
       expect(strip.textContent).toContain('Covering box 48 of 210, on page 7');
