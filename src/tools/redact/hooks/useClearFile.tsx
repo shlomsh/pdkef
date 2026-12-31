@@ -6,7 +6,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { noteCleared } from '../lib/cleared.ts';
 import { removeOpenFile } from '../lib/removeOpenFile.ts';
 import type { PlainAction } from '../lib/plainActions.ts';
-import { isPracticeFile } from '../lib/practiceFile.ts';
+import { isPracticeFile } from '#lib/handoff/practiceFile.ts';
 import { useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
 
 /**

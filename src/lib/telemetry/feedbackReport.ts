@@ -34,7 +34,10 @@ export function sendFeedback(tool: FeedbackTool, moment: FeedbackMomentName, kin
     if (!event) continue;
     const sent = sendBeacon(event);
     // Someone who has just written is not asked to.
-    if (sent) rememberInvited(Date.now());
+    if (sent) {
+      rememberInvited(Date.now());
+      rememberWrote();
+    }
     return sent;
   }
   return false;
@@ -44,7 +47,29 @@ export function sendFeedback(tool: FeedbackTool, moment: FeedbackMomentName, kin
 export const INVITED_AT_KEY = 'pdkef:feedback-invited-at';
 const INVITE_GAP_MS = 14 * 24 * 60 * 60 * 1000;
 
-function rememberInvited(now: number): boolean {
+/** Set for good once this device sent a private message. */
+const WROTE_KEY = 'pdkef:feedback-sent';
+
+function rememberWrote(): void {
+  try {
+    localStorage.setItem(WROTE_KEY, '1');
+  } catch {
+    // expected: blocked storage only means they can be asked again
+  }
+}
+
+/** Whether this device never sent a private message and was not invited to in the last `gap` milliseconds. Blocked storage reads as no. Asks nothing and remembers nothing. */
+export function leftAlone(gap: number, now = Date.now()): boolean {
+  try {
+    return localStorage.getItem(WROTE_KEY) === null && !(now - Number(localStorage.getItem(INVITED_AT_KEY) ?? NaN) < gap);
+  } catch {
+    // expected: blocked storage counts as already invited
+    return false;
+  }
+}
+
+/** A person was asked some other way: no invitation follows it for as long as it would follow another. */
+export function rememberInvited(now: number): boolean {
   try {
     localStorage.setItem(INVITED_AT_KEY, String(now));
     return true;

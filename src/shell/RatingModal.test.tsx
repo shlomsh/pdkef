@@ -62,7 +62,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     check();
     act(() => render(null, container));
     act(() => render(
-      <RatingModal tool="merge" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onShare={() => {}} shareState="idle" shareLink="" onClose={() => {}} change={{ tool: 'merge', key: 'k' as VoteKey, stars: 3 }} />,
+      <RatingModal tool="merge" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onClose={() => {}} change={{ tool: 'merge', key: 'k' as VoteKey, stars: 3 }} />,
       container,
     ));
     check();

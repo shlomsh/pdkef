@@ -135,9 +135,7 @@ export default function RatingModal({
   messages,
   storage,
   githubUrl,
-  onShare,
-  shareState,
-  shareLink,
+  share,
   onClose,
   change,
   low,
@@ -146,9 +144,8 @@ export default function RatingModal({
   messages: RatingModalMessages;
   storage: RatingStorage | null;
   githubUrl: string;
-  onShare: (event: Event) => void;
-  shareState: 'idle' | 'copied' | 'link';
-  shareLink: string;
+  /** Telling others, offered beside the five-star thanks. */
+  share?: { state: 'idle' | 'copied' | 'link'; link: string; onShare: (event: Event) => void };
   onClose: () => void;
   change?: RatingChange;
   low?: LowRating;
@@ -229,14 +226,14 @@ export default function RatingModal({
         <RatingWords
           tool={change?.tool ?? tool} stars={stars} starsLabel={starLabel(5)} messages={messages} storage={storage} onClose={onClose}
           onUnsent={(waiting) => { unsent.current = waiting; }}
-          shareLine={(
+          shareLine={share && (
             <div class={styles.quiet}>
               {messages.ratingShareLead}
-              {shareState === 'link' ? (
-                <a class={styles.link} href={shareLink}>{messages.ratingShare}</a>
+              {share.state === 'link' ? (
+                <a class={styles.link} href={share.link}>{messages.ratingShare}</a>
               ) : (
-                <button type="button" class={styles.link} onClick={onShare}>
-                  {shareState === 'copied' ? messages.ratingShareCopied : messages.ratingShare}
+                <button type="button" class={styles.link} onClick={share.onShare}>
+                  {share.state === 'copied' ? messages.ratingShareCopied : messages.ratingShare}
                 </button>
               )}
               <a class={styles.link} href={githubUrl} target="_blank" rel="noopener noreferrer">{messages.ratingStarGithub}</a>

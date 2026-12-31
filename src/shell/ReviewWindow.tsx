@@ -27,13 +27,13 @@ export type ReviewStart = 'stars' | 'five' | 'again';
 export type ReviewDid = { action: 'see_review_window'; asks: 'stars' | 'words' } | { action: 'send_review'; asks: 'stars' | 'words'; hidden: boolean };
 
 /** Long enough to see the hoopoe answer the stars before the window moves on. */
-const MOOD_MS = 900;
+export const MOOD_MS = 900;
 /** As in RatingPrompt: how long a press can still belong to the button that was just there. */
 const SETTLE_MS = 500;
 
 /** Five gold stars. The one under the mouse or the keyboard fills up to itself, and so does the hoopoe's mood (`onLook`); one press picks. */
-function StarPicker({ look, picked, messages, onLook, onPick }: {
-  look: Stars | null; picked: boolean; messages: ReviewWindowMessages; onLook: (stars: Stars | null) => void; onPick: (stars: Stars) => void;
+export function StarPicker({ look, picked, messages, onLook, onPick }: {
+  look: Stars | null; picked: boolean; messages: Pick<ReviewWindowMessages, 'ratingStarOne' | 'ratingStarOther'>; onLook: (stars: Stars | null) => void; onPick: (stars: Stars) => void;
 }) {
   return (
     <div class={styles.pick} onPointerLeave={() => onLook(null)} onFocusOut={() => onLook(null)}>

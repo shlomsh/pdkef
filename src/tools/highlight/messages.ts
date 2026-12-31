@@ -62,6 +62,8 @@ export interface HighlightMessages {
   markKind: string;
   /** The chip after Delete, with its Undo (guidelines §6). */
   markRemoved: string;
+  /** The corner card that asks for stars at a pause (PDK-310). */
+  feedbackCardTitle: string;
   strokeClean: string;
   strokeSketch: string;
   /** R8: shown once, after the first mark. */
@@ -140,6 +142,7 @@ export const englishHighlightMessages: HighlightMessages = {
   markLook: 'Look',
   markKind: 'Kind',
   markRemoved: 'Highlight removed',
+  feedbackCardTitle: "How's the highlighting going?",
   strokeClean: 'Clean',
   strokeSketch: 'Sketch',
   restHint: 'Click a highlight to change it',

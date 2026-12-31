@@ -27,7 +27,7 @@ type RatingMessages = Pick<
 const MODAL_TOOLS: ReadonlySet<RatingTool> = new Set<RatingTool>(['redact', 'sign', 'highlight-pdf', 'merge', 'scan-to-pdf']);
 
 // Same value as GITHUB_REPO_URL in src/data/organizationSchema.js; src/shell does not import src/data.
-const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
+export const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
 const SHOW_DELAY_MS = 1500;
 const FOLLOW_UP_SETTLE_MS = 500;
 
@@ -135,10 +135,10 @@ function CommentForm({ tool, stars, messages, settling, onSent }: {
   );
 }
 
-/** The review window, and the reason dialog that takes over from it for one to four stars. */
-function ReviewAsk({ Window, from, reasonModal, ...props }: { Window: typeof ReviewWindow; from: ReviewStart; reasonModal: (low: LowRating) => ComponentChild } & Omit<ComponentProps<typeof ReviewWindow>, 'start' | 'onLow'>) {
+/** The review window, and the reason dialog that takes over from it for one to four stars. `given`: such stars picked before it opened, so it starts at the reason. */
+export function ReviewAsk({ Window, from, given = null, reasonModal, ...props }: { Window: typeof ReviewWindow; from: ReviewStart; given?: Stars | null; reasonModal: (low: LowRating) => ComponentChild } & Omit<ComponentProps<typeof ReviewWindow>, 'start' | 'onLow'>) {
   const [start, setStart] = useState(from);
-  const [low, setLow] = useState<Stars | null>(null);
+  const [low, setLow] = useState<Stars | null>(given);
   const [reason, setReason] = useState('');
   if (low === null) return <Window {...props} start={start} onLow={setLow} />;
   const back = (to: ReviewStart, typed = '') => {
@@ -225,9 +225,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       messages={messages}
       storage={localStore()}
       githubUrl={GITHUB_REPO_URL}
-      onShare={onShare}
-      shareState={share}
-      shareLink={pageUrl()}
+      share={{ state: share, link: pageUrl(), onShare }}
       onClose={onClose}
       change={change}
       low={low}

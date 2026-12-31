@@ -71,6 +71,8 @@ interface HighlightWorkspaceProps {
   shareProps?: ShareProps;
   /** The card that floats over page 1 (PE-07); nothing moves when it appears. Full screen has no room for it. */
   offer?: ComponentChildren;
+  /** The card that asks for feedback. It stands in the workspace, as full screen shows nothing outside it. */
+  feedback?: ComponentChildren;
   workspaceRef: { current: HTMLDivElement | null };
   columnRef: { current: HTMLDivElement | null };
   fullscreen: boolean;
@@ -82,7 +84,7 @@ interface HighlightWorkspaceProps {
 }
 
 /** The page column: the card at its own width, or in full screen a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, numPages, pageLimit, fileSize, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, numPages, pageLimit, fileSize, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer, feedback }: HighlightWorkspaceProps) {
   const t = useHighlightMessages();
   const editorT = useHighlightEditorMessages();
   const shellT = useHighlightShellMessages();
@@ -182,6 +184,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
       {removal.removed && <UndoChip message={t.markRemoved} undoLabel={t.capsule.undo} onUndo={undo} style={chipAt(removal.removed.at)} />}
       <PhoneNotes wide={comments.wide} elements={marks.state.elements} activeElementId={marks.state.activeElementId} messages={editorT} labels={t.notes} writer={comments.writer} onEdit={commands.editNote} onRewrite={commands.rewrite}
           onSelect={(id) => dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id })} {...comments.actions} onUndo={undo} onReturnFocus={comments.returnFocus} />
+      {feedback}
     </div>
     </>
   );

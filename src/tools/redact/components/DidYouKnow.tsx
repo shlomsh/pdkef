@@ -4,7 +4,7 @@ import { everSucceeded } from '#lib/telemetry/success.ts';
 import OpeningLogo from '#shell/OpeningLogo.tsx';
 import { takeCleared } from '../lib/cleared.ts';
 import type { PlainAction } from '../lib/plainActions.ts';
-import { isPracticeFile } from '../lib/practiceFile.ts';
+import { isPracticeFile } from '#lib/handoff/practiceFile.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import styles from './DidYouKnow.module.css';
 import WhyLeave from './WhyLeave.tsx';

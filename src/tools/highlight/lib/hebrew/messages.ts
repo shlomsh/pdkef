@@ -53,6 +53,7 @@ export const hebrewHighlightMessages: HighlightMessages = {
   markLook: 'מראה',
   markKind: 'סוג',
   markRemoved: 'ההדגשה הוסרה',
+  feedbackCardTitle: 'איך הולך עם הסימון?',
   strokeClean: 'ישר',
   strokeSketch: 'חופשי',
   restHint: 'לחצו על הדגשה כדי לשנות אותה',

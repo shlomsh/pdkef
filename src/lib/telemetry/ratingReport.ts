@@ -60,12 +60,20 @@ export function shouldAskForWords(storage: RatingStorage | null, now: number): b
   return ownStars(storage) === 5 && !hasWritten(storage) && quietLongEnough(storage, now);
 }
 
-function quietLongEnough(storage: RatingStorage | null, now: number): boolean {
+/** A request that interrupts nothing still leaves a person alone for a week after any request they passed over (Shlomi, 2026-12-31). @testSeam */
+export const CARD_ASK_GAP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** True on a device that never rated (any tool) and was shown no rating prompt in the last week: who is asked in the middle of the work (Highlight's card, PDK-310). */
+export function shouldAskInCard(storage: RatingStorage | null, now: number): boolean {
+  return !hasRated(storage) && quietLongEnough(storage, now, CARD_ASK_GAP_MS);
+}
+
+function quietLongEnough(storage: RatingStorage | null, now: number, gap = RATING_ASK_GAP_MS): boolean {
   try {
     if (storage === null) return false;
     const askedAt = Number(storage.getItem(ASKED_AT_KEY));
     const valid = storage.getItem(ASKED_AT_KEY) !== null && Number.isFinite(askedAt);
-    return !valid || now - askedAt >= RATING_ASK_GAP_MS;
+    return !valid || now - askedAt >= gap;
   } catch {
     // expected: blocked storage counts as already asked, so nobody is asked twice
     return false;

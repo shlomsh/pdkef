@@ -27,6 +27,8 @@ import { describeFile } from '#lib/text/format.js';
 import HighlightVerb from './verb/HighlightVerb.tsx';
 import VerbBand from '#shell/verb/VerbBand.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
+import FeedbackCard from './components/FeedbackCard.tsx';
+import { highlightsMade } from './lib/marks/highlightsMade.ts';
 import HighlightWorkspace from './components/HighlightWorkspace.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useHighlightOutput } from './hooks/useHighlightOutput.ts';
@@ -161,6 +163,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
           workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen} fullscreenSeen={fullscreenSeen}
           onToggleFullscreen={toggleFullscreen}
           offer={offer}
+          feedback={<FeedbackCard file={file} made={highlightsMade(marks.state.actionHistory)} announce={setAnnouncement} />}
         />
       )}
 
