@@ -7,6 +7,7 @@ import { marksKey, type PictureStore } from '../lib/pictureStore.ts';
 import { PRE_WARM_POLICY } from '../lib/preWarmPolicy.ts';
 import { watchQuiet } from '../lib/quietMoment.ts';
 import { preWarmNow } from '../lib/saveEvent.ts';
+import { pictureTypeOf } from '../lib/pictureType.ts';
 import { noteDrawnAhead } from '../lib/workAhead.ts';
 import type { RedactState } from '../state/redactState.ts';
 
@@ -35,13 +36,15 @@ export default function useDrawAhead({ state, kept, getSource }: {
     marking.current = last.current?.file === file ? pageBeingMarked(last.current?.elements ?? null, elements) : null;
     last.current = { file, elements };
   }
-  // Not after a copy that failed or was doubted, whose pictures may be why, until the person changes something.
+  /** The store that had no room left. It gets none by an edit, which would only draw a page to throw it away. */
+  const full = useRef<PictureStore | null>(null);
+  // Not after a copy that failed, was doubted or is held, whose pictures may be why, until that is over.
   const waiting = state.save.at === 'idle' || state.save.at === 'cancelled';
 
   useEffect(() => {
     const source = getSource();
-    // A file saved as pictures only, and one with something deleted, are drawn from other bytes than the ones on screen.
-    if (!pdfDocument || !source || !waiting || picturesOnly || elements.some(({ type }) => type === 'delete')) return undefined;
+    // A PNG or JPG, a file saved as pictures only and one with something deleted are not drawn from the document on screen.
+    if (!pdfDocument || !source || !waiting || full.current === kept || picturesOnly || pictureTypeOf(file) !== null || elements.some(({ type }) => type === 'delete')) return undefined;
     if (preWarmNow(saveFacts(elements, pdfDocument.numPages)) !== 'yes') return undefined;
     const pages = pagesAhead(kept.missing(source, elements), marking.current);
     if (pages.size === 0) return undefined;
@@ -76,10 +79,11 @@ export default function useDrawAhead({ state, kept, getSource }: {
             kept.keep(source, page, marks, picture, { ahead: true });
             done = true;
           } finally {
-            noteDrawnAhead(performance.now() - from - idleMs, done);
+            // The time is this file's, not one's opened meanwhile.
+            if (last.current?.file === file) noteDrawnAhead(performance.now() - from - idleMs, done);
           }
           // No room for more: what is there is worth more than what would take its place.
-          if (!kept.take(page, marksKey(marks))) return;
+          if (!kept.take(page, marksKey(marks))) { full.current = kept; return; }
         }
       } catch (error) {
         // An edit, a save or another file came first. Anything else ends it here, and the save draws the page itself.

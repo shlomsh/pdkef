@@ -239,6 +239,11 @@ describe('redactPdf library integration with real fixtures', () => {
         const late = drawPageAhead(doc, 2, [blackout('a', 2)], { signal: stop.signal, pause: async () => stop.abort() });
         await expect(late).rejects.toMatchObject({ name: 'AbortError' });
         expect(toBlob).toHaveBeenCalledTimes(1);
+        // Called off before pdf.js is asked to draw, it never is.
+        const render = vi.spyOn(Object.getPrototypeOf(await doc.getPage(1)), 'render');
+        onTestFinished(() => render.mockRestore());
+        await expect(drawPageAhead(doc, 2, [blackout('a', 2)], { signal: stop.signal, pause })).rejects.toMatchObject({ name: 'AbortError' });
+        expect(render).not.toHaveBeenCalled();
       });
 
       it('draws only the pages it finds no picture of, and counts them apart from an earlier save', async () => {
@@ -249,6 +254,9 @@ describe('redactPdf library integration with real fixtures', () => {
         expect(drawn).toBe(2);
         expect((await getPdfDocDetails(blob)).pageTexts).toEqual(['', '', '', '', '']);
         expect(trace.timings()).toMatchObject({ covered: 5, reused: { covered: 0 }, ahead: { covered: 3, blurs: 0, solids: 3 } });
+        const again = exportTrace({ bytes: 1, pages: 5, elements: 5, pictures: false });
+        await save(marks, { trace: again });
+        expect(again.timings()).toMatchObject({ reused: { covered: 5 }, ahead: { covered: 0 } });
       });
 
       it('uses none for a file that had to be repaired, whose pages on screen may be others', async () => {

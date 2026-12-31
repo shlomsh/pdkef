@@ -106,6 +106,7 @@ export function stepOnMacrotasks(renderTask, pause) {
  * @returns {Promise<HTMLCanvasElement>}
  */
 export async function renderPageToCanvas(page, { scale, rotation, background = '#ffffff', signal, offscreen = false, pause }) {
+  throwIfAborted(signal);
   const unit = page.getViewport({ scale: 1, rotation });
   const viewport = page.getViewport({ scale: clampScaleToCanvas(unit.width, unit.height, scale), rotation });
   const canvas = document.createElement('canvas');
@@ -123,6 +124,9 @@ export async function renderPageToCanvas(page, { scale, rotation, background = '
   try {
     await renderTask.promise;
   } catch (err) {
+    // Given up: its memory goes now, not at the next garbage collection.
+    canvas.width = 0;
+    canvas.height = 0;
     throwIfAborted(signal);
     throw err;
   } finally {

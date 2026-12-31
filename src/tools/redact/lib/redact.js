@@ -281,6 +281,8 @@ function takeKept({ store, marked, covered, trace, bytes, pages }) {
     }
     covered.set(i, kept.picture);
     trace?.reused(pageElements, kept.ahead);
+    // From here on it is an earlier save's picture.
+    kept.ahead = false;
     before += pageElements.length;
     marked.delete(i);
   }
@@ -370,26 +372,29 @@ export async function paintBoxes(ctx, viewport, canvas, pageElements, onColours,
     const readStarted = performance.now();
     /** @type {CanvasRenderingContext2D} */ (source.getContext('2d', { willReadFrequently: true })).drawImage(canvas, 0, 0);
     trace?.pixelsRead(performance.now() - readStarted);
-    for (const { instruction, stroke, x, y, w, h } of blurs) {
-      const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
-      const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
-      if (stroke) {
-        const piece = cutStroke(blur, stroke);
-        ctx.drawImage(piece, x, y);
-        releaseCanvas(piece);
-      } else {
-        ctx.save();
-        if (instruction.element.roundEnds) {
-          traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
-          ctx.clip();
+    try {
+      for (const { instruction, stroke, x, y, w, h } of blurs) {
+        const radius = blurRadiusPx(instruction.element.strength, stroke ? stroke.diameter : h, scale);
+        const blur = buildBoxBlur(source, x, y, w, h, radius, trace);
+        if (stroke) {
+          const piece = cutStroke(blur, stroke);
+          ctx.drawImage(piece, x, y);
+          releaseCanvas(piece);
+        } else {
+          ctx.save();
+          if (instruction.element.roundEnds) {
+            traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
+            ctx.clip();
+          }
+          ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
+          ctx.restore();
         }
-        ctx.drawImage(blur.canvas, x - blur.sx, y - blur.sy, w, h, x, y, w, h);
-        ctx.restore();
+        releaseCanvas(blur.canvas);
+        await painted(1, true);
       }
-      releaseCanvas(blur.canvas);
-      await painted(1, true);
+    } finally {
+      releaseCanvas(source);
     }
-    releaseCanvas(source);
     paintSolids();
   }
 }

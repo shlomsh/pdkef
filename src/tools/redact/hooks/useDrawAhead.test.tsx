@@ -35,7 +35,7 @@ describe('useDrawAhead (PDK-300)', () => {
     stop = useDrawAhead({ state, kept, getSource: () => source });
     return null;
   }
-  const show = (elements: RedactElement[], { at = 'idle', ...rest }: { at?: string; picturesOnly?: boolean } = {}) => act(async () => {
+  const show = (elements: RedactElement[], { at = 'idle', ...rest }: { at?: string; picturesOnly?: boolean; file?: File } = {}) => act(async () => {
     render(h(Harness, { state: { document: { file, pdfDocument, picturesOnly: false, ...rest }, edits: { elements }, save: { at } } as unknown as RedactState }), container);
   });
   const drawn = () => vi.mocked(drawPageAhead).mock.calls.map(([, page]) => page);
@@ -85,6 +85,7 @@ describe('useDrawAhead (PDK-300)', () => {
     ['a short wait', () => [mark(0), mark(1)], {}],
     ['a file with something deleted', () => [...everyPage(), mark(1, { id: 'd', type: 'delete' })], {}],
     ['a file saved as pictures only', everyPage, { picturesOnly: true }],
+    ['a JPG', everyPage, { file: new File([], 'a.jpg', { type: 'image/jpeg' }) }],
     ['a save on its way', everyPage, { at: 'making' }],
     ['a copy that failed', everyPage, { at: 'failed' }],
     ['a copy held back', everyPage, { at: 'held' }],
@@ -130,13 +131,25 @@ describe('useDrawAhead (PDK-300)', () => {
     expect(drawn()).toEqual([0]);
   });
 
+  it('never charges a new file for the page of the one before', async () => {
+    await show(everyPage());
+    await waitUntil(() => finish.length === 1);
+    resetWorkAhead();
+    await show([], { file: new File([], 'b.pdf') });
+    await drainPromises();
+    expect(workAhead()).toEqual({});
+  });
+
   it('stops when there is no room for more', async () => {
     await show(everyPage());
     await drawNext(900);
     await waitUntil(() => finish.length === 1);
     await drawNext(200);
     expect(drawn()).toEqual([0, 1]);
-    expect(finish).toEqual([]);
+    // Nor does an edit make it draw a page to throw it away.
+    await show([...everyPage(), mark(3, { id: 'new' })]);
+    await drainPromises();
+    expect(drawn()).toEqual([0, 1]);
   });
 
   it('ends quietly for the person when a page cannot be drawn, and reports it once', async () => {
