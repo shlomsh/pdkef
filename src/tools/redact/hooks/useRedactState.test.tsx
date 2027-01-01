@@ -3,7 +3,7 @@
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetSinkForTests } from '#lib/telemetry/analyticsSink.ts';
+import { resetSinkForTests, sendTogether } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { sinkCaptures } from '../../../test/support/sinkEvents.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
@@ -176,6 +176,16 @@ describe('how it is sent', () => {
     window.dispatchEvent(new Event('online'));
     pass();
     expect(await done()).toEqual([{ action: 'open_file', pages: '2_10', size: 'under_1mb', marks: 0 }]);
+  });
+
+  it('keeps them on the device when the page is about to go while offline, as after a Clear', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom is always online.
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    open();
+    heard.log.know(FILE, IDS);
+    sendTogether(() => heard.log.flush(true));
+    online.mockRestore();
+    expect(localStorage.getItem('pdkef:unsent-events')).toContain('open_file');
   });
 
   it('splits a long list over requests and stops at the page cap', async () => {

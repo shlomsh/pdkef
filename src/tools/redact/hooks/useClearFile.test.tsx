@@ -5,7 +5,8 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { forgetTabEntry } from '#lib/drafts/draftRemovalWatch.ts';
 import { readRecentFiles, saveDraft } from '#lib/drafts/draftStore.ts';
-import { browserId, resetBrowserTrailForTests } from '#lib/telemetry/browserTrail.ts';
+import { browserId, forgetDocuments, resetBrowserTrailForTests } from '#lib/telemetry/browserTrail.ts';
+import { ToolShellContext } from '#shell/ToolShell.tsx';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import FileButtons from '../components/FileButtons.tsx';
 import { takeCleared } from '../lib/cleared.ts';
@@ -20,6 +21,7 @@ const secret = () => JSON.parse(localStorage.getItem('pdkef:trail') ?? '{}').sec
 
 let root: HTMLElement;
 let did: PlainAction[];
+let atOnceAsked: unknown[];
 /** What had been noted when it was handed over, and whether the ids were still the old ones. */
 let handedOver: { did: PlainAction[]; secret: string } | null;
 beforeEach(async () => {
@@ -29,6 +31,7 @@ beforeEach(async () => {
   forgetTabEntry();
   resetBrowserTrailForTests();
   did = [];
+  atOnceAsked = [];
   handedOver = null;
   root = document.body.appendChild(document.createElement('div'));
   await browserId();
@@ -39,7 +42,7 @@ afterEach(() => {
   root.remove();
 });
 
-function mount(version: Version, unsaved: boolean) {
+function mount(version: Version, unsaved: boolean, draftSaveState: 'saved' | 'pending' | 'error' = 'saved') {
   function Bar() {
     const { buttons, dialog } = useClearFile({
       version, unsaved, file: mine, getFileBytes: () => bytes, onDone: (action) => did.push(action),
@@ -47,7 +50,8 @@ function mount(version: Version, unsaved: boolean) {
     });
     return <>{dialog}<FileButtons {...buttons} disabled={false} /></>;
   }
-  act(() => render(<Bar />, root));
+  const shell = { requestReplace: (atOnce?: unknown) => { atOnceAsked.push(atOnce); }, requestClear: () => {}, draftSaveState };
+  act(() => render(<ToolShellContext.Provider value={shell}><Bar /></ToolShellContext.Provider>, root));
 }
 const question = () => root.querySelector<HTMLDialogElement>('dialog')!;
 const pressSecond = () => act(() => root.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
@@ -110,15 +114,31 @@ describe('the two buttons about the whole file', () => {
   });
 });
 
+describe('the first button', () => {
+  it.each([
+    ['replace_clear', 'saved', 'press_replace', false],
+    ['open_erase', 'saved', 'press_open_another', true],
+    ['open_erase', 'pending', 'press_open_another', true],
+    // Not in recent files: opening another would lose the work, so the shell asks.
+    ['open_erase', 'error', 'press_open_another', false],
+  ] as const)('%s with the file %s: says %s, and the picker opens at once: %s', (version, draftSaveState, action, atOnce) => {
+    mount(version, false, draftSaveState);
+    act(() => root.querySelector<HTMLButtonElement>('[data-replace]')!.click());
+    expect(said()).toEqual([action]);
+    expect(atOnceAsked).toEqual([atOnce]);
+  });
+});
+
 describe('which two a browser has', () => {
-  it('is half and half, and a browser keeps its own', () => {
+  it('is half and half', () => {
     expect([...'0123456789abcdef'].map(buttonsOf).filter((version) => version === 'open_erase')).toHaveLength(8);
-    expect(buttonsOf('3f')).toBe(buttonsOf('3f'));
   });
 
   it('follows the id that events go under, and is said once for each file', async () => {
     const version = await fileButtons();
     expect(version).toBe(buttonsOf(await browserId()));
+    await forgetDocuments();
+    expect(await fileButtons()).toBe(version);
     function Page({ file }: { file: File | null }) {
       useFileButtons(file, (action) => did.push(action));
       return null;

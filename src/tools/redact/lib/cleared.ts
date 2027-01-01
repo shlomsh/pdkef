@@ -2,7 +2,7 @@
 const KEY = 'pdkef:just-cleared';
 
 /** `practice`: it was our own letter. `erased`: by the button that says so (`fileButtons.ts`). */
-export interface Cleared { practice: boolean; erased: boolean }
+interface Cleared { practice: boolean; erased: boolean }
 
 export function noteCleared({ practice, erased }: Cleared): void {
   try {

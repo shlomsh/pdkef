@@ -1,7 +1,8 @@
 /**
  * A test of two ways to leave a file in the toolbar (Shlomi, 2027-01-01): "Replace" and "Clear", or "Next file" and "Erase
  * file". It asks whether people who took their file also want it gone. Half the browsers get each, and a browser keeps its own:
- * the version is read from its anonymous id, so nothing new is stored, and it stays the same through a Clear. To end the test,
+ * the version is read from its anonymous id, so nothing new is stored, and it stays the same through a Clear, for as long as
+ * the id does (browserTrail.ts). To end the test,
  * keep one version and delete this file.
  */
 import { browserId } from '#lib/telemetry/browserTrail.ts';

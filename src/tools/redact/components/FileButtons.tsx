@@ -19,15 +19,16 @@ export interface FileButtonsProps {
 export default function FileButtons({ version, onReplace, onClear, disabled }: FileButtonsProps & { disabled: boolean }) {
   const { clearFile, eraseFile } = useRedactMessages().clearing;
   const shell = useRedactShellMessages();
-  const { requestReplace } = useToolShell();
+  const { requestReplace, draftSaveState = 'idle' } = useToolShell();
   const erases = version === 'open_erase';
+  // "Next file" says it all, and the open one stays in recent files: no question first, unless it could not be kept there.
+  const kept = !['error', 'conflict', 'newer'].includes(draftSaveState);
   const second = erases ? eraseFile : clearFile;
   return (
     <>
       <button
         type="button" className={styles.button} data-replace data-group-start
-        // "Next file" says it all, and the open one stays in recent files: no question first.
-        onClick={() => { onReplace(); requestReplace(erases); }}
+        onClick={() => { onReplace(); requestReplace(erases && kept); }}
         title={erases ? eraseFile.nextTitle : shell.replaceTitle}
         aria-label={erases ? eraseFile.next : shell.replaceLabel}
       >

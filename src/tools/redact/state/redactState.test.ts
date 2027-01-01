@@ -571,13 +571,18 @@ describe('selectors', () => {
     expect(brushKindOf(run(fresh(), brushMode))).toBeNull();
   });
 
-  it('hasUnsavedWork is work no copy has: none without marks, none once saved, and again after an edit', () => {
+  it('hasUnsavedWork is work no copy has: none without marks, none once taken, and again after an edit', () => {
     const marked = run(load(fresh(), { restored: true, elements: [box('a')] }), { type: 'FILE_LOADED' });
     expect(hasUnsavedWork(load(fresh()))).toBe(false);
     expect(hasUnsavedWork(marked)).toBe(true);
-    const saved = run(marked, { type: 'EXPORT_STARTED', announcement: '' }, { type: 'EXPORT_MADE', copy: { blob: new Blob(), name: 'a.pdf' } }, { type: 'EXPORT_DELIVERED', announcement: '' });
-    expect(hasUnsavedWork(saved)).toBe(false);
-    expect(hasUnsavedWork(run(saved, { type: 'EXPORT_OUTDATED', announcement: '' }))).toBe(true);
+    // A copy made for a share that was never opened, or for Drive before the sign-in, is not in anyone's hands.
+    const made = run(marked, { type: 'EXPORT_STARTED', announcement: '' }, { type: 'EXPORT_MADE', copy: { blob: new Blob(), name: 'a.pdf' } }, { type: 'EXPORT_DELIVERED', announcement: '' });
+    expect(hasUnsavedWork(made)).toBe(true);
+    expect(hasUnsavedWork(run(made, { type: 'NOTED', did: { action: 'get_file', to: 'drive' } }))).toBe(true);
+    const taken = run(made, { type: 'NOTED', did: { action: 'get_file', to: 'download' } });
+    expect(hasUnsavedWork(taken)).toBe(false);
+    expect(hasUnsavedWork(run(taken, addCommit([box('b')], 1)))).toBe(true);
+    expect(hasUnsavedWork(load(taken, { restored: true, elements: [box('a')] }))).toBe(true);
   });
 
   it('restoredNoteVisible holds until the first edit', () => {
