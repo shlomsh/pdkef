@@ -99,7 +99,7 @@
     "@floating-ui/react": "^0.27.20",
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.11.3",
-    "astro": "~7.4.14",
+    "astro": "~7.5.2",
     "bidi-js": "^1.1.0",
     "country-flag-icons": "1.6.20",
     "fontkit": "3.1.1",
