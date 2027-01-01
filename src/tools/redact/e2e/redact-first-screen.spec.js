@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
-const PROMISE = 'Sensitive file? It never leaves your device.';
+const PROMISE = 'Your file never leaves your device.';
 const outline = (page) => page.locator('h1, h2, h3').allTextContents();
 
 // The A/B test of the first screen (firstScreenTest.ts). Only a build shows it: its script and style must pass the CSP.
@@ -21,7 +21,7 @@ for (const [name, viewport] of [['computer', { width: 1366, height: 640 }], ['ph
 
     await page.goto('/redact/?first-screen=device');
     await waitForIsland(page);
-    for (const seen of [page.getByText(PROMISE), page.getByRole('link', { name: /^How we compare/ }), page.locator('h1'), page.locator('#app [data-pick-row] label')]) {
+    for (const seen of [page.getByText(PROMISE), page.getByRole('link', { name: 'See how we compare' }), page.locator('h1'), page.locator('#app [data-pick-row] label')]) {
       await expect(seen).toBeInViewport({ ratio: 1 });
     }
     expect(await outline(page)).toEqual(before);

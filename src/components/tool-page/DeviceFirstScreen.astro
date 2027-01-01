@@ -2,8 +2,9 @@
 // What the `device` first screen says (src/site-lib/firstScreenTest.ts), and the style that turns the page into it: the
 // letter's frame is in LetterPicture.tsx, the links under Choose file are PdfRedactTool's. Not a heading, so the page's
 // outline is the same in both. The page registers the style's CSP hash.
-import { Code } from 'lucide-preact';
+import { Eye, Gift } from 'lucide-preact';
 import { appRating } from '../../site-lib/ratingAggregate';
+import logo from '../../assets/logo/logo.svg';
 import RatingStars from '../RatingStars.astro';
 import { deviceFirstScreenStyle } from '../inlineStyles';
 // The same number as the board further down, which the link goes to; a build without the store has neither.
@@ -12,20 +13,18 @@ const rating = await appRating();
 
 <style is:inline set:html={deviceFirstScreenStyle}></style>
 <div data-device-promise>
-  <p>Sensitive file? It never leaves your <mark>device</mark>.</p>
+  <p data-device-headline>Your file never leaves your <mark>device</mark>.</p>
   <ul>
-    <li>
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8M5.8 5.8A7 7 0 0 0 4 15.2M8.7 3.3a7 7 0 0 1 7 5.7h1.8a4.5 4.5 0 0 1 3.3 7.5M8 17l4-4M2 2l20 20" /></svg>
-      Never uploaded. Works with Wi-Fi off.
-    </li>
-    <li><Code size={24} aria-hidden="true" />Our code is public. Your file stays private.</li>
+    <li><Gift size={24} aria-hidden="true" />Free. No ads, no paid plan, no daily limit.</li>
+    <li><Eye size={24} aria-hidden="true" /><span><a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">Built in the open</a>, so any expert can check that we keep this promise.</span></li>
   </ul>
-  <blockquote>I couldn't find a PDF tool I trusted with my own files, so I built one that never takes them. <cite>Shlomi, maker of PDkef</cite></blockquote>
-  <div data-device-links>
-    {rating && (
-      <a href="#rating-board-heading"><span data-device-stars><RatingStars average={rating.average} /></span>{rating.average} from {rating.count} ratings</a>
-    )}
+  <div data-device-note>
+    <img src={logo.src} width="56" height="56" alt="" />
+    <blockquote>I couldn't find a private, free PDF tool, so I built one.</blockquote>
     {/* No other product is named here: content-and-copy.md, voice principle 1. */}
-    <a href="/ilovepdf-smallpdf-alternative/">How we compare<span data-device-wide> with the big PDF sites</span></a>
+    <p><cite>Shlomi</cite><a href="/ilovepdf-smallpdf-alternative/">See how we compare</a></p>
   </div>
+  {rating && (
+    <a data-device-rating href="#rating-board-heading"><span><RatingStars average={rating.average} /></span>{rating.average} from {rating.count} ratings</a>
+  )}
 </div>
