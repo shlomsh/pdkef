@@ -20,9 +20,12 @@ for (const route of ['/highlight-pdf/', '/redact/', '/sign/']) {
     await page.locator('[data-page-wrapper]').nth(12).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(5000);
 
-    await page.getByRole('button', { name: /^Replace/ }).first().click();
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('dialog', { name: 'Open a different file?' }).getByRole('button', { name: 'Choose a file' }).click();
+    if (route === '/redact/') await page.getByRole('button', { name: 'Next file' }).click(); // asks nothing first
+    else {
+      await page.getByRole('button', { name: /^Replace/ }).first().click();
+      await page.getByRole('dialog', { name: 'Open a different file?' }).getByRole('button', { name: 'Choose a file' }).click();
+    }
     await (await chooser).setFiles(await makePdf('second', 9));
     await expect(page.locator('[data-page-wrapper]')).toHaveCount(9);
     await expect(page.locator('[data-page-wrapper]').first()).toBeInViewport({ ratio: 0.1 });

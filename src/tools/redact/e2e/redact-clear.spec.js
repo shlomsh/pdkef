@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
-// jsdom cannot reload a page, and the reload is what empties the page's memory: the whole of Clear, on a phone.
-test('Clear takes the file out of this browser, and the empty page says so', async ({ page }) => {
+// jsdom cannot reload a page, and the reload is what empties the page's memory: the whole of Erase file, on a phone.
+test('Erase file takes the file out of this browser, and the empty page says so', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/redact/');
   await waitForIsland(page);
@@ -11,13 +11,10 @@ test('Clear takes the file out of this browser, and the empty page says so', asy
   await expect(page.locator('[data-redact-workspace-ready="true"]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain('my-secret');
 
-  await page.locator('[data-clear-file]').click();
-  const question = page.getByRole('dialog', { name: 'Clear this file?' });
-  await expect(question).toContainText('my-secret.pdf');
-  await question.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.getByRole('button', { name: 'Erase file' }).click();
 
   const card = page.locator('[data-did-you-know="clear"]');
-  await expect(card).toContainText('Cleared from Redact');
+  await expect(card).toContainText('Erased from Redact');
   const kept = await page.evaluate(async () => {
     const stores = await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise((resolve) => {
       indexedDB.open(name).onsuccess = async ({ target: { result: db } }) => resolve(await Promise.all([...db.objectStoreNames].map((store) => new Promise((done) => {
@@ -34,9 +31,9 @@ test('Clear takes the file out of this browser, and the empty page says so', asy
   await expect(card).toHaveCount(0);
 });
 
-// The other version under test (src/tools/redact/lib/fileButtons.ts). Only a real page opens a picker, and reloads.
-test('Next file opens the picker at once, and Erase file erases at once what has no work on it', async ({ page }) => {
-  await page.goto('/redact/?buttons=open_erase');
+// Only a real page opens a picker.
+test('Next file opens the picker at once, and keeps the file it leaves, which Erase file then leaves alone', async ({ page }) => {
+  await page.goto('/redact/');
   await waitForIsland(page);
   const pdf = async (name) => ({ name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name) });
   await page.locator('#app input[type="file"]').first().setInputFiles(await pdf('first.pdf'));

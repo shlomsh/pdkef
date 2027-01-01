@@ -7,10 +7,8 @@ import useRedactArming from '../hooks/useRedactArming.ts';
 import useRedactUndo from '../hooks/useRedactUndo.ts';
 import { canRedo, redactReducer, type EditCommit, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
-import type { FileButtons } from '../lib/fileButtons.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { captureAddedElement, createActionEntry } from '#editor/model/actionHistory.ts';
-import { FILE_ACTIONS } from '#shell/ToolShell.tsx';
 import signStyles from '#editor-ui/SignToolbar.module.css';
 // Asserts the editor toolbar button base class, a styling contract.
 
@@ -23,10 +21,9 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ version = 'replace_clear', onReplace = () => {}, onClear = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
-    version?: FileButtons;
-    onReplace?: () => void;
-    onClear?: () => void;
+  function mount({ onNext = () => {}, onErase = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    onNext?: () => void;
+    onErase?: () => void;
     left?: { count: number; ids: string[]; show: () => void } | null;
     picturesOnly?: boolean;
     picture?: boolean;
@@ -46,7 +43,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
-          fileButtons={{ version, onReplace, onClear }}
+          fileButtons={{ onNext, onErase }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true, left }}
@@ -75,9 +72,9 @@ describe('RedactToolbar returning-work status', () => {
     expect(container.querySelector('[data-export-badge]')).toBeNull();
   });
 
-  it('Replace is a plain toolbar button, not the row highlight', () => {
+  it('Next file is a plain toolbar button, not the row highlight', () => {
     mount();
-    const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${FILE_ACTIONS.replace.label}"]`);
+    const button = container.querySelector<HTMLButtonElement>('[data-replace]');
     expect(button).not.toBeNull();
     expect(button!.hasAttribute('aria-pressed')).toBe(false);
     expect(button!.hasAttribute('data-locked')).toBe(false);
@@ -134,7 +131,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: 'blackout', locked: false, set: vi.fn() }}
-          fileButtons={{ version: 'replace_clear', onReplace: () => {}, onClear: () => {} }}
+          fileButtons={{ onNext: () => {}, onErase: () => {} }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn() }}
@@ -196,34 +193,24 @@ describe('RedactToolbar returning-work status', () => {
     expect(root.getAttribute('data-labels')).toBe('stack');
   });
 
-  it('RED-73: Find, Undo and Replace start a group, nothing else does; Replace is marked', () => {
+  it('RED-73: Find, Undo and Next file start a group, nothing else does; Next file is marked', () => {
     mount();
     const root = container.querySelector('[data-editor-toolbar]')!;
     const starts = Array.from(root.children).filter((c) => c.hasAttribute('data-group-start')).map((c) => c.textContent?.trim());
-    expect(starts).toEqual(['Find', 'Undo', 'Replace']);
+    expect(starts).toEqual(['Find', 'Undo', 'Next file']);
     expect(container.querySelector('[data-redact-find-toggle]')!.hasAttribute('data-group-start')).toBe(true);
-    expect(container.querySelector(`button[aria-label="${FILE_ACTIONS.replace.label}"]`)!.hasAttribute('data-replace')).toBe(true);
+    expect(container.querySelector('[data-replace]')!.textContent).toBe('Next file');
   });
 
-  it('Replace and Clear follow Undo and Redo, Full screen stands by Download, and Clear only asks', () => {
-    const onClear = vi.fn();
-    mount({ onClear });
-    const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-    const from = names.indexOf('Undo');
-    expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', FILE_ACTIONS.replace.label, 'Clear', 'Full screen']);
-    act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
-    expect(onClear).toHaveBeenCalledTimes(1);
-  });
-
-  it('the other version under test has Next file and Erase file in the same two places', () => {
-    const [onReplace, onClear] = [vi.fn(), vi.fn()];
-    mount({ version: 'open_erase', onReplace, onClear });
+  it('Next file and Erase file follow Undo and Redo, and Full screen stands by Download', () => {
+    const [onNext, onErase] = [vi.fn(), vi.fn()];
+    mount({ onNext, onErase });
     const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
     const from = names.indexOf('Undo');
     expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', 'Next file', 'Erase file', 'Full screen']);
     act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
-    expect(onClear).toHaveBeenCalledTimes(1);
-    expect(onReplace).not.toHaveBeenCalled();
+    expect(onErase).toHaveBeenCalledTimes(1);
+    expect(onNext).not.toHaveBeenCalled();
   });
 
   it('RED-73: Find open and Peek held never wear the armed class', () => {
@@ -277,7 +264,7 @@ describe('RedactToolbar over the real arming, undo and reducer', () => {
     return (
       <RedactToolbar
         tool={{ active: state.tool.activeStyle, locked: state.tool.toolLocked, set: arming.setTool }}
-        fileButtons={{ version: 'replace_clear', onReplace: () => {}, onClear: () => {} }}
+        fileButtons={{ onNext: () => {}, onErase: () => {} }}
         announce={(message) => dispatch({ type: 'ANNOUNCED', message })}
         fullscreen={{ active: false, toggle: () => {} }}
         output={{ download: () => {}, prepareShare: () => {}, share: () => {} }}

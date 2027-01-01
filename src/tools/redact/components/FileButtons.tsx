@@ -1,47 +1,34 @@
 import { ArrowRight, Trash2 } from 'lucide-preact';
 import styles from '#editor-ui/SignToolbar.module.css';
-import { FILE_ACTIONS, useToolShell } from '#shell/ToolShell.tsx';
-import type { FileButtons as Version } from '../lib/fileButtons.ts';
-import { useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
+import { useToolShell } from '#shell/ToolShell.tsx';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 export interface FileButtonsProps {
-  version: Version;
-  /** The first was pressed: the shell then opens the picker, here or after its question. */
-  onReplace: () => void;
-  /** The second was pressed (`useClearFile`). */
-  onClear: () => void;
+  /** Next file was pressed: the shell then opens the picker, here or after its question. */
+  onNext: () => void;
+  /** Erase file was pressed (`useClearFile`). */
+  onErase: () => void;
 }
 
 /**
- * The two that are about the whole file, apart from Undo and Redo, which are about one step (Shlomi, 2026-12-31): another file,
- * and this one gone. Never beside Download: the second empties the work. Their words are under test (`fileButtons.ts`).
+ * The two that are about the whole file, apart from Undo and Redo, which are about one step (Shlomi, 2026-12-31): the next
+ * file, and this one gone. Everyone gets both (Shlomi, 2027-01-01): who only wants to move on has a button that says so, so
+ * who erases means to. Never beside Download: the second empties the work.
  */
-export default function FileButtons({ version, onReplace, onClear, disabled }: FileButtonsProps & { disabled: boolean }) {
-  const { clearFile, eraseFile } = useRedactMessages().clearing;
-  const shell = useRedactShellMessages();
+export default function FileButtons({ onNext, onErase, disabled }: FileButtonsProps & { disabled: boolean }) {
+  const { eraseFile: t } = useRedactMessages().clearing;
   const { requestReplace, draftSaveState = 'idle' } = useToolShell();
-  const erases = version === 'open_erase';
-  // "Next file" says it all, and the open one stays in recent files: no question first, unless it could not be kept there.
+  // The open file stays in recent files: no question first, unless it could not be kept there.
   const kept = !['error', 'conflict', 'newer'].includes(draftSaveState);
-  const second = erases ? eraseFile : clearFile;
   return (
     <>
-      <button
-        type="button" className={styles.button} data-replace data-group-start
-        onClick={() => { onReplace(); requestReplace(erases && kept); }}
-        title={erases ? eraseFile.nextTitle : shell.replaceTitle}
-        aria-label={erases ? eraseFile.next : shell.replaceLabel}
-      >
-        {erases ? <ArrowRight size={17} aria-hidden="true" data-flip-rtl /> : (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d={FILE_ACTIONS.replace.icon} />
-          </svg>
-        )}
-        <span className={styles.label}>{erases ? eraseFile.next : shell.replaceShort}</span>
+      <button type="button" className={styles.button} data-replace data-group-start onClick={() => { onNext(); requestReplace(kept); }} title={t.nextTitle}>
+        <ArrowRight size={17} aria-hidden="true" data-flip-rtl />
+        <span className={styles.label}>{t.next}</span>
       </button>
-      <button type="button" className={styles.button} onClick={onClear} disabled={disabled} title={second.title} data-clear-file>
+      <button type="button" className={styles.button} onClick={onErase} disabled={disabled} title={t.title} data-clear-file>
         <Trash2 size={17} aria-hidden="true" />
-        <span className={styles.label}>{second.button}</span>
+        <span className={styles.label}>{t.button}</span>
       </button>
     </>
   );
