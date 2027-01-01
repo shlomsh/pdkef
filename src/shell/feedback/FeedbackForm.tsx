@@ -16,7 +16,7 @@ const logText = (tool: FeedbackTool, moment: FeedbackMomentName, { facts, steps 
 /** Words not sent yet: closing the form by a stray click must not lose them while the page is open. */
 let unsent = '';
 
-/** A guide that may already have the answer, under the box. It opens in a new tab, so the file, the marks and the words stay. */
+/** A guide that may already have the answer, above the box: seen before they write. It opens in a new tab, so the file, the marks and the words stay. */
 export interface FeedbackGuide {
   href: string;
   label: string;
@@ -37,12 +37,13 @@ export interface FeedbackFrameProps {
 
 /**
  * The private form (PDK-299). The technical details are read once, when it opens, and shown before they go, so what a
- * person sees is what is sent. A problem may go without a word from inside a tool; on the feedback page nothing has
- * happened yet for the details to tell, so there `problem` gives the words that ask for it.
+ * person sees is what is sent. It starts on "A problem". On the feedback page nothing has happened
+ * yet for the details to tell, so there `problem` gives the words that ask for it.
  */
-export default function FeedbackForm({ tool, moment, kind: startsOn = moment === 'error' ? 'problem' : 'thought', problem, guide, Frame, onClose }: {
+export default function FeedbackForm({ tool, moment, kind: said, problem, guide, Frame, onClose }: {
   tool: FeedbackTool;
   moment: FeedbackMomentName;
+  /** What the way in already said it is about. */
   kind?: FeedbackKind;
   problem?: { lead: string; label: string };
   guide?: FeedbackGuide;
@@ -50,16 +51,19 @@ export default function FeedbackForm({ tool, moment, kind: startsOn = moment ===
   onClose: () => void;
 }) {
   const t = feedbackWords();
-  const [kind, setKind] = useState<FeedbackKind>(startsOn);
+  const [kind, setKind] = useState<FeedbackKind>(said ?? 'problem');
   const [details] = useState(feedbackDetails);
   const [words, setWords] = useState(unsent);
   const [phase, setPhase] = useState<'writing' | 'failed' | 'sent'>('writing');
   const sent = phase === 'sent';
   unsent = sent ? '' : words;
-  const ready = canSendFeedback(kind, moment, words);
+  // A tool's own Feedback button says nothing failed: there "A problem" is only where the form starts, so it greets and
+  // thanks without the sorry, and a log alone would tell nothing.
+  const tone = moment === 'button' && !said && kind === 'problem' ? 'thought' : kind;
+  const ready = canSendFeedback(tone, moment, words);
 
   return (
-    <Frame title={sent ? t.thanksTitle : t.titles[kind]} lead={sent ? (kind === 'problem' ? t.thanksProblem : t.thanksOther) : (kind === 'problem' && problem?.lead) || t.intro[kind]} size={sent ? 'big' : 'small'} crest={sent ? 'open' : 'folded'} onClose={onClose}>
+    <Frame title={sent ? t.thanksTitle : t.titles[tone]} lead={sent ? (tone === 'problem' ? t.thanksProblem : t.thanksOther) : (kind === 'problem' && problem?.lead) || t.intro[tone]} size={sent ? 'big' : 'small'} crest={sent ? 'open' : 'folded'} onClose={onClose}>
       {sent ? (
         <div class={`${dialogStyles.body} ${styles.body} ${styles.answers}`}>
           <button type="button" class={`${dialogStyles.button} ${dialogStyles.primary}`} onClick={onClose}>{t.done}</button>
@@ -70,11 +74,11 @@ export default function FeedbackForm({ tool, moment, kind: startsOn = moment ===
             <div class={styles.kinds} role="group" aria-label={t.kindLabel}>
               {FEEDBACK_KINDS.map((k) => <button key={k} type="button" class={styles.kind} aria-pressed={k === kind} onClick={() => setKind(k)}>{t.kinds[k]}</button>)}
             </div>
+            {guide && <a class={styles.guide} href={guide.href} target="_blank" rel="noopener" onClick={guide.onOpen}>{guide.label}</a>}
             <label class={styles.field}>
               <span>{(kind === 'problem' && problem?.label) || t.label[kind]}</span>
               <textarea dir={words ? 'auto' : undefined} class={styles.words} rows={2} maxLength={MAX_FEEDBACK_WORDS} placeholder={kind === 'idea' || (kind === 'problem' && problem) ? undefined : t.example} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
             </label>
-            {guide && <a class={styles.guide} href={guide.href} target="_blank" rel="noopener" onClick={guide.onOpen}>{guide.label}</a>}
             <details class={styles.log}>
               <summary>{moment === 'error' || details.steps.some((step) => step.includes(' !')) ? t.errorLog : t.activityLog}</summary>
               <pre dir="ltr" lang="en" tabIndex={0}>{logText(tool, moment, details)}</pre>

@@ -29,7 +29,7 @@ function Card({ onClose: _, children, ...top }: FeedbackFrameProps) {
 /** The private form on a page of its own (PDK-299), for "Report a bug" where no tool is open. */
 function FeedbackOnPage({ problem, home }: { problem: { lead: string; label: string }; home: string }) {
   const [tool] = useState(cameFrom);
-  return <FeedbackForm tool={tool} moment="page" kind="problem" problem={problem} Frame={Card} onClose={() => location.assign(home)} />;
+  return <FeedbackForm tool={tool} moment="page" problem={problem} Frame={Card} onClose={() => location.assign(home)} />;
 }
 
 export default withIslandBoundary(FeedbackOnPage, 'FeedbackOnPage');
