@@ -50,6 +50,9 @@
   .bar.bar.bar > [data-fullscreen-button] { min-height: 40px; height: 40px; margin-inline-start: auto; }
 }
 
+/* "Next file" points the way the page reads. */
+[dir='rtl'] .bar [data-flip-rtl] { transform: scaleX(-1); }
+
 /* With Share a PDF has thirteen controls. Two lines still: the six that work on the page, then the seven that do not, so
    Undo and Redo are never parted. The gaps close as far as a 44px control needs. */
 @media (max-width: 480px), (max-width: 919px) and (min-height: 501px) {

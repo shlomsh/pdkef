@@ -27,7 +27,8 @@ export interface IdentityRename {
 }
 
 interface ToolShellContextValue {
-  requestReplace: () => void;
+  /** Asks, then opens the picker. `true`: the button said what it does, so it opens at once; a click's event is not that. */
+  requestReplace: (atOnce?: unknown) => void;
   requestClear: () => void;
   fileLabel?: string;
   /** Replaces the label with the editable output name. */

@@ -25,12 +25,18 @@ export const indonesianRedactMessages: RedactMessages = {
       body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari alat ini. Salinan yang sudah Anda unduh tidak berubah.',
       confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
     },
+    eraseFile: {
+      next: 'File lain', nextTitle: 'Buka file lain. File ini tetap ada di file terbaru Anda',
+      button: 'Hapus file', title: 'Hapus file ini dari alat ini', question: 'Hapus file ini?',
+      body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari alat ini. Unduh dulu jika ingin menyimpannya.',
+      confirm: 'Hapus file', keep: 'Simpan saja',
+    },
     didYouKnow: {
       undone: {
         never: { title: 'File Anda tidak pernah dikirim ke mana pun', body: 'Matikan Wi-Fi Anda, dan alat ini tetap berfungsi.' },
         succeeded: { title: 'Kami tidak pernah melihat file Anda', body: 'File itu tidak pernah dikirim ke server kami. Kodenya terbuka, jadi siapa pun bisa memeriksanya.' },
       },
-      clearedTitle: 'File ini sudah hilang dari alat ini',
+      clearedTitle: 'File ini sudah hilang dari alat ini', erasedTitle: 'File ini sudah dihapus dari alat ini',
       clearedBody: {
         never: 'Dan tidak pernah dikirim ke mana pun.',
         succeeded: 'Kami tidak pernah melihatnya. Salinan yang Anda simpan atau bagikan tetap milik Anda.',

@@ -347,7 +347,6 @@ if (htmlFiles.length === 0) {
 const distinctRules = new Map(); // context+rule text -> bytes
 const utilityClassPages = new Map(); // utility class -> Set(page)
 const pages = [];
-let totalShippedRuleBytes = 0;
 let totalRawStyleBytes = 0;
 
 for (const file of htmlFiles) {
@@ -388,7 +387,6 @@ for (const file of htmlFiles) {
   forEachLeafRule(css, ({ context, prelude, body, text }) => {
     const bytes = Buffer.byteLength(text, 'utf8');
     page.shippedBytes += bytes;
-    totalShippedRuleBytes += bytes;
 
     const key = `${context.join('>')}|${text}`;
     if (!distinctRules.has(key)) distinctRules.set(key, bytes);

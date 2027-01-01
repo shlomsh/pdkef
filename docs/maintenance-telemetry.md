@@ -95,8 +95,11 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `get_file` | `to`: the file was downloaded, shared through the sheet, given to Save to Drive or handed to the next tool |
 | `no_file` | `why`: `check`, `closed`, `error`, `unreadable` or `edited` |
 | `hide_page`, `show_page` | |
-| `press_clear` | Clear was pressed in the toolbar; it asks first |
-| `clear_file` | the answer was yes and the file is gone from Redact. Of its `document` only `hide_page` and `tool_document`'s `left` can follow it: documents opened in that browser from then on get new ids, so the same file opened again counts as a new one |
+| `see_file_buttons` | `buttons`: which two buttons about the whole file this browser has, once for each file that opens in a page load. `replace_clear` is Replace and Clear, `open_erase` is Next file and Erase file. Half the browsers get each, read from the first digit of the browser's id, so a browser keeps its own (`src/tools/redact/lib/fileButtons.ts`). Not sent when `?buttons=` in the address asked for one, so a page without it is not part of the test |
+| `press_replace`, `press_clear` | with `replace_clear`: each asks first |
+| `press_open_another`, `press_erase` | with `open_erase`: the first opens the picker at once, the second erases at once, or asks when the file has work that was not downloaded, shared or sent to the next tool since its last change, or since the page opened (Save to Drive does not count: the sign-in there can still be closed). The first asks too when the browser could not keep the file |
+| `cancel_clear` | the question after `press_clear` or `press_erase` was closed |
+| `clear_file` | the file is gone from Redact, in either version. Before the change that added `see_file_buttons` it was nearly always lost, and so was `press_clear` when the answer came within two seconds: the page loaded again before they were sent. Of its `document` only `hide_page` and `tool_document`'s `left` can follow it: documents opened in that browser from then on get new ids, so the same file opened again counts as a new one |
 | `see_did_you_know` | the "Did you know?" card opened by itself, `after`: `undo` (every mark taken back, computers only, once on a device) or `clear`. `asks`: whether it also asked what the person needed. After `clear` it has no `document`, and neither do the two below |
 | `answer_did_you_know` | `reason`, a ready answer sent from that card, one event for each one chosen: `looking` (just looking), `got_it` (they have what they needed), `privacy` (not clear that the file stays private), `not_easy` (to use), `look` (of a cover) or `other_tool`. Nothing goes before Send. Only from people who never got a file from any tool |
 | `tap_did_you_know` | `button`: `learn_more` or `close` |
@@ -107,7 +110,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 - `kind` and `way` are `mixed` when one action holds several.
 - Facts wait up to 2 seconds for the next ones and go in one request, and at once when the page is hidden. At most 1,000 in a page load, only against a runaway loop.
 - Never sent: a word, a file name, a page number, a position or a colour.
-- Offline the facts wait in the page and go once it is back online; closing it before that loses them.
+- Offline the facts wait in the page and go once it is back online; closing it before that loses them. Those up to a Clear are kept in the browser instead, as the page then loads again.
 - Lost: what was done in a file the browser could not store, or left before it was stored.
 
 **Highlight's feedback card (PDK-310)** sends `tool_feedback_card` (`src/tools/highlight/lib/feedbackCardEvent.ts`), under the same browser id. It is an event of its own, so the charts of Redact's `tool_action` need no filter.
