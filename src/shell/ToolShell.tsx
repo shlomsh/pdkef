@@ -27,8 +27,7 @@ export interface IdentityRename {
 }
 
 interface ToolShellContextValue {
-  /** Asks, then opens the picker. Given a function, the tool has asked already: it runs once a file is picked, before the tool gets it. */
-  requestReplace: (agreed?: unknown) => void;
+  requestReplace: () => void;
   requestClear: () => void;
   fileLabel?: string;
   /** Replaces the label with the editable output name. */

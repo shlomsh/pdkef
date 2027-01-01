@@ -44,14 +44,20 @@
   .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
 }
 
-/* From 920px: the free room comes before Full screen, which keeps Download company; "Done with this file" stays with Undo and
+/* From 920px: the free room comes before Full screen, which keeps Download company; Replace and Clear stay with Undo and
    Redo, behind a divider. */
 @media (min-width: 920px) {
   .bar.bar.bar > [data-fullscreen-button] { min-height: 40px; height: 40px; margin-inline-start: auto; }
 }
 
-/* "Done with this file" is "Done" below 920px, where a control is as wide as one short word. */
-@media (max-width: 919px) { .done-more { display: none; } }
+/* With Share a PDF has thirteen controls. Two lines still: the six that work on the page, then the seven that do not, so
+   Undo and Redo are never parted. The gaps close as far as a 44px control needs. */
+@media (max-width: 480px), (max-width: 919px) and (min-height: 501px) {
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 2px; }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(-n + 6) { flex: 0 0 calc((100% - 5 * var(--toolbar-gap)) / 6); }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(n + 7):not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow, 0px) - 6 * var(--toolbar-gap)) / 7); }
+}
+@media (max-width: 374px) { .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 0px; } }
 
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted
    ground of an open menu, and a firmer ring while Peek is held. */

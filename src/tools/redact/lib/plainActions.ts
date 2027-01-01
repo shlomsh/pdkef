@@ -47,11 +47,10 @@ export type PlainAction =
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
   | { action: 'hide_page' | 'show_page' }
-  /** "Done with this file" was pressed; it asks what next. */
-  | { action: 'press_done' }
-  | { action: 'choose_after_done'; choice: 'clear' | 'another' | 'cancel' }
-  /** The file is gone from Redact, with nothing in its place or once another one opened. */
-  | { action: 'clear_file'; then: 'nothing' | 'another' }
+  /** Clear was pressed; it asks first. */
+  | { action: 'press_clear' }
+  /** The answer was yes, and the file is gone from Redact. */
+  | { action: 'clear_file' }
   /** The "Did you know?" card opened by itself. `asks`: it also asked what got in the way. */
   | { action: 'see_did_you_know'; after: CardMoment; asks: boolean }
   | { action: 'tap_did_you_know'; after: CardMoment; button: CardButton }

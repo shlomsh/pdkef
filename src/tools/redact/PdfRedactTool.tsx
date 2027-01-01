@@ -17,7 +17,6 @@ import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 import LetterPicture from './components/LetterPicture.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
-import { sendTogether } from '#lib/telemetry/analyticsSink.ts';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
 import RedactFinishRegion from './components/RedactFinishRegion.tsx';
@@ -83,7 +82,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, pageLimit: pages.pageLimit, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead, clearOnceReplaced, notClearedLine } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell, log,
   });
@@ -147,9 +146,9 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
-            leave={{ getFileBytes: () => fileBytesRef.current, clearOnceReplaced, sendNow: () => sendTogether(log.flush) }}
+            getFileBytes={() => fileBytesRef.current}
           />
-          <StillOpenNote line={stillOpenLine ?? notClearedLine} />
+          <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} ask={ask?.at === 'page' ? note : null} first={first} />
         </div>

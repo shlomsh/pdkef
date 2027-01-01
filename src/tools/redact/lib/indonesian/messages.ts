@@ -21,9 +21,9 @@ export const indonesianRedactMessages: RedactMessages = {
   emptyMessage: 'Pilih atau seret PDF atau gambar yang ingin disensor',
   clearing: {
     clearFile: {
-      button: 'Selesai', buttonMore: ' dengan file ini', question: 'Selesai dengan file ini?',
+      button: 'Bersihkan', title: 'Bersihkan file ini dari alat ini', question: 'Bersihkan file ini?',
       body: '{name} dan pekerjaan Anda di dalamnya akan hilang dari alat ini. Salinan yang sudah Anda unduh tidak berubah.',
-      justClear: 'Bersihkan saja', another: 'Buka file lain', failed: 'Belum berhasil. Silakan coba lagi.',
+      confirm: 'Bersihkan', failed: 'Belum berhasil. Silakan coba lagi.',
     },
     didYouKnow: {
       undone: {

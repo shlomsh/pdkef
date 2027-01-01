@@ -71,7 +71,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
       <>
         <RedactToolbar
           tool={{ active: state.tool.activeStyle, locked: state.tool.toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null, removeSelected: editing.removeSelected }}
-          onDoneWithFile={() => {}}
+          onClear={() => {}}
           announce={setAnnouncement}
           fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
           output={{ download: () => {}, prepareShare: () => {}, share: () => {} }}

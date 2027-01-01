@@ -14,11 +14,3 @@ export async function removeOpenFile(bytes: unknown): Promise<boolean> {
   if (!removed) allowWrites(id);
   return removed;
 }
-
-/** Remove a file another one has just taken the place of. `same`: the same file was picked again, and it stays. */
-export async function clearReplacedFile(old: unknown, opened: unknown): Promise<'cleared' | 'same' | 'failed'> {
-  // expected: bytes that cannot be hashed were never stored (reported in draftSourceId.ts)
-  const [left, now] = await Promise.all([old, opened].map((bytes) => sourceIdForBytes(bytes).catch(() => null)));
-  if (left && left === now) return 'same';
-  return await removeOpenFile(old) ? 'cleared' : 'failed';
-}

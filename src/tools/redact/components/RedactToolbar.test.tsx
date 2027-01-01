@@ -22,8 +22,8 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ onDoneWithFile = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
-    onDoneWithFile?: () => void;
+  function mount({ onClear = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    onClear?: () => void;
     left?: { count: number; ids: string[]; show: () => void } | null;
     picturesOnly?: boolean;
     picture?: boolean;
@@ -43,7 +43,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
-          onDoneWithFile={onDoneWithFile}
+          onClear={onClear}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true, left }}
@@ -131,7 +131,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: 'blackout', locked: false, set: vi.fn() }}
-          onDoneWithFile={() => {}}
+          onClear={() => {}}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn() }}
@@ -203,13 +203,13 @@ describe('RedactToolbar returning-work status', () => {
   });
 
   it('Replace and Clear follow Undo and Redo, Full screen stands by Download, and Clear only asks', () => {
-    const onDoneWithFile = vi.fn();
-    mount({ onDoneWithFile });
+    const onClear = vi.fn();
+    mount({ onClear });
     const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
     const from = names.indexOf('Undo');
     expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', FILE_ACTIONS.replace.label, 'Clear', 'Full screen']);
     act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
-    expect(onDoneWithFile).toHaveBeenCalledTimes(1);
+    expect(onClear).toHaveBeenCalledTimes(1);
   });
 
   it('RED-73: Find open and Peek held never wear the armed class', () => {
@@ -263,7 +263,7 @@ describe('RedactToolbar over the real arming, undo and reducer', () => {
     return (
       <RedactToolbar
         tool={{ active: state.tool.activeStyle, locked: state.tool.toolLocked, set: arming.setTool }}
-        onDoneWithFile={() => {}}
+        onClear={() => {}}
         announce={(message) => dispatch({ type: 'ANNOUNCED', message })}
         fullscreen={{ active: false, toggle: () => {} }}
         output={{ download: () => {}, prepareShare: () => {}, share: () => {} }}
