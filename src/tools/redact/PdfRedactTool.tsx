@@ -85,7 +85,7 @@ function PdfRedactToolInner({ shellMessages, video, practice, deviceLogo }: Pick
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, pageLimit: pages.pageLimit, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead, version } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell, log,
   });
@@ -149,7 +149,7 @@ function PdfRedactToolInner({ shellMessages, video, practice, deviceLogo }: Pick
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
-            leaving={{ version, getFileBytes: () => fileBytesRef.current, sendNow: () => sendTogether(() => log.flush(true)) }}
+            leaving={{ getFileBytes: () => fileBytesRef.current, sendNow: () => sendTogether(() => log.flush(true)) }}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />

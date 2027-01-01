@@ -25,23 +25,18 @@ export const hebrewRedactMessages: RedactMessages = {
   emptyMessage: 'בחרו או גררו לכאן PDF או תמונה',
   // \u2060 holds "Wi-Fi" and the letter before it on one line.
   clearing: {
-    clearFile: {
-      button: 'ניקוי', title: 'ניקוי הקובץ מהכלי הזה', question: 'לנקות את הקובץ הזה?',
-      body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו. עותקים שהורדתם לא ישתנו.',
-      confirm: 'ניקוי', failed: 'זה לא הצליח. נסו שוב.',
-    },
     eraseFile: {
       next: 'לקובץ הבא', nextTitle: 'פתיחת קובץ אחר. הקובץ הזה יישאר בקבצים האחרונים',
       button: 'מחיקת קובץ', title: 'מחיקת הקובץ הזה מהכלי הזה', question: 'למחוק את הקובץ הזה?',
       body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו מהכלי הזה. אם תרצו לשמור אותו, הורידו אותו קודם.',
-      confirm: 'מחיקת קובץ', keep: 'להשאיר',
+      confirm: 'מחיקת קובץ', keep: 'להשאיר', failed: 'זה לא הצליח. נסו שוב.',
     },
     didYouKnow: {
       undone: {
         never: { title: 'הקובץ שלכם מעולם לא נשלח לשום מקום', body: 'כבו את ה-\u2060Wi-\u2060Fi, והכלי ימשיך לעבוד.' },
         succeeded: { title: 'מעולם לא ראינו את הקובץ שלכם', body: 'הוא מעולם לא נשלח לשרתים שלנו. הקוד פתוח, וכל אחד יכול לבדוק.' },
       },
-      clearedTitle: 'הקובץ נמחק', erasedTitle: 'הקובץ נמחק',
+      clearedTitle: 'הקובץ נמחק',
       clearedBody: {
         never: 'והוא מעולם לא נשלח לשום מקום.',
         succeeded: 'מעולם לא ראינו אותו, והוא לא נשלח לשרתים שלנו. עותקים ששמרתם או שיתפתם נשארים שלכם.',

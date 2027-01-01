@@ -10,7 +10,6 @@ import type { FileSource, MarkKind } from '#lib/telemetry/usageEventSchema.ts';
 import type { CardButton, CardMoment } from '../components/DidYouKnow.tsx';
 import type { LeaveReason } from '../components/WhyLeave.tsx';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
-import type { FileButtons } from './fileButtons.ts';
 import type { RedactElement } from './redactElements.ts';
 import type { HeldAction } from './saveStep.ts';
 import { isSaving } from './saveStep.ts';
@@ -48,11 +47,11 @@ export type PlainAction =
   | { action: 'get_file'; to: Exit }
   | { action: 'no_file'; why: 'check' | 'closed' | 'error' | 'unreadable' | 'edited' }
   | { action: 'hide_page' | 'show_page' }
-  /** Which two buttons about the whole file this browser has (fileButtons.ts), once for each file that opens. */
-  | { action: 'see_file_buttons'; buttons: FileButtons }
-  /** Replace and Clear, which ask first, or Next file and Erase file, where only the second asks, over unsaved work. */
-  | { action: 'press_replace' | 'press_clear' | 'press_open_another' | 'press_erase' }
-  /** The question after Clear or Erase file was closed. */
+  /** A file opened with Next file and Erase file above it (useFileButtons.ts). */
+  | { action: 'see_file_buttons'; buttons: 'open_erase' }
+  /** Next file, and Erase file, which asks first over unsaved work. */
+  | { action: 'press_open_another' | 'press_erase' }
+  /** The question after Erase file was closed. */
   | { action: 'cancel_clear' }
   /** The file is gone from Redact. */
   | { action: 'clear_file' }

@@ -28,7 +28,7 @@ function firstTime(): boolean {
   }
 }
 
-interface Card { after: CardMoment; succeeded: boolean; asks: boolean; erased: boolean }
+interface Card { after: CardMoment; succeeded: boolean; asks: boolean }
 
 /** The hoopoe section under the tool, on the English page. The other editions have no video, so no such section. */
 const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
@@ -36,9 +36,9 @@ const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
 /**
  * What a person who takes everything back is told: where their file did not go (Shlomi, 2026-12-31: the worry is that it was
  * sent to a server, or that someone else can see it). It opens a few quiet seconds after the last mark was undone, once per
- * device and only with a mouse, and after Clear, everywhere. For someone who never got a file out of PDkef the thing
+ * device and only with a mouse, and after Erase file, everywhere. For someone who never got a file out of PDkef the thing
  * to do is then to say why, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
- * Clear: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
+ * Erase file: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
  */
 export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   file: File | null;
@@ -55,20 +55,19 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
   /** They have begun to answer: the card stays until they close it. */
   const answering = useRef(false);
 
-  const clearedTitle = (erased: boolean) => (erased ? t.erasedTitle : t.clearedTitle);
-  const open = (after: CardMoment, { practice, erased } = { practice: false, erased: false }) => {
+  const open = (after: CardMoment, practice = false) => {
     // Read now, not when the page loaded: another tab may have got a file since.
     const succeeded = everSucceeded();
     const asks = !practice && !succeeded && mayInvite();
-    setCard({ after, succeeded, asks, erased });
+    setCard({ after, succeeded, asks });
     const who = succeeded ? 'succeeded' : 'never';
-    announce(after === 'clear' ? `${clearedTitle(erased)}. ${t.clearedBody[who]}` : `${t.undone[who].title}. ${t.undone[who].body}`);
+    announce(after === 'clear' ? `${t.clearedTitle}. ${t.clearedBody[who]}` : `${t.undone[who].title}. ${t.undone[who].body}`);
     onDid({ action: 'see_did_you_know', after, asks });
   };
 
   useEffect(() => {
     const cleared = takeCleared();
-    if (cleared) open('clear', cleared);
+    if (cleared) open('clear', cleared === 'practice');
   }, []);
 
   // The file whose marks were all taken back: a page that never had one says nothing.
@@ -140,7 +139,7 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
             <svg class={styles.badge} viewBox="0 0 16 16"><path d={cleared ? 'M4.5 8.4l2.4 2.4 4.6-5' : 'M8 7.4v4M8 4.7v.1'} /></svg>
           </span>
           <p class={styles.title}>
-            <strong id="did-you-know-title">{cleared ? clearedTitle(card.erased) : t.undone[who].title}</strong>
+            <strong id="did-you-know-title">{cleared ? t.clearedTitle : t.undone[who].title}</strong>
           </p>
         </div>
         <p class={styles.body}>{cleared ? t.clearedBody[who] : t.undone[who].body}</p>

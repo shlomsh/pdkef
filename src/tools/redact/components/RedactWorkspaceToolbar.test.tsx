@@ -110,7 +110,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={editor.arming}
             editing={editor.editing} findKit={overrideFind ? overrideFind(editor.findKit) : editor.findKit}
-            exp={exp} finish={finish} hold={hold} ask={ask} first={first} leaving={{ version: 'replace_clear', getFileBytes: () => null, sendNow: () => {} }}
+            exp={exp} finish={finish} hold={hold} ask={ask} first={first} leaving={{ getFileBytes: () => null, sendNow: () => {} }}
           />
         </div>
       );
