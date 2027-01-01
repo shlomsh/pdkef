@@ -49,9 +49,9 @@ describe('private feedback (PDK-299)', () => {
       expect(document.querySelector<HTMLDialogElement>('dialog')?.open).toBe(true);
       const log = document.querySelector<HTMLDetailsElement>('details')!;
       expect(log.open).toBe(false);
-      expect(log.querySelector('summary')?.textContent).toBe('Error log');
+      expect(log.querySelector('summary')?.textContent).toBe('Error log, sent with your message');
       expect(log.querySelector('pre')?.textContent).toMatch(/0:0\d {2}ERROR TypeError@export\n[^]*tool=sign moment=error\n.*screen=/);
-      expect(document.body.textContent).toContain('Sent with your message, but never your file');
+      expect(document.body.textContent).toContain('Never your file, its name or its words.');
       press('Send to the team');
       expect(document.body.textContent).toContain('try again tomorrow');
       const [sent] = (await beacons.bodies()) as { name: string; properties: object }[];

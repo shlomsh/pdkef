@@ -412,7 +412,7 @@ export const englishRedactMessages: RedactMessages = {
   toolbarLabel: 'PDF redaction',
   emptyMessage: 'Select or drop a PDF or picture to redact',
   clearing: englishClearingMessages,
-  feedbackGuide: 'Trying to remove something? See which tool to use',
+  feedbackGuide: 'Removing something? See which tool to use',
   clearPageTitle: 'Clear every box on this page',
   downloadSaved: 'Saved',
   find: 'Find',

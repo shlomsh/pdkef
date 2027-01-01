@@ -75,13 +75,11 @@ export default function FeedbackForm({ tool, moment, kind: startsOn = moment ===
               <textarea dir={words ? 'auto' : undefined} class={styles.words} rows={2} maxLength={MAX_FEEDBACK_WORDS} placeholder={kind === 'idea' || (kind === 'problem' && problem) ? undefined : t.example} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
             </label>
             {guide && <a class={styles.guide} href={guide.href} target="_blank" rel="noopener" onClick={guide.onOpen}>{guide.label}</a>}
-            <div class={styles.log}>
-              <details>
-                <summary>{moment === 'error' || details.steps.some((step) => step.includes(' !')) ? t.errorLog : t.activityLog}</summary>
-                <pre dir="ltr" lang="en" tabIndex={0}>{logText(tool, moment, details)}</pre>
-              </details>
+            <details class={styles.log}>
+              <summary>{moment === 'error' || details.steps.some((step) => step.includes(' !')) ? t.errorLog : t.activityLog}</summary>
+              <pre dir="ltr" lang="en" tabIndex={0}>{logText(tool, moment, details)}</pre>
               <p>{t.logNote}</p>
-            </div>
+            </details>
             <p class={styles.promise}>{t.promise} {t.private}</p>
             {phase === 'failed' && <p class={styles.failed} role="alert">{t.notSent}</p>}
           </div>
