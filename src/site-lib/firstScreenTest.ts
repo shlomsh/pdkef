@@ -6,8 +6,8 @@
  * Each browser draws once, by a toss of its own that no other test shares, and keeps the answer. One that keeps nothing
  * would meet both, so it stays with `letter` and is not counted, as is a browser driven by automation.
  *
- * `/redact/?first-screen=device` (or `letter`) shows that one to whoever wants to look: nothing is kept and the page sends
- * no usage events.
+ * `/redact/?first-screen=device` (or `letter`) shows that one to whoever wants to look: nothing is kept, and the page sends
+ * no usage events (it counts as test traffic).
  */
 /** @testSeam */
 export const FIRST_SCREENS = ['letter', 'device'] as const;
@@ -21,9 +21,10 @@ export function pickFirstScreen(win: Window, screens: readonly string[], running
   const key = 'pdkef:redact-first-screen';
   try {
     const asked = new URLSearchParams(win.location.search).get('first-screen');
-    if (asked && screens.includes(asked)) {
-      win.navigator.sendBeacon = () => true;
-      show(asked);
+    if (asked) {
+      // What isTestTraffic (testTraffic.ts) asks; the script it is in has no room for an address of ours.
+      Object.defineProperty(win.navigator, 'webdriver', { value: true });
+      if (screens.includes(asked)) show(asked);
       return;
     }
     if (!running || win.navigator.webdriver) return;

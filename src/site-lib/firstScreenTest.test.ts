@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { isTestTraffic } from '#lib/telemetry/testTraffic.ts';
 import { FIRST_SCREENS, firstScreenScript, pickFirstScreen } from './firstScreenTest.ts';
 
 /** One browser opening the page, with what it kept from before. */
 function visit({ search = '', kept = new Map<string, string>(), byte = 0, blocked = false, webdriver = false, running = true } = {}) {
   let shown: string | null = null;
-  const sent: string[] = [];
   const win = {
     document: { documentElement: { setAttribute: (_: string, value: string) => { shown = value; } } },
     location: { search },
-    navigator: { webdriver, sendBeacon: (url: string) => sent.push(url) > 0 },
+    navigator: { webdriver },
     crypto: { getRandomValues: (bytes: Uint8Array) => bytes.fill(byte) },
     localStorage: {
       getItem: (key: string) => kept.get(key) ?? null,
@@ -16,8 +16,7 @@ function visit({ search = '', kept = new Map<string, string>(), byte = 0, blocke
     },
   } as unknown as Window;
   pickFirstScreen(win, FIRST_SCREENS, running);
-  win.navigator.sendBeacon('x');
-  return { shown, kept, sends: sent.length > 0 };
+  return { shown, kept, counted: !isTestTraffic({ hostname: 'pdkef.com', webdriver: win.navigator.webdriver }) };
 }
 
 describe('pickFirstScreen', () => {
@@ -25,7 +24,7 @@ describe('pickFirstScreen', () => {
     const all = Array.from({ length: 256 }, (_, byte) => visit({ byte }).shown);
     expect(all.filter((screen) => screen === 'device')).toHaveLength(128);
     const first = visit({ byte: 1 });
-    expect(first).toMatchObject({ shown: 'device', sends: true });
+    expect(first).toMatchObject({ shown: 'device', counted: true });
     expect(visit({ byte: 0, kept: first.kept }).shown).toBe('device');
   });
 
@@ -37,14 +36,14 @@ describe('pickFirstScreen', () => {
   it('shows the one the address asks for, keeping and sending nothing, before the test and during it', () => {
     for (const running of [false, true]) {
       const look = visit({ search: '?first-screen=device', running });
-      expect(look).toMatchObject({ shown: 'device', sends: false });
+      expect(look).toMatchObject({ shown: 'device', counted: false });
       expect(look.kept.size).toBe(0);
     }
-    expect(visit({ search: '?first-screen=nope', running: false })).toMatchObject({ shown: null, sends: true });
+    expect(visit({ search: '?first-screen=nope', byte: 1 }).shown).toBeNull();
   });
 
   it('splits nobody before the test starts', () => {
-    expect(visit({ byte: 1, running: false })).toMatchObject({ shown: null, sends: true });
+    expect(visit({ byte: 1, running: false })).toMatchObject({ shown: null, counted: true });
   });
 
   it('ships whole: the script runs with nothing of this module in reach', () => {
