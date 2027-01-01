@@ -37,7 +37,7 @@ export const englishClearingMessages: ClearingMessages = {
     },
     learnMore: 'Learn more', close: 'Close',
     why: {
-      question: "We'd love to hear from you.", early: "We're early and learning.",
+      question: 'How can we improve?', early: "We're early and learning.",
       reasons: { looking: "I'm just looking", got_it: 'I got what I needed', privacy: "Unclear if it's private", not_easy: 'Not easy enough', look: 'Not the look I wanted', other_tool: 'Need another tool' },
       words: 'Anything else? A few words help.', thanks: 'Thank you, that helps.',
       more: { looking: 'What would bring you back?', got_it: 'What did it help you with?', privacy: 'What would make it clearer?', not_easy: 'What would make it easier?', look: 'How should it look?', other_tool: 'What did you need to do?' },

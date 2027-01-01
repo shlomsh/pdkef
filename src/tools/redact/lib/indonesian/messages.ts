@@ -38,7 +38,7 @@ export const indonesianRedactMessages: RedactMessages = {
       },
       learnMore: 'Pelajari lebih lanjut', close: 'Tutup',
       why: {
-        question: 'Kami ingin mendengar pendapat Anda.', early: 'Kami masih baru dan terus belajar.',
+        question: 'Apa yang bisa kami perbaiki?', early: 'Kami masih baru dan terus belajar.',
         reasons: { looking: 'Hanya melihat-lihat', got_it: 'Sudah terbantu', privacy: 'Belum yakin privat', not_easy: 'Kurang mudah', look: 'Ingin tampilan lain', other_tool: 'Perlu alat lain' },
         words: 'Ada lagi? Beberapa kata akan membantu.', thanks: 'Terima kasih, itu membantu.',
         more: { looking: 'Apa yang akan membuat Anda kembali?', got_it: 'Apa yang terbantu?', privacy: 'Apa yang akan membuatnya lebih jelas?', not_easy: 'Apa yang akan membuatnya lebih mudah?', look: 'Seharusnya terlihat seperti apa?', other_tool: 'Apa yang perlu Anda lakukan?' },

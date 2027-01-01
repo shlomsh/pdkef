@@ -43,7 +43,7 @@ export const hebrewRedactMessages: RedactMessages = {
       },
       learnMore: 'מידע נוסף', close: 'סגירה',
       why: {
-        question: 'נשמח לשמוע מכם.', early: 'אנחנו בתחילת הדרך, ולומדים.',
+        question: 'איך נוכל להשתפר?', early: 'אנחנו בתחילת הדרך, ולומדים.',
         reasons: { looking: 'באתי רק להסתכל', got_it: 'הסתדרתי, תודה', privacy: 'לא היה ברור שזה פרטי', not_easy: 'לא היה מספיק קל', look: 'רציתי שזה ייראה אחרת', other_tool: 'חיפשתי כלי אחר' },
         words: 'משהו נוסף? כמה מילים יעזרו לנו.', thanks: 'תודה, זה עוזר.',
         more: { looking: 'מה יגרום לכם לחזור?', got_it: 'במה זה עזר לכם?', privacy: 'מה היה הופך את זה לברור יותר?', not_easy: 'מה היה מקל עליכם?', look: 'איך זה צריך להיראות?', other_tool: 'מה הייתם צריכים לעשות?' },

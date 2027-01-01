@@ -36,7 +36,7 @@ const story = () => document.querySelector<HTMLElement>('[data-redact-story]');
 /**
  * What a person who takes everything back is told: where their file did not go (Shlomi, 2026-12-31: the worry is that it was
  * sent to a server, or that someone else can see it). It opens a few quiet seconds after the last mark was undone, once per
- * device and only with a mouse, and after Erase file, everywhere. For someone who never got a file out of PDkef the thing
+ * device, and after Erase file, everywhere. For someone who never got a file out of PDkef the thing
  * to do is then to say why, at most once in 14 days (`mayInvite`); someone who did is not asked. It does not offer
  * Erase file: the toolbar does, and who undid chose to undo. A card, never a window: the next mark closes it.
  */
@@ -79,7 +79,7 @@ export default function DidYouKnow({ file, marks, busy, announce, onDid }: {
 
   const waiting = file !== null && marks === 0 && !busy && !isPracticeFile(file);
   useEffect(() => {
-    if (!waiting || marked.current !== file || !matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    if (!waiting || marked.current !== file) return undefined;
     const listening = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const wait = () => {
