@@ -64,6 +64,13 @@ describe('matchesMediaQuery', () => {
 });
 
 describe('window.matchMedia and setScreen', () => {
+  it('gives window.screen the same size the queries read', () => {
+    setScreen({ width: 390, height: 844 });
+    expect([window.screen.width, window.screen.height]).toEqual([390, 844]);
+    resetScreen();
+    expect([window.screen.width, window.screen.height]).toEqual([desktop.width, desktop.height]);
+  });
+
   it('is installed, and reads the state live', () => {
     const list = window.matchMedia('(max-width: 1023px)');
     expect(list.media).toBe('(max-width: 1023px)');

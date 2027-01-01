@@ -19,28 +19,27 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 
 | Package | Locked version | License |
 | --- | --- | --- |
-| [@astrojs/preact](https://docs.astro.build/en/guides/integrations-guide/preact/) | 6.1.6 | MIT |
+| [@astrojs/preact](https://docs.astro.build/en/guides/integrations-guide/preact/) | 6.1.7 | MIT |
 | [@cantoo/pdf-lib](https://pdf-lib.js.org) | 2.11.1 | MIT |
-| [@floating-ui/core](https://floating-ui.com) | 1.8.0 | MIT |
-| [@floating-ui/dom](https://floating-ui.com) | 1.8.0 | MIT |
+| [@floating-ui/core](https://floating-ui.com) | 1.8.1 | MIT |
+| [@floating-ui/dom](https://floating-ui.com) | 1.8.1 | MIT |
 | [@floating-ui/react](https://floating-ui.com/docs/react) | 0.27.20 | MIT |
 | [@floating-ui/react-dom](https://floating-ui.com/docs/react-dom) | 2.1.9 | MIT |
-| [@floating-ui/utils](https://floating-ui.com) | 0.2.12 | MIT |
+| [@floating-ui/utils](https://floating-ui.com) | 0.2.13 | MIT |
 | [@vercel/analytics](https://github.com/vercel/analytics) | 2.0.1 | MIT |
 | [@vercel/functions](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package) | 3.11.3 | Apache-2.0 |
-| [astro](https://astro.build) | 7.4.12 | MIT |
-| [base64-js](https://github.com/beatgammit/base64-js) | 1.5.1 | MIT |
+| [astro](https://astro.build) | 7.4.14 | MIT |
 | [bidi-js](https://github.com/lojjic/bidi-js) | 1.1.0 | MIT |
-| [brotli](https://github.com/devongovett/brotli.js) | 2.1.0 | MIT |
+| [brotli](https://github.com/devongovett/brotli.js) | 2.2.0 | MIT |
 | [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons#readme) | 1.6.20 | MIT |
 | [culori](git@github.com:Evercoder/culori) | 4.0.2 | MIT |
 | [dfa](https://github.com/devongovett/dfa#readme) | 2.0.0 | MIT |
 | [fflate](https://101arrowz.github.io/fflate) | 0.8.4 | MIT |
-| [fontkit](https://github.com/foliojs/fontkit) | 3.0.0 | MIT |
+| [fontkit](https://github.com/foliojs/fontkit) | 3.1.1 | MIT |
 | [hachure-fill](https://github.com/pshihn/hachure-fill#readme) | 0.5.2 | MIT |
 | [html-entities](https://github.com/mdevils/html-entities) | 2.6.0 | MIT |
 | [iso-3166-2](http://github.com/olahol/iso-3166-2.js) | 1.0.0 | MIT |
-| [lucide-preact](https://lucide.dev) | 1.74.0 | ISC |
+| [lucide-preact](https://lucide.dev) | 1.94.0 | ISC |
 | [node-html-better-parser](https://github.com/Sharcoux/node-html-parser) | 1.5.9 | MIT |
 | [path-data-parser](https://github.com/pshihn/path-data-parser#readme) | 0.1.0 | MIT |
 | [pdfjs-dist](https://mozilla.github.io/pdf.js/) | 6.5.438 | Apache-2.0 |
@@ -50,7 +49,7 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 | [require-from-string](https://github.com/floatdrop/require-from-string) | 2.0.2 | MIT |
 | [restructure](https://github.com/devongovett/restructure) | 3.0.2 | MIT |
 | [roughjs](https://roughjs.com) | 4.6.6 | MIT |
-| [signature_pad](https://github.com/szimek/signature_pad) | 5.1.4 | MIT |
+| [signature_pad](https://github.com/szimek/signature_pad) | 5.1.9 | MIT |
 | [sortablejs](https://github.com/SortableJS/Sortable) | 1.15.7 | MIT |
 | [tabbable](https://github.com/focus-trap/tabbable#readme) | 6.5.0 | MIT |
 | [tslib](https://www.typescriptlang.org/) | 2.9.1 | 0BSD |
@@ -59,7 +58,7 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 
 ## Runtime package notices
 
-### @astrojs/preact (6.1.6) - MIT
+### @astrojs/preact (6.1.7) - MIT
 
 withastro
 
@@ -153,7 +152,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @floating-ui/core (1.8.0) - MIT
+### @floating-ui/core (1.8.1) - MIT
 
 atomiks
 
@@ -180,7 +179,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### @floating-ui/dom (1.8.0) - MIT
+### @floating-ui/dom (1.8.1) - MIT
 
 atomiks
 
@@ -261,7 +260,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### @floating-ui/utils (0.2.12) - MIT
+### @floating-ui/utils (0.2.13) - MIT
 
 atomiks
 
@@ -524,7 +523,7 @@ Apache License
    limitations under the License.
 ```
 
-### astro (7.4.12) - MIT
+### astro (7.4.14) - MIT
 
 withastro
 
@@ -590,34 +589,6 @@ SOFTWARE.
 """
 ```
 
-### base64-js (1.5.1) - MIT
-
-T. Jameson Little <t.jameson.little@gmail.com>
-
-```
-The MIT License (MIT)
-
-Copyright (c) 2014 Jameson Little
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
 ### bidi-js (1.1.0) - MIT
 
 Jason Johnston
@@ -647,7 +618,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### brotli (2.1.0) - MIT
+### brotli (2.2.0) - MIT
 
 Devon Govett <devongovett@gmail.com>
 
@@ -744,7 +715,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### fontkit (3.0.0) - MIT
+### fontkit (3.1.1) - MIT
 
 Devon Govett <devongovett@gmail.com>
 
@@ -854,7 +825,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### lucide-preact (1.74.0) - ISC
+### lucide-preact (1.94.0) - ISC
 
 Eric Fennis
 
@@ -1297,7 +1268,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### signature_pad (5.1.4) - MIT
+### signature_pad (5.1.9) - MIT
 
 Szymon Nowak
 

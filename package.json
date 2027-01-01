@@ -93,22 +93,22 @@
     "seo:crawl-staleness": "node scripts/seo-crawl-staleness.mjs"
   },
   "dependencies": {
-    "@astrojs/preact": "^6.1.6",
+    "@astrojs/preact": "^6.1.7",
     "@cantoo/pdf-lib": "2.11.1",
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "^1.8.1",
     "@floating-ui/react": "^0.27.20",
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.11.3",
-    "astro": "^7.4.12",
+    "astro": "~7.4.14",
     "bidi-js": "^1.1.0",
     "country-flag-icons": "1.6.20",
-    "fontkit": "3.0.0",
+    "fontkit": "3.1.1",
     "iso-3166-2": "1.0.0",
-    "lucide-preact": "^1.74.0",
+    "lucide-preact": "^1.94.0",
     "pdfjs-dist": "^6.5.438",
     "preact": "^10.29.8",
     "roughjs": "4.6.6",
-    "signature_pad": "^5.1.4",
+    "signature_pad": "^5.1.9",
     "sortablejs": "1.15.7"
   },
   "devDependencies": {
@@ -125,15 +125,15 @@
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "fflate": "^0.8.4",
-    "jsdom": "^31.0.0",
+    "jsdom": "^31.3.0",
     "msw": "^3.0.4",
     "nx": "24.1.1",
-    "oxlint": "^1.94.0",
+    "oxlint": "^1.98.0",
     "patch-package": "^8.0.1",
     "tailwindcss": "^4.3.2",
     "typescript": "^6.0.3",
     "undici": "^8.14.1",
-    "vitest": "^5.1.2"
+    "vitest": "5.1.2"
   },
   "overrides": {
     "browserslist": "4.28.7",
