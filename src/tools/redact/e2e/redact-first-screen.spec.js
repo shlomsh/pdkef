@@ -21,7 +21,7 @@ for (const [name, viewport] of [['computer', { width: 1366, height: 640 }], ['ph
 
     await page.goto('/redact/?first-screen=device');
     await waitForIsland(page);
-    for (const seen of [page.getByText(PROMISE), page.getByRole('link', { name: 'Compare where your file goes' }), page.locator('h1'), page.locator('#app [data-pick-row] label')]) {
+    for (const seen of [page.getByText(PROMISE), page.getByRole('link', { name: 'See how we compare with the big PDF sites' }), page.locator('h1'), page.locator('#app [data-pick-row] label')]) {
       await expect(seen).toBeInViewport({ ratio: 1 });
     }
     expect(await outline(page)).toEqual(before);
