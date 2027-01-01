@@ -69,12 +69,14 @@ describe('RedactWorkspaceToolbar wiring', () => {
   afterAll(async () => { await task.destroy(); });
 
   let heard: string[];
+  let steps: RedactAction[];
   let stopHearing: () => void;
 
   beforeEach(() => {
     root = document.createElement('div');
     document.body.appendChild(root);
     heard = [];
+    steps = [];
     stopHearing = onAction((name) => heard.push(name));
   });
   afterEach(() => {
@@ -99,7 +101,8 @@ describe('RedactWorkspaceToolbar wiring', () => {
       setScreen({ pointer: 'coarse', hover: 'none' });
     }
     function Harness() {
-      const [raw, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+      const [raw, take] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+      const dispatch = (step: RedactAction) => { steps.push(step); take(step); };
       const state = patch(raw);
       const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
       const pages = useRedactPages({ state, dispatch });
@@ -139,6 +142,19 @@ describe('RedactWorkspaceToolbar wiring', () => {
   const shareButton = () => toolButton('Share');
   const clickAdd = (extra: Parameters<RedactEditor['editing']['commands']['add']>[1] extends infer O ? Partial<O> : never = {}) => act(() => {
     current.editor.editing.commands.add([box('added')], { type: 'ADD', description: 'Added a box', ...extra });
+  });
+
+  it('the Feedback form links to the guide, in a new tab, with one plain event and the words kept', () => {
+    mount();
+    click(q('[data-feedback-button]')!);
+    const words = document.querySelector<HTMLTextAreaElement>('dialog textarea')!;
+    act(() => { words.value = 'clear watermark'; words.dispatchEvent(new Event('input', { bubbles: true })); });
+    const link = document.querySelector<HTMLAnchorElement>('dialog a')!;
+    expect([link.getAttribute('href'), link.target]).toEqual(['/blur-vs-blackout-vs-delete-pdf/', '_blank']);
+    steps = [];
+    click(link);
+    expect(steps).toEqual([{ type: 'NOTED', did: { action: 'open_tool_guide' } }]);
+    expect(document.querySelector<HTMLTextAreaElement>('dialog textarea')!.value).toBe('clear watermark');
   });
 
   describe('status line', () => {

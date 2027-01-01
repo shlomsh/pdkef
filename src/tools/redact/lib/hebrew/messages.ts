@@ -50,6 +50,7 @@ export const hebrewRedactMessages: RedactMessages = {
       },
     },
   },
+  feedbackGuide: '',
   clearPageTitle: 'ניקוי כל התיבות בעמוד הזה',
   downloadSaved: 'נשמר',
   find: 'חיפוש',

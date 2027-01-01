@@ -45,6 +45,7 @@ export const indonesianRedactMessages: RedactMessages = {
       },
     },
   },
+  feedbackGuide: '',
   clearPageTitle: 'Hapus semua kotak di halaman ini',
   downloadSaved: 'Tersimpan',
   find: 'Cari',

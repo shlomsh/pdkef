@@ -62,6 +62,8 @@ interface RedactToolbarProps {
     removeSelected?: () => void;
   };
   announce: (msg: string) => void;
+  /** The guide was opened from the Feedback form. */
+  onGuide?: () => void;
   /** Another file, and this one gone. */
   fileButtons: FileButtonsProps;
   fullscreen: { active: boolean; toggle: () => void };
@@ -160,7 +162,7 @@ function TipWithVideo({ tip, video }: { tip: string; video: OfferedVideo }) {
 export default function RedactToolbar({
   tool,
   announce: setAnnouncement,
-  fileButtons,
+  onGuide, fileButtons,
   fullscreen,
   output,
   history,
@@ -258,7 +260,7 @@ export default function RedactToolbar({
     <ToolShell
       editor
       inlineStatus
-      aside={<FeedbackButton tool="redact" />}
+      aside={<FeedbackButton tool="redact" guide={t.feedbackGuide ? { href: '/blur-vs-blackout-vs-delete-pdf/', label: t.feedbackGuide, onOpen: () => onGuide?.() } : undefined} />}
       status={
         <EditorToolStatus
           copy={activeToolCopy}

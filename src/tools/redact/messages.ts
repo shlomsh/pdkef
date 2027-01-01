@@ -33,6 +33,8 @@ export interface RedactMessages {
   /** The empty state's line, before a file is chosen. */
   emptyMessage: string;
   clearing: ClearingMessages;
+  /** The Feedback form's link to the guide that compares the tools; empty where that guide is not translated. */
+  feedbackGuide: string;
   /** The page header's clear button. */
   clearPageTitle: string;
   /** The Download button's brief confirmation after a download. */
@@ -410,6 +412,7 @@ export const englishRedactMessages: RedactMessages = {
   toolbarLabel: 'PDF redaction',
   emptyMessage: 'Select or drop a PDF or picture to redact',
   clearing: englishClearingMessages,
+  feedbackGuide: 'Trying to remove something? See which tool to use',
   clearPageTitle: 'Clear every box on this page',
   downloadSaved: 'Saved',
   find: 'Find',

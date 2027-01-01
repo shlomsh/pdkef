@@ -16,6 +16,13 @@ const logText = (tool: FeedbackTool, moment: FeedbackMomentName, { facts, steps 
 /** Words not sent yet: closing the form by a stray click must not lose them while the page is open. */
 let unsent = '';
 
+/** A guide that may already have the answer, under the box. It opens in a new tab, so the file, the marks and the words stay. */
+export interface FeedbackGuide {
+  href: string;
+  label: string;
+  onOpen: () => void;
+}
+
 /** What the form is drawn in: the window over a tool, or the card on the feedback page. */
 export interface FeedbackFrameProps {
   title: string;
@@ -33,11 +40,12 @@ export interface FeedbackFrameProps {
  * person sees is what is sent. A problem may go without a word from inside a tool; on the feedback page nothing has
  * happened yet for the details to tell, so there `problem` gives the words that ask for it.
  */
-export default function FeedbackForm({ tool, moment, kind: startsOn = moment === 'error' ? 'problem' : 'thought', problem, Frame, onClose }: {
+export default function FeedbackForm({ tool, moment, kind: startsOn = moment === 'error' ? 'problem' : 'thought', problem, guide, Frame, onClose }: {
   tool: FeedbackTool;
   moment: FeedbackMomentName;
   kind?: FeedbackKind;
   problem?: { lead: string; label: string };
+  guide?: FeedbackGuide;
   Frame: ComponentType<FeedbackFrameProps>;
   onClose: () => void;
 }) {
@@ -64,8 +72,9 @@ export default function FeedbackForm({ tool, moment, kind: startsOn = moment ===
             </div>
             <label class={styles.field}>
               <span>{(kind === 'problem' && problem?.label) || t.label[kind]}</span>
-              <textarea dir="auto" class={styles.words} rows={2} maxLength={MAX_FEEDBACK_WORDS} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+              <textarea dir={words ? 'auto' : undefined} class={styles.words} rows={2} maxLength={MAX_FEEDBACK_WORDS} placeholder={kind === 'idea' || (kind === 'problem' && problem) ? undefined : t.example} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
             </label>
+            {guide && <a class={styles.guide} href={guide.href} target="_blank" rel="noopener" onClick={guide.onOpen}>{guide.label}</a>}
             <div class={styles.log}>
               <details>
                 <summary>{moment === 'error' || details.steps.some((step) => step.includes(' !')) ? t.errorLog : t.activityLog}</summary>

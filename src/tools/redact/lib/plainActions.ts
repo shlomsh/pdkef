@@ -60,6 +60,8 @@ export type PlainAction =
   | { action: 'tap_did_you_know'; after: CardMoment; button: CardButton }
   /** A ready answer that was sent, one of these for each. Words sent beside them go only to the feedback list. */
   | { action: 'answer_did_you_know'; after: CardMoment; reason: LeaveReason }
+  /** The Feedback form's link to the guide that compares the tools was pressed. */
+  | { action: 'open_tool_guide' }
   /** The rating window opened after a file was taken, or words were sent from it (PDK-303). */
   | ReviewDid;
 

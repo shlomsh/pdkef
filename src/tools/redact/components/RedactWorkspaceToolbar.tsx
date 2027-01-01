@@ -61,6 +61,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
     <RedactToolbar
       tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null, removeSelected: editing.removeSelected }}
       announce={setAnnouncement}
+      onGuide={() => dispatch({ type: 'NOTED', did: { action: 'open_tool_guide' } })}
       fileButtons={clearing.buttons}
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{

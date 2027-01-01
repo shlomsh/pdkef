@@ -61,6 +61,10 @@ dialog.dialog:has(.form) { max-width: 31rem; }
   resize: vertical;
 }
 
+.words::placeholder { color: var(--color-muted); opacity: 1; }
+/* One line on a phone, its tap area reaching into the gaps around it. */
+.guide { align-self: flex-start; margin-block: -0.5rem; padding-block: 0.5rem; color: var(--color-primary-text); font-size: var(--type-ui-small); }
+
 .log { color: var(--color-muted); font-size: var(--type-ui); }
 .log summary { min-height: 2rem; color: var(--color-muted); font-family: ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
 .log pre { box-sizing: border-box; max-height: 9rem; margin: 0 0 0.5rem; padding: 0.625rem 0.75rem; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--type-ui-small); line-height: 1.6; white-space: pre; }
@@ -75,7 +79,7 @@ dialog.dialog:has(.form) { max-width: 31rem; }
 .failed { margin: 0; color: var(--color-danger-ink); font-size: var(--type-ui); }
 .send:disabled { opacity: 0.5; cursor: default; }
 
-.kind:focus-visible, .words:focus-visible, .log summary:focus-visible, .log pre:focus-visible, .inError:focus-visible {
+.kind:focus-visible, .words:focus-visible, .guide:focus-visible, .log summary:focus-visible, .log pre:focus-visible, .inError:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
