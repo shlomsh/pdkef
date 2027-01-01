@@ -205,6 +205,8 @@ if (video) {
     {/* The page streams: without this the first paint can come with half a sheet, which is centred
         and jumps up as the rest lands. */}
     <link rel="expect" href="#tool-stage-end" blocking="render" />
+    {/* What one page alone needs before the first paint. */}
+    <slot name="head" />
   </Fragment>
 
   <AppBar toolName={tool.toolName} labels={messages} locale={locale}>

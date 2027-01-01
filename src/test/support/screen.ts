@@ -24,6 +24,15 @@ export const DEFAULT_SCREEN: Screen = {
 
 let screen: Screen = { ...DEFAULT_SCREEN };
 
+// jsdom's `window.screen` (sized since 31.1) reports the same screen as the queries do.
+if (typeof window !== 'undefined' && 'jsdom' in globalThis) {
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's screen has a fixed size; this is the screen a test sets.
+  Object.defineProperties(window.screen, {
+    width: { configurable: true, get: () => screen.width },
+    height: { configurable: true, get: () => screen.height },
+  });
+}
+
 function fail(query: string, why: string): never {
   throw new Error(`matchMedia: ${why} in "${query}"`);
 }

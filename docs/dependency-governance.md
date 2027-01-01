@@ -62,8 +62,13 @@ the whole bump or silently accepting broken behavior. `patches/` holds these;
 `postinstall` runs `patch-package` automatically so `npm ci` in CI (and every
 contributor's `npm install`) applies them without a manual step.
 
-One is in place (a second, for the `@pdf-lib/fontkit` fork, went when FONT-10 moved the export to upstream
-`fontkit` 3 on 2026-11-25):
+Besides these two, `patches/` holds a `sortablejs` patch (a third, for the `@pdf-lib/fontkit` fork, went when
+FONT-10 moved the export to upstream `fontkit` 3 on 2026-11-25):
+
+- **`vitest`** (test tooling only) - jsdom 31.3 moved `implForWrapper` to `webidl2js-api.js`, so 5.1.0 fails
+  every test that hands a jsdom `Blob` to `URL.createObjectURL`, `fetch` or `FormData` ("Vitest cannot read
+  the bytes of a jsdom Blob"). The patch adds that path, as vitest's `main` does; 5.1.2 does not have it yet.
+  Delete it, and `vitest` may return to a caret range, once a release includes the fix.
 
 - **`@cantoo/pdf-lib`** — `PDFStreamWriter`'s full-rewrite path already skips
   re-serializing the source document's old XRef stream object, but only when

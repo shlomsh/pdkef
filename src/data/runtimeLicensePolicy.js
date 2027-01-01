@@ -39,7 +39,7 @@ export const BUILD_ONLY_CLOSURES = new Set(['astro', '@astrojs/preact', '@vercel
 // its parent package.
 export const RUNTIME_PACKAGE_NAMES = [
   ...RUNTIME_ROOT_PACKAGES,
-  '@floating-ui/core', '@floating-ui/react-dom', '@floating-ui/utils', 'culori', 'fflate', 'base64-js', 'brotli', 'dfa', 'restructure', 'unicode-properties', 'unicode-trie',
+  '@floating-ui/core', '@floating-ui/react-dom', '@floating-ui/utils', 'culori', 'fflate', 'brotli', 'dfa', 'restructure', 'unicode-properties', 'unicode-trie',
   'hachure-fill', 'html-entities', 'node-html-better-parser', 'path-data-parser', 'points-on-curve',
   'points-on-path', 'require-from-string', 'tabbable', 'tslib',
 ].sort((a, b) => a.localeCompare(b));

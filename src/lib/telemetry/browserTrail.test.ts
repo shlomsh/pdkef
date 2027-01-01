@@ -48,6 +48,13 @@ describe('a browser that comes by', () => {
       $process_person_profile: false, $current_url: expect.any(String), $pathname: expect.any(String),
     });
   });
+
+  it('says which first screen it has, while two are compared', async () => {
+    document.documentElement.setAttribute('data-first-screen', 'device');
+    await reportBrowserSeen('redact');
+    document.documentElement.removeAttribute('data-first-screen');
+    expect((await sent())[0].properties).toMatchObject({ tool: 'redact', stage: 'viewed', first_screen: 'device' });
+  });
 });
 
 describe('a file cleared from a tool', () => {

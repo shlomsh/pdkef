@@ -10,6 +10,8 @@ export interface PracticeOffer {
   files: { fileName: string; href: string; type: string }[];
   /** What a press does. */
   action: string;
+  /** The same in Redact's `device` first screen, where it is a link under Choose file (deviceFirstScreen.css shows one of the two). */
+  shortAction?: string;
   failed: string;
   /** The sheet's heading, over the buttons. */
   drop: string;
@@ -61,7 +63,7 @@ export default function PracticeButton({ offer, onOpen }: {
   return (
     <>
       <button type="button" class={styles.action} onClick={press} aria-busy={state === 'busy'} data-practice-open>
-        {offer.action}
+        {offer.shortAction ? <><span data-words="letter">{offer.action}</span><span data-words="device">{offer.shortAction}</span></> : offer.action}
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
       </button>
       {state === 'failed' && <p class={styles.failed} role="alert">{offer.failed}</p>}

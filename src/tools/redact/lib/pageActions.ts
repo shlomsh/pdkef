@@ -38,7 +38,7 @@ const BUTTONS = Object.keys(PAGE_BUTTONS) as PageButton[];
 
 type PageAction =
   /** `file`: whether one comes by itself, their saved work (`saved`) or from another page of ours (`handoff`), so that a page left before it shows never reads as one where nothing was opened. */
-  | { action: 'open_page'; file: 'saved' | 'handoff' | 'none' }
+  | { action: 'open_page'; file: 'saved' | 'handoff' | 'none'; first_screen?: string }
   | { action: 'see_section'; section: PageSection }
   /** `question`: its place in the list, from 1. `to`: the page of ours a link opens, or that it leaves the site. */
   | { action: 'press'; button: PageButton; section: PageSection | 'elsewhere'; question?: number; to?: string }

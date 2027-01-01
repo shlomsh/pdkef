@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { firstScreen } from '#lib/telemetry/firstScreen.ts';
 import { createPageLog, fileOnItsWay, PAGE_SECTIONS, pressOf, type PageSection } from '../lib/pageActions.ts';
 
 /**
@@ -9,7 +10,7 @@ export default function usePageActions(hasFile: boolean): void {
   useEffect(() => {
     if (hasFile) return undefined;
     const log = createPageLog();
-    log({ action: 'open_page', file: fileOnItsWay() });
+    log({ action: 'open_page', file: fileOnItsWay(), ...firstScreen() });
 
     const parts = new Map<Element, PageSection>();
     const reached = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {

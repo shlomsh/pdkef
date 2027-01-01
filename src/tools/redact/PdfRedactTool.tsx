@@ -14,7 +14,7 @@ import DidYouKnow from './components/DidYouKnow.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import ReviewWindow from '#shell/ReviewWindow.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
-import type { OfferedVideo } from '#shell/VideoOffer.tsx';
+import VideoOffer, { type OfferedVideo } from '#shell/VideoOffer.tsx';
 import LetterPicture from './components/LetterPicture.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
@@ -49,22 +49,24 @@ interface PdfRedactToolProps {
   video?: OfferedVideo;
   /** The letter the empty sheet draws and offers to open. It is in English on every edition. */
   practice?: PracticeOffer & { picture: string; alt: string };
+  /** The page can show the `device` first screen (site-lib/firstScreenTest.ts): the logo on the screen it draws round the letter. */
+  deviceLogo?: { src: string; name: string };
 }
 
 /** Merges each table over its English one, so a partial edition falls back word by word. */
-export default withIslandBoundary(function PdfRedactTool({ messages, editorMessages, shellMessages, video, practice }: PdfRedactToolProps = {}) {
+export default withIslandBoundary(function PdfRedactTool({ messages, editorMessages, shellMessages, video, practice, deviceLogo }: PdfRedactToolProps = {}) {
   return (
     <RedactMessagesProvider
       messages={{ ...englishRedactMessages, ...messages }}
       editorMessages={{ ...englishSignMessages, ...editorMessages }}
       shellMessages={{ ...englishShellMessages, ...shellMessages }}
     >
-      <PdfRedactToolInner shellMessages={shellMessages} video={video} practice={practice} />
+      <PdfRedactToolInner shellMessages={shellMessages} video={video} practice={practice} deviceLogo={deviceLogo} />
     </RedactMessagesProvider>
   );
 }, 'PdfRedactTool');
 
-function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactToolProps, 'shellMessages' | 'video' | 'practice'>) {
+function PdfRedactToolInner({ shellMessages, video, practice, deviceLogo }: Pick<PdfRedactToolProps, 'shellMessages' | 'video' | 'practice' | 'deviceLogo'>) {
   const t = useRedactMessages();
   const shell: ShellMessages = { ...englishShellMessages, ...shellMessages };
   // SNG-08: the island's state lives in redactState.ts; the preferences it
@@ -118,7 +120,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         // RED-77: a picture is one page by nature, so its line is the size alone.
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={{ art: <RedactVerb />, message: t.emptyMessage, practice, band: practice && <LetterPicture picture={practice.picture} alt={practice.alt} /> }}
+      empty={{ art: <RedactVerb />, message: t.emptyMessage, practice, band: practice && <LetterPicture picture={practice.picture} alt={practice.alt} deviceLogo={deviceLogo} />, action: deviceLogo && video && <VideoOffer video={video} place="start" tool="redact" /> }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}

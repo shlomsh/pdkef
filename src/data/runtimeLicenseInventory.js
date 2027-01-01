@@ -2,7 +2,7 @@
 export const RUNTIME_LICENSE_PACKAGES = [
   {
     "name": "@astrojs/preact",
-    "version": "6.1.6",
+    "version": "6.1.7",
     "license": "MIT",
     "url": "https://docs.astro.build/en/guides/integrations-guide/preact/"
   },
@@ -14,13 +14,13 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "@floating-ui/core",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "license": "MIT",
     "url": "https://floating-ui.com"
   },
   {
     "name": "@floating-ui/dom",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "license": "MIT",
     "url": "https://floating-ui.com"
   },
@@ -38,7 +38,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "@floating-ui/utils",
-    "version": "0.2.12",
+    "version": "0.2.13",
     "license": "MIT",
     "url": "https://floating-ui.com"
   },
@@ -56,15 +56,9 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "astro",
-    "version": "7.4.12",
+    "version": "7.4.14",
     "license": "MIT",
     "url": "https://astro.build"
-  },
-  {
-    "name": "base64-js",
-    "version": "1.5.1",
-    "license": "MIT",
-    "url": "https://github.com/beatgammit/base64-js"
   },
   {
     "name": "bidi-js",
@@ -74,7 +68,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "brotli",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "license": "MIT",
     "url": "https://github.com/devongovett/brotli.js"
   },
@@ -98,13 +92,13 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "fflate",
-    "version": "0.8.3",
+    "version": "0.8.4",
     "license": "MIT",
     "url": "https://101arrowz.github.io/fflate"
   },
   {
     "name": "fontkit",
-    "version": "3.0.0",
+    "version": "3.1.1",
     "license": "MIT",
     "url": "https://github.com/foliojs/fontkit"
   },
@@ -128,7 +122,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "lucide-preact",
-    "version": "1.74.0",
+    "version": "1.94.0",
     "license": "ISC",
     "url": "https://lucide.dev"
   },
@@ -188,7 +182,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "signature_pad",
-    "version": "5.1.4",
+    "version": "5.1.9",
     "license": "MIT",
     "url": "https://github.com/szimek/signature_pad"
   },

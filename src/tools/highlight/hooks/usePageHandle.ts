@@ -6,6 +6,8 @@ import { positionAt, scrollFor, type Book } from '../lib/handle/pagePosition.ts'
 const REST_MS = 1500;
 /** The gap between the bar above the pages and the page shown under it. */
 const GAP = 8;
+/** A finger that moves less than this has tapped, and the document stays where it is. */
+const TAP_PX = 4;
 
 const yOf = (event: GestureEvent) => ('touches' in event && event.touches ? event.touches[0] ?? event.changedTouches[0] : event as MouseEvent).clientY;
 
@@ -116,17 +118,22 @@ export function usePageHandle(options: PageHandleOptions) {
       event.preventDefault();
       event.stopPropagation();
       const rect = handle.getBoundingClientRect();
-      const grip = yOf(event) - rect.top;
+      const from = yOf(event);
+      const grip = from - rect.top;
+      let moved = false;
       const { top, height } = track.getBoundingClientRect();
       const pages = latest.current.numPages - 1;
       dragging = true;
       clearTimeout(timer);
       track.setAttribute('data-dragging', '');
       const end = () => { dragging = false; track.removeAttribute('data-dragging'); rest(); };
-      startGesture<number>({
-        computePatch: (move) => Math.min(1, Math.max(0, (yOf(move) - grip - top) / Math.max(1, height - rect.height))) * pages,
-        writeDOM: (position) => { scrollTo(scrollFor(position, book())); paint(position); },
-        commit: (position) => { if (position !== undefined) goTo(Math.round(position)); end(); },
+      startGesture<number | null>({
+        computePatch: (move) => {
+          moved ||= Math.abs(yOf(move) - from) >= TAP_PX;
+          return moved ? Math.min(1, Math.max(0, (yOf(move) - grip - top) / Math.max(1, height - rect.height))) * pages : null;
+        },
+        writeDOM: (position) => { if (position === null) return; scrollTo(scrollFor(position, book())); paint(position); },
+        commit: (position) => { if (position != null) goTo(Math.round(position)); end(); },
         cancel: end,
       });
     };

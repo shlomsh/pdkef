@@ -13,6 +13,7 @@
  * document, under the same secret, in events of its own (its documentTrail.ts).
  */
 import { sendToSink } from './analyticsSink.ts';
+import { firstScreen } from './firstScreen.ts';
 import { pageSettled } from './pagePerformance.ts';
 import { ANALYTICS_TOOLS, FILE_SOURCES, type AnalyticsTool, type FileSource } from './usageEventSchema.ts';
 
@@ -105,7 +106,7 @@ const send = (id: string, properties: Record<string, unknown>) => sendToSink({ n
 export async function reportBrowserSeen(tool: AnalyticsTool): Promise<void> {
   try {
     await pageSettled();
-    send(await browserId(), { tool, stage: 'viewed' });
+    send(await browserId(), { tool, stage: 'viewed', ...firstScreen() });
   } catch {
     // expected: a browser that cannot make the id is not counted
   }

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect } from 'vitest';
 import { options } from 'preact';
 import { createAfterPaintGuard } from './afterPaintGuard.ts';
+import { cancelAllAnimationFrames, cancelAnimationFrame, requestAnimationFrame } from './animationFrames.ts';
 import { filterKnownJsdomErrors, jsdomVirtualConsole } from './jsdomErrors.ts';
 import { matchMedia, resetScreen } from './screen.ts';
 import { sameFile } from './fileEquality.ts';
@@ -35,11 +36,11 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
   };
 }
 
-// jsdom has no matchMedia; this one evaluates each query against the screen state a test sets with
-// setScreen (src/test/support/screen.ts), a desktop by default. A real browser (the browser project
-// loads this file too) keeps its own.
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'undefined') {
-  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no matchMedia at all.
+// This one evaluates each query against the screen state a test sets with setScreen
+// (src/test/support/screen.ts), a desktop by default. It replaces jsdom's own, new in 31.1, which a test
+// cannot steer. A real browser (the browser project loads this file too) keeps its own.
+if (typeof window !== 'undefined' && ('jsdom' in globalThis || typeof window.matchMedia === 'undefined')) {
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's matchMedia has a fixed screen; tests set their own.
   window.matchMedia = matchMedia;
   afterEach(() => resetScreen());
 }
@@ -50,6 +51,10 @@ if ('jsdom' in globalThis) {
   // PDK-173: jsdom's two known, benign "Not implemented" errors are dropped; every other one still prints
   // (src/test/support/jsdomErrors.ts). Throws if jsdom's console moves, so it cannot lapse again.
   filterKnownJsdomErrors(jsdomVirtualConsole(globalThis));
+
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's own frames stop under a faked setTimeout.
+  Object.assign(window, { requestAnimationFrame, cancelAnimationFrame });
+  afterAll(cancelAllAnimationFrames);
 
   // QUAL-58: Preact's after-paint flushes still pending when a file ends are cancelled here, so none fires
   // after jsdom is gone (src/test/support/afterPaintGuard.ts). jsdom only: a real browser outlives them.
