@@ -186,6 +186,7 @@ describe('how it is sent', () => {
     sendTogether(() => heard.log.flush(true));
     online.mockRestore();
     expect(localStorage.getItem('pdkef:unsent-events')).toContain('open_file');
+    localStorage.removeItem('pdkef:unsent-events');
   });
 
   it('splits a long list over requests and stops at the page cap', async () => {
