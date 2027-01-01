@@ -12,11 +12,14 @@ export interface ClearingMessages {
     confirm: string;
     failed: string;
   };
+  /** The same two under test (`fileButtons.ts`): `next` opens another file, `button` takes this one out. It asks only over unsaved work. */
+  eraseFile: Record<'next' | 'nextTitle' | 'button' | 'title' | 'question' | 'body' | 'confirm' | 'keep', string>;
   /** The card after everything was undone, or the file was cleared. */
   didYouKnow: {
     /** `succeeded`: they got a file out of PDkef before, so they may have shared it or put it on Drive themselves. */
     undone: Record<'never' | 'succeeded', { title: string; body: string }>;
     clearedTitle: string;
+    erasedTitle: string;
     clearedBody: Record<'never' | 'succeeded', string>;
     learnMore: string;
     close: string;
@@ -31,12 +34,18 @@ export const englishClearingMessages: ClearingMessages = {
     body: '{name} and your work on it will be gone from Redact. Copies you downloaded are not touched.',
     confirm: 'Clear', failed: "That didn't work. Please try again.",
   },
+  eraseFile: {
+    next: 'Next file', nextTitle: 'Open another file. This one stays in your recent files',
+    button: 'Erase file', title: 'Erase this file from Redact', question: 'Erase this file?',
+    body: '{name} and your work on it will be gone from Redact. Download it first if you want to keep it.',
+    confirm: 'Erase file', keep: 'Keep it',
+  },
   didYouKnow: {
     undone: {
       never: { title: 'Your file was never sent anywhere', body: 'Turn off your Wi-Fi, and Redact still works.' },
       succeeded: { title: 'We never saw your file', body: 'It was never sent to our servers. The code is open, so anyone can check.' },
     },
-    clearedTitle: 'Cleared from Redact',
+    clearedTitle: 'Cleared from Redact', erasedTitle: 'Erased from Redact',
     clearedBody: {
       never: 'And it was never sent anywhere.',
       succeeded: 'It never reached our servers. Copies you saved or shared are still yours.',

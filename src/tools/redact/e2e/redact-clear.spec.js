@@ -33,3 +33,22 @@ test('Clear takes the file out of this browser, and the empty page says so', asy
   await expect(page.locator('#app').getByText('Choose file', { exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
 });
+
+// The other version under test (src/tools/redact/lib/fileButtons.ts). Only a real page opens a picker, and reloads.
+test('Next file opens the picker at once, and Erase file erases at once what has no work on it', async ({ page }) => {
+  await page.goto('/redact/?buttons=open_erase');
+  await waitForIsland(page);
+  const pdf = async (name) => ({ name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name) });
+  await page.locator('#app input[type="file"]').first().setInputFiles(await pdf('first.pdf'));
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Next file' }).click();
+  await (await picker).setFiles(await pdf('second.pdf'));
+  const recent = () => page.evaluate(() => JSON.stringify(localStorage));
+  await expect.poll(recent).toContain('second');
+  expect(await recent()).toContain('first');
+
+  await page.getByRole('button', { name: 'Erase file' }).click();
+  await expect(page.locator('[data-did-you-know="clear"]')).toContainText('Erased from Redact');
+  expect(await recent()).not.toContain('second');
+  expect(await recent()).toContain('first');
+});

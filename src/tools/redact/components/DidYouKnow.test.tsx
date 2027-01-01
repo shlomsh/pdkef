@@ -103,21 +103,29 @@ describe('the "Did you know?" card', () => {
 
   it('comes on the empty page after Clear, on a phone too, once, and asks only once in 14 days', () => {
     setScreen({ pointer: 'coarse', hover: 'none' });
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     page(null);
     expect(card()!.textContent).toContain('Cleared from Redact');
     expect(card()!.textContent).toContain('love to hear from you');
     act(() => render(null, container));
     page(null);
     expect(card()).toBeNull();
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     act(() => render(null, container));
     page(null);
     expect(card()!.textContent).not.toContain('love to hear from you');
   });
 
+  it('after Erase file it says so, and the practice letter is not asked about', () => {
+    noteCleared({ practice: true, erased: true });
+    page(null);
+    expect(card()!.textContent).toContain('Erased from Redact');
+    expect(card()!.textContent).not.toContain('love to hear from you');
+    expect(did).toEqual([{ action: 'see_did_you_know', after: 'clear', asks: false }]);
+  });
+
   it('goes when the next file is opened', () => {
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     page(null);
     page(mine);
     expect(card()).toBeNull();
@@ -130,7 +138,7 @@ describe('the "Did you know?" card', () => {
   const answers = () => did.slice(1);
 
   it('sends as many answers as were chosen, with the words beside them, and nothing before Send', async () => {
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     page(null);
     for (const name of ["Unclear if it's private", 'Not easy enough', 'Not the look I wanted', "Not easy enough"]) tap(name);
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.placeholder).toBe('How should it look?');
@@ -147,7 +155,7 @@ describe('the "Did you know?" card', () => {
   });
 
   it('takes an answer alone or words alone, and not nothing', async () => {
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     page(null);
     const send = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(send().disabled).toBe(true);
@@ -162,7 +170,7 @@ describe('the "Did you know?" card', () => {
   });
 
   it('says that the X was tapped', () => {
-    noteCleared(false);
+    noteCleared({ practice: false, erased: false });
     page(null);
     tap('Close');
     expect(card()).toBeNull();

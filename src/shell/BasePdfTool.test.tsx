@@ -3,6 +3,7 @@ import { hydrate, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import BasePdfTool from './BasePdfTool.tsx';
+import { useToolShell } from './ToolShell.tsx';
 // Assert state classes on purpose (Dropzone's is-dragover, ToolShell's icon-loaded); the tool card, drop overlay, identity, meta and note have no role, label or text, so they are found by class.
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -376,6 +377,21 @@ describe('BasePdfTool', () => {
   // moves to recents, it doesn't close), it just catches an unintended click,
   // so it asks every time regardless of hasWork. `hasWork: true` is passed
   // below anyway to prove it no longer has any effect on whether this opens.
+  it('opens the picker at once for a button that said what it does, and the file picked there is not asked about', () => {
+    const onFilesAdded = vi.fn();
+    const Next = () => { const { requestReplace } = useToolShell(); return <button data-next onClick={() => requestReplace(true)} />; };
+    mount({ hasFiles: true, onFilesAdded, multiple: false, fileLabel: 'contract.pdf', children: <Next /> });
+    const input = container.querySelector('input[type="file"]');
+    const openedPicker = vi.spyOn(input, 'click');
+    act(() => container.querySelector('[data-next]').click());
+    expect(openedPicker).toHaveBeenCalledTimes(1);
+    expect(dialogNamed(container, 'confirm-replace-title').open).toBe(false);
+    const next = new File(['%PDF'], 'next.pdf', { type: 'application/pdf' });
+    act(() => setInputFiles(input, [next]));
+    expect(onFilesAdded).toHaveBeenCalledWith([next]);
+    expect(dialogNamed(container, 'confirm-replace-title').open).toBe(false);
+  });
+
   it('asks BEFORE opening the picker when Replace is pressed, whether or not there is work to lose', () => {
     const onFilesAddedSpy = vi.fn();
     mount({

@@ -5,6 +5,7 @@ import {
   canRedo,
   finishPhaseOf,
   initialRedactState,
+  hasUnsavedWork,
   isDirty,
   isFullscreenActive,
   redactReducer,
@@ -568,6 +569,15 @@ describe('selectors', () => {
     expect(brushKindOf(run(fresh(), brushMode, { type: 'TOOL_ARMED', tool: 'whiteout', locked: false }))).toBe('whiteout');
     expect(brushKindOf(run(fresh(), brushMode, { type: 'TOOL_ARMED', tool: 'blackout', locked: false }))).toBeNull();
     expect(brushKindOf(run(fresh(), brushMode))).toBeNull();
+  });
+
+  it('hasUnsavedWork is work no copy has: none without marks, none once saved, and again after an edit', () => {
+    const marked = run(load(fresh(), { restored: true, elements: [box('a')] }), { type: 'FILE_LOADED' });
+    expect(hasUnsavedWork(load(fresh()))).toBe(false);
+    expect(hasUnsavedWork(marked)).toBe(true);
+    const saved = run(marked, { type: 'EXPORT_STARTED', announcement: '' }, { type: 'EXPORT_MADE', copy: { blob: new Blob(), name: 'a.pdf' } }, { type: 'EXPORT_DELIVERED', announcement: '' });
+    expect(hasUnsavedWork(saved)).toBe(false);
+    expect(hasUnsavedWork(run(saved, { type: 'EXPORT_OUTDATED', announcement: '' }))).toBe(true);
   });
 
   it('restoredNoteVisible holds until the first edit', () => {

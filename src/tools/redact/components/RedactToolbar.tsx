@@ -8,7 +8,7 @@ import ArmHint from '#editor-ui/ArmHint.tsx';
 import useBrushRowFade from '../hooks/useBrushRowFade.ts';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
-import ToolShell, { FILE_ACTIONS, useToolShell } from '#shell/ToolShell.tsx';
+import ToolShell from '#shell/ToolShell.tsx';
 import { useArmTool, useAutoArmHint } from '#editor-ui/hooks/toolArming.js';
 import useDeletePress from '../hooks/useDeletePress.ts';
 import { WhiteoutIcon, EraserIcon, BlurToolIcon, BlackoutToolIcon } from '#editor-ui/toolIcons.tsx';
@@ -20,11 +20,11 @@ import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import { placesLeftBadge } from '../lib/placesNote.ts';
-import ClearButton from './ClearButton.tsx';
+import FileButtons, { type FileButtonsProps } from './FileButtons.tsx';
 import BrushToolMenu from './BrushToolMenu.tsx';
 import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
-import { useRedactEditorMessages, useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 // What each tool is called in front of a user and what it is waiting for -
@@ -62,8 +62,8 @@ interface RedactToolbarProps {
     removeSelected?: () => void;
   };
   announce: (msg: string) => void;
-  /** Asks whether to take the open file out of this browser. */
-  onClear: () => void;
+  /** Another file, and this one gone. */
+  fileButtons: FileButtonsProps;
   fullscreen: { active: boolean; toggle: () => void };
   output: {
     download: () => void;
@@ -160,7 +160,7 @@ function TipWithVideo({ tip, video }: { tip: string; video: OfferedVideo }) {
 export default function RedactToolbar({
   tool,
   announce: setAnnouncement,
-  onClear,
+  fileButtons,
   fullscreen,
   output,
   history,
@@ -173,7 +173,7 @@ export default function RedactToolbar({
   slots = {},
   peek = {},
 }: RedactToolbarProps) {
-  const [t, editorText, shellText] = [useRedactMessages(), useRedactEditorMessages(), useRedactShellMessages()];
+  const [t, editorText] = [useRedactMessages(), useRedactEditorMessages()];
   const { toolCopy: TOOL_COPY, brushCopy: BRUSH_COPY } = t; // brush copy: RED-32, no keep-on switch (RED-42)
   const { active: activeStyle, locked: toolLocked, set: setTool, brushMode = false } = tool;
   const { active: isFullscreen, toggle: toggleFullscreen } = fullscreen;
@@ -191,7 +191,6 @@ export default function RedactToolbar({
   const { message: statusMessage, welcomeTip: showWelcomeTip = true, restoredNote = false, video } = status;
   const { open: findOpen = false, toggle: onToggleFind, bar: findBar = null } = find;
   const { brushControls, doneStrip = null, stripFirst = false } = slots, { active: peeking = false, onChange: onPeekChange } = peek;
-  const { requestReplace } = useToolShell();
   const words = picture ? t.picture : t;
   // One-shot arming, double-click to lock - the same gesture the Sign toolbar
   // uses, from the same module. This tool used to have no such model at all:
@@ -336,19 +335,7 @@ export default function RedactToolbar({
             once left a phone unable to redo at all - keep them as two. */}
         <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart labels={{ undoTitle: editorText.undoButton, undoButton: editorText.undoButton, redoTitle: editorText.redoButton, redoButton: editorText.redoButton }} />
 
-        <button
-          type="button"
-          className={styles.button} data-replace data-group-start
-          onClick={requestReplace}
-          title={shellText.replaceTitle}
-          aria-label={shellText.replaceLabel}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d={FILE_ACTIONS.replace.icon} />
-          </svg>
-          <span className={styles.label}>{shellText.replaceShort}</span>
-        </button>
-        <ClearButton onClick={onClear} disabled={exporting} />
+        <FileButtons {...fileButtons} disabled={exporting} />
 
         <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} label={editorText.viewFullscreen} exitLabel={editorText.viewExitFullscreen} />
 

@@ -9,6 +9,8 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
+import useFileButtons from './hooks/useFileButtons.ts';
+import { sendTogether } from '#lib/telemetry/analyticsSink.ts';
 import DidYouKnow from './components/DidYouKnow.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import ReviewWindow from '#shell/ReviewWindow.tsx';
@@ -71,6 +73,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   const { state, dispatch, log } = useRedactState();
   const { announcement, isPseudoFullscreen } = state.view;
   const { file, numPages, pdfDocument, status } = state.document;
+  const version = useFileButtons(status === 'editing' ? file : null, (did) => dispatch({ type: 'NOTED', did }));
   const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
   const saving = isSaving(state.save);
   useHoldUpdate(saving);
@@ -146,7 +149,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
-            getFileBytes={() => fileBytesRef.current}
+            leaving={{ version, getFileBytes: () => fileBytesRef.current, sendNow: () => sendTogether(log.flush) }}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />

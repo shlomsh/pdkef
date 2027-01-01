@@ -270,6 +270,11 @@ export function isDirty(state: RedactState): boolean {
   return state.edits.documentRevision !== state.edits.draftBaselineRevision;
 }
 
+/** Work that no copy has: made here or brought back, and not taken since its last change. */
+export function hasUnsavedWork({ edits, save }: RedactState): boolean {
+  return save.at !== 'saved' && (edits.elements.length > 0 || Object.keys(edits.details).length > 0);
+}
+
 /** The quiet "your work is back" note, until the first edit. */
 export function restoredNoteVisible(state: RedactState): boolean {
   return state.document.restoredWithWork && !isDirty(state);
