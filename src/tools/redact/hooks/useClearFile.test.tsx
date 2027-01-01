@@ -134,11 +134,19 @@ describe('which two a browser has', () => {
     expect([...'0123456789abcdef'].map(buttonsOf).filter((version) => version === 'open_erase')).toHaveLength(8);
   });
 
+  it('can be asked for by address, and is then not counted', async () => {
+    for (const version of ['open_erase', 'replace_clear'] as const) {
+      history.replaceState({}, '', `?buttons=${version}`);
+      expect(await fileButtons()).toEqual({ version, counted: false });
+    }
+    history.replaceState({}, '', location.pathname);
+  });
+
   it('follows the id that events go under, and is said once for each file', async () => {
-    const version = await fileButtons();
+    const { version } = await fileButtons();
     expect(version).toBe(buttonsOf(await browserId()));
     await forgetDocuments();
-    expect(await fileButtons()).toBe(version);
+    expect(await fileButtons()).toEqual({ version, counted: true });
     function Page({ file }: { file: File | null }) {
       useFileButtons(file, (action) => did.push(action));
       return null;

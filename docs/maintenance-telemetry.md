@@ -95,7 +95,7 @@ On iPhones and iPads it also carries `ios_version`, as text with one point, `18.
 | `get_file` | `to`: the file was downloaded, shared through the sheet, given to Save to Drive or handed to the next tool |
 | `no_file` | `why`: `check`, `closed`, `error`, `unreadable` or `edited` |
 | `hide_page`, `show_page` | |
-| `see_file_buttons` | `buttons`: which two buttons about the whole file this browser has, once for each file that opens in a page load. `replace_clear` is Replace and Clear, `open_erase` is Next file and Erase file. Half the browsers get each, read from the first digit of the browser's id, so a browser keeps its own (`src/tools/redact/lib/fileButtons.ts`) |
+| `see_file_buttons` | `buttons`: which two buttons about the whole file this browser has, once for each file that opens in a page load. `replace_clear` is Replace and Clear, `open_erase` is Next file and Erase file. Half the browsers get each, read from the first digit of the browser's id, so a browser keeps its own (`src/tools/redact/lib/fileButtons.ts`). Not sent when `?buttons=` in the address asked for one, so a page without it is not part of the test |
 | `press_replace`, `press_clear` | with `replace_clear`: each asks first |
 | `press_open_another`, `press_erase` | with `open_erase`: the first opens the picker at once, the second erases at once, or asks when the file has work that was not downloaded, shared or sent to the next tool since its last change, or since the page opened (Save to Drive does not count: the sign-in there can still be closed). The first asks too when the browser could not keep the file |
 | `cancel_clear` | the question after `press_clear` or `press_erase` was closed |

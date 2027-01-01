@@ -6,16 +6,23 @@
  * keep one version and delete this file.
  */
 import { browserId } from '#lib/telemetry/browserTrail.ts';
-import { isTestTraffic } from '#lib/telemetry/testTraffic.ts';
 
 export type FileButtons = 'replace_clear' | 'open_erase';
 
 /** The id is a hash, so its first digit is even as often as odd. Pure. @testSeam */
 export const buttonsOf = (browser: string): FileButtons => (parseInt(browser[0], 16) % 2 ? 'open_erase' : 'replace_clear');
 
-/** This browser's version. Our own tooling, which is never counted, gets today's buttons, or the new ones with `?buttons=open_erase`. */
-export async function fileButtons(): Promise<FileButtons> {
-  if (isTestTraffic()) return new URLSearchParams(location.search).get('buttons') === 'open_erase' ? 'open_erase' : 'replace_clear';
-  // expected: a browser that cannot make the id is not counted either, and keeps today's buttons
-  return browserId().then(buttonsOf, () => 'replace_clear' as const);
+/** `counted`: the person got it by chance, so they are part of the test. */
+interface Given { version: FileButtons; counted: boolean }
+
+/**
+ * This browser's version. `?buttons=open_erase` or `?buttons=replace_clear` shows one on purpose, to try it, and is not counted.
+ * Neither are automated browsers, nor one that cannot make the id: both keep today's buttons.
+ */
+export async function fileButtons(): Promise<Given> {
+  const asked = new URLSearchParams(location.search).get('buttons');
+  if (asked === 'open_erase' || asked === 'replace_clear') return { version: asked, counted: false };
+  const todays: Given = { version: 'replace_clear', counted: false };
+  // expected: plain http has no Web Crypto to make the id with
+  return navigator.webdriver ? todays : browserId().then((id) => ({ version: buttonsOf(id), counted: true }), () => todays);
 }
