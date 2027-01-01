@@ -49,7 +49,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const { onKept, onRead, onVisibility } = useDocumentTrail(state, log.know);
   // Before the session below, which takes away the marks that say a file is on its way.
   usePageActions(!!file);
-  const version = useFileButtons(state.document.status === 'editing' ? file : null, (did) => dispatch({ type: 'NOTED', did }));
+  useFileButtons(state.document.status === 'editing' ? file : null, (did) => dispatch({ type: 'NOTED', did }));
   useLeftReport(state, () => {
     onVisibility();
     if (file) log.note(file, { action: document.visibilityState === 'hidden' ? 'hide_page' : 'show_page' }, state.edits.elements.length);
@@ -108,5 +108,5 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       isElement: isRedactElement,
     },
   });
-  return { ...session, onRead, version };
+  return { ...session, onRead };
 }

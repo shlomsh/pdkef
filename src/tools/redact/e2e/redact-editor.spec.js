@@ -329,7 +329,7 @@ test.describe('Redact editor browser guardrails', () => {
   // unchanged - a confirmation raised from inside real full screen has to paint
   // in the top layer, and the first Escape must close it without also dropping
   // out of full screen.
-  test('keeps the replace confirmation visible in real full screen', async ({ page }) => {
+  test('keeps the erase confirmation visible in real full screen', async ({ page }) => {
     await openRedactTool(page);
     await drawRedaction(page, 'Blackout', { x: 0.18, y: 0.28 }, { x: 0.38, y: 0.34 });
 
@@ -338,11 +338,11 @@ test.describe('Redact editor browser guardrails', () => {
     await page.getByRole('button', { name: 'Full screen', exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('aria-busy') === 'false')).toBe(true);
 
-    await page.getByRole('button', { name: 'Replace file', exact: true }).click();
+    await page.getByRole('button', { name: 'Erase file', exact: true }).click();
 
-    const confirmation = page.getByRole('dialog', { name: 'Open a different file?' });
+    const confirmation = page.getByRole('dialog', { name: 'Erase this file?' });
     await expect(confirmation).toBeVisible();
-    await expect(confirmation).toContainText('stays in your recent files');
+    await expect(confirmation).toContainText('Download it first');
 
     // The first Escape closes the top-layer dialog; it must not also exit full screen.
     await page.keyboard.press('Escape');
@@ -777,10 +777,8 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     await page.locator('[class*="delete-candidate"][title*="BBBB 222"]').click();
     await expect.poll(async () => (await canvasRegionStats(pageCard, firstRunRatioA)).dark).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: 'Replace file', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Open a different file?' })).toBeVisible();
     const fileChooserPromise = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Choose a file', exact: true }).click();
+    await page.getByRole('button', { name: 'Next file', exact: true }).click();
     const fileChooser = await fileChooserPromise;
     await fileChooser.setFiles({ name: 'delete-fileB.pdf', mimeType: 'application/pdf', buffer: fileB });
     await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();

@@ -55,7 +55,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   `:nth-child(N of :not(.desktop-download):not([role="radiogroup"]))`: Sign counts **twelve** with Share
   and **eleven** without (SIGN-49: Highlight, Comment and the three shapes live in the More menu, and
   Feedback is not a Sign control, so nothing on Sign carries `data-optional-control` and nothing stands
-  down). Redact has Clear besides: twelve, and thirteen with Share, which below 920px stand 6 over 7
+  down). Redact has Erase file besides: twelve, and thirteen with Share, which below 920px stand 6 over 7
   (`RedactToolbar.module.css`). No
   stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every

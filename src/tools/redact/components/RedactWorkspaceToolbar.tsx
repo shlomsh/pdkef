@@ -43,7 +43,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   left?: PlacesLeft | null;
   video?: OfferedVideo;
   /** Another file, or this one gone (`useClearFile`). */
-  leaving: Pick<Parameters<typeof useClearFile>[0], 'version' | 'getFileBytes' | 'sendNow'>;
+  leaving: Pick<Parameters<typeof useClearFile>[0], 'getFileBytes' | 'sendNow'>;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
