@@ -12,8 +12,8 @@
 /** @testSeam */
 export const FIRST_SCREENS = ['letter', 'device'] as const;
 
-/** Whether people are being split. Until then only the address above shows `device`. */
-const RUNNING = false;
+/** Whether people are being split. When off, only the address above shows `device`. */
+const RUNNING = true;
 
 /** Ships as an inline script, so nothing it uses may live outside it. @testSeam */
 export function pickFirstScreen(win: Window, screens: readonly string[], running: boolean): void {
