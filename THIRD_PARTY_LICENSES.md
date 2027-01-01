@@ -35,7 +35,7 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 | [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons#readme) | 1.6.20 | MIT |
 | [culori](git@github.com:Evercoder/culori) | 4.0.2 | MIT |
 | [dfa](https://github.com/devongovett/dfa#readme) | 2.0.0 | MIT |
-| [fflate](https://101arrowz.github.io/fflate) | 0.8.3 | MIT |
+| [fflate](https://101arrowz.github.io/fflate) | 0.8.4 | MIT |
 | [fontkit](https://github.com/foliojs/fontkit) | 3.0.0 | MIT |
 | [hachure-fill](https://github.com/pshihn/hachure-fill#readme) | 0.5.2 | MIT |
 | [html-entities](https://github.com/mdevils/html-entities) | 2.6.0 | MIT |
@@ -716,7 +716,7 @@ Devon Govett <devongovett@gmail.com>
 
 The published package metadata declares `MIT`. Its upstream license notice is <https://github.com/foliojs/dfa>.
 
-### fflate (0.8.3) - MIT
+### fflate (0.8.4) - MIT
 
 Arjun Barrett <arjunbarrett@gmail.com>
 

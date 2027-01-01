@@ -98,7 +98,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "fflate",
-    "version": "0.8.3",
+    "version": "0.8.4",
     "license": "MIT",
     "url": "https://101arrowz.github.io/fflate"
   },
