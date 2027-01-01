@@ -346,9 +346,9 @@ function BasePdfTool({
   // question name the incoming file, but it made the user walk through the OS
   // picker to find out that the swap was going to cost them their work - the
   // warning arrived after the only step they might have wanted to skip.
-  const requestReplace = useCallback(() => {
-    agreedRef.current = false;
-    if (costsSomething) setConfirmPickerOpen(true);
+  const requestReplace = useCallback((atOnce?: unknown) => {
+    agreedRef.current = atOnce === true;
+    if (costsSomething && atOnce !== true) setConfirmPickerOpen(true);
     else openPicker();
   }, [costsSomething]);
 

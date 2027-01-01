@@ -24,8 +24,8 @@ export interface ActionLog {
   noteWithoutFile(action: PlainAction): Promise<void>;
   /** The ids of an open file are made, some time after it opened: what waited for them can go. */
   know(file: File, ids: TrailIds): void;
-  /** Hands over all that can go; call it inside `sendTogether`. */
-  flush(): void;
+  /** Hands over all that can go; call it inside `sendTogether`. `last`: the page is about to go, so offline too, to the list kept on the device. */
+  flush(last?: boolean): void;
 }
 
 export function createActionLog(): ActionLog {
@@ -83,6 +83,6 @@ export function createActionLog(): ActionLog {
       ids.set(file, made);
       if (canGo()) soon();
     },
-    flush: () => { if (!offline()) send(MAX_TOGETHER); },
+    flush: (last = false) => { if (last || !offline()) send(MAX_TOGETHER); },
   };
 }

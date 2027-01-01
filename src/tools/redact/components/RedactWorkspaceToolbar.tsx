@@ -2,7 +2,7 @@ import DriveSaveMenu from '#shell/DriveSaveMenu.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { ComponentChildren } from 'preact';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { canRedo as canRedoOf, restoredNoteVisible, type RedactAction, type RedactState } from '../state/redactState.ts';
+import { canRedo as canRedoOf, hasUnsavedWork, restoredNoteVisible, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { finishStatusText, isBusy } from '../lib/finishState.ts';
 import { isSaving } from '../lib/saveStep.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
@@ -24,7 +24,7 @@ import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null, video, getFileBytes }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null, video, leaving }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -42,7 +42,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   /** PDK-186: places with the same words still undecided (usePlacesLeft). */
   left?: PlacesLeft | null;
   video?: OfferedVideo;
-  getFileBytes: () => unknown;
+  /** Another file, or this one gone (`useClearFile`). */
+  leaving: Pick<Parameters<typeof useClearFile>[0], 'version' | 'getFileBytes' | 'sendNow'>;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
@@ -52,7 +53,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   const saving = { progress: exp.progress, fileName: facts.fileName };
   const { find, redactMatches } = findKit;
 
-  const clearing = useClearFile({ file: state.document.file, getFileBytes, onDone: (did) => dispatch({ type: 'NOTED', did }) });
+  const clearing = useClearFile({ ...leaving, file: state.document.file, unsaved: hasUnsavedWork(state), onDone: (did) => dispatch({ type: 'NOTED', did }) });
 
   return (
     <>
@@ -60,7 +61,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
     <RedactToolbar
       tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null, removeSelected: editing.removeSelected }}
       announce={setAnnouncement}
-      onClear={clearing.ask}
+      fileButtons={clearing.buttons}
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{
         download: first({ action: 'download', at: 'toolbar' }, finish.handleToolbarDownload),

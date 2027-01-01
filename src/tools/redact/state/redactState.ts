@@ -83,6 +83,8 @@ export interface RedactState {
     documentRevision: number;
     /** The revision a load or restore captured; draft saving is dirty past it. */
     draftBaselineRevision: number;
+    /** The `documentRevision` a copy was last taken at; null when none was, since the file opened. */
+    takenRevision: number | null;
     undoAction: RedactUndoChip | null;
     /** RED-59: the person's edits to the file's details, by detail id. Rides in the draft's `extra.details`. */
     details: DetailEdits;
@@ -150,6 +152,7 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       history: { past: [], future: [] },
       documentRevision: 0,
       draftBaselineRevision: 0,
+      takenRevision: null,
       undoAction: null,
       details: {},
     },
@@ -270,6 +273,12 @@ export function isDirty(state: RedactState): boolean {
   return state.edits.documentRevision !== state.edits.draftBaselineRevision;
 }
 
+/** Work that no copy has: made here or brought back, and not taken since its last change. A copy only made, as for a share, is not taken. */
+export function hasUnsavedWork({ edits }: RedactState): boolean {
+  return edits.takenRevision !== edits.documentRevision
+    && (edits.elements.length > 0 || Object.keys(edits.details).length > 0 || removedPlaces(edits.history.past).length > 0);
+}
+
 /** The quiet "your work is back" note, until the first edit. */
 export function restoredNoteVisible(state: RedactState): boolean {
   return state.document.restoredWithWork && !isDirty(state);
@@ -377,6 +386,7 @@ function editsForNewFile(
     details: action.details ?? {},
     undoAction: null,
     draftBaselineRevision: edits.documentRevision,
+    takenRevision: null,
   };
 }
 
@@ -450,7 +460,8 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
     case 'DRAW_ENDED':
       return state.tool.drawingState === null ? state : withTool(state, { drawingState: null });
     case 'NOTED':
-      return state;
+      // Save to Drive has the copy before the person has signed in there, so it may still go nowhere.
+      return action.did.action === 'get_file' && action.did.to !== 'drive' ? withEdits(state, { takenRevision: state.edits.documentRevision }) : state;
   }
 }
 

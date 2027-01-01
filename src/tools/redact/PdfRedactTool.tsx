@@ -9,6 +9,7 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
+import { sendTogether } from '#lib/telemetry/analyticsSink.ts';
 import DidYouKnow from './components/DidYouKnow.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import ReviewWindow from '#shell/ReviewWindow.tsx';
@@ -82,7 +83,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, pageLimit: pages.pageLimit, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry, onRead, version } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell, log,
   });
@@ -146,7 +147,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
-            getFileBytes={() => fileBytesRef.current}
+            leaving={{ version, getFileBytes: () => fileBytesRef.current, sendNow: () => sendTogether(() => log.flush(true)) }}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />

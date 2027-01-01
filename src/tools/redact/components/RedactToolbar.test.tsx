@@ -7,6 +7,7 @@ import useRedactArming from '../hooks/useRedactArming.ts';
 import useRedactUndo from '../hooks/useRedactUndo.ts';
 import { canRedo, redactReducer, type EditCommit, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
+import type { FileButtons } from '../lib/fileButtons.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { captureAddedElement, createActionEntry } from '#editor/model/actionHistory.ts';
 import { FILE_ACTIONS } from '#shell/ToolShell.tsx';
@@ -22,7 +23,9 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ onClear = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+  function mount({ version = 'replace_clear', onReplace = () => {}, onClear = () => {}, left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    version?: FileButtons;
+    onReplace?: () => void;
     onClear?: () => void;
     left?: { count: number; ids: string[]; show: () => void } | null;
     picturesOnly?: boolean;
@@ -43,7 +46,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
-          onClear={onClear}
+          fileButtons={{ version, onReplace, onClear }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true, left }}
@@ -131,7 +134,7 @@ describe('RedactToolbar returning-work status', () => {
       render(
         <RedactToolbar
           tool={{ active: 'blackout', locked: false, set: vi.fn() }}
-          onClear={() => {}}
+          fileButtons={{ version: 'replace_clear', onReplace: () => {}, onClear: () => {} }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
           output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn() }}
@@ -212,6 +215,17 @@ describe('RedactToolbar returning-work status', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it('the other version under test has Next file and Erase file in the same two places', () => {
+    const [onReplace, onClear] = [vi.fn(), vi.fn()];
+    mount({ version: 'open_erase', onReplace, onClear });
+    const names = Array.from(container.querySelectorAll('[data-editor-toolbar] > button')).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    const from = names.indexOf('Undo');
+    expect(names.slice(from, from + 5)).toEqual(['Undo', 'Redo', 'Next file', 'Erase file', 'Full screen']);
+    act(() => container.querySelector<HTMLButtonElement>('[data-clear-file]')!.click());
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onReplace).not.toHaveBeenCalled();
+  });
+
   it('RED-73: Find open and Peek held never wear the armed class', () => {
     mount({ findOpen: true, peeking: true });
     const find = container.querySelector<HTMLElement>('[data-redact-find-toggle]')!;
@@ -263,7 +277,7 @@ describe('RedactToolbar over the real arming, undo and reducer', () => {
     return (
       <RedactToolbar
         tool={{ active: state.tool.activeStyle, locked: state.tool.toolLocked, set: arming.setTool }}
-        onClear={() => {}}
+        fileButtons={{ version: 'replace_clear', onReplace: () => {}, onClear: () => {} }}
         announce={(message) => dispatch({ type: 'ANNOUNCED', message })}
         fullscreen={{ active: false, toggle: () => {} }}
         output={{ download: () => {}, prepareShare: () => {}, share: () => {} }}
