@@ -9,13 +9,14 @@
  * secret too (`forgetDocuments`), so nobody can match what was sent to that file again; the browser's own id is then kept as it
  * was, so it stays the same one.
  *
- * Never sent: the fingerprint, the secret, a file name, a word, a page or a place. Redact says more of a
+ * Never sent: the fingerprint, the secret, a file name, a word, which page of a document, or a place. Redact says more of a
  * document, under the same secret, in events of its own (its documentTrail.ts).
  */
 import { sendToSink } from './analyticsSink.ts';
 import { firstScreen } from './firstScreen.ts';
 import { pageSettled } from './pagePerformance.ts';
 import { ANALYTICS_TOOLS, FILE_SOURCES, type AnalyticsTool, type FileSource } from './usageEventSchema.ts';
+import { visitSource } from './visitSource.ts';
 
 const KEY = 'pdkef:trail';
 const DAY_MS = 864e5;
@@ -100,13 +101,13 @@ async function endsOf(file: Blob): Promise<string> {
 const send = (id: string, properties: Record<string, unknown>) => sendToSink({ name: 'tool_visitor', properties: { ...properties, $geoip_disable: true } }, undefined, id);
 
 /**
- * This browser opened a tool. The home page says nothing here: what it shares with the tools loads on every page with an
+ * This browser opened a tool, and how its visit began. The home page says nothing here: what it shares with the tools loads on every page with an
  * island (`ui` in astro.config.mjs), which has no room for this file. Goes out once the page has settled; never throws.
  */
 export async function reportBrowserSeen(tool: AnalyticsTool): Promise<void> {
   try {
     await pageSettled();
-    send(await browserId(), { tool, stage: 'viewed', ...firstScreen() });
+    send(await browserId(), { tool, stage: 'viewed', ...firstScreen(), ...visitSource() });
   } catch {
     // expected: a browser that cannot make the id is not counted
   }

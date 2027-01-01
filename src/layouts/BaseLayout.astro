@@ -107,8 +107,10 @@ Astro.csp?.insertScriptHash(cspSha256(translatedCopyScript));
       import { inject } from '@vercel/analytics';
       import { sanitizeAnalyticsEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
       import { isTestTraffic } from '#lib/telemetry/testTraffic.ts';
+      import { noteVisitStart } from '#lib/telemetry/visitStart.ts';
       import { reportPageView } from '../site-lib/pageView.ts';
       if (import.meta.env.PROD) {
+        noteVisitStart(); // not at 'load': someone may have moved on by then
         // Page views are aggregate maintenance signals, not a license to send
         // query strings (which can contain document names or other user data).
         // The shared boundary also makes the provider replaceable without

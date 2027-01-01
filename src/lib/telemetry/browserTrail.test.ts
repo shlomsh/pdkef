@@ -15,6 +15,7 @@ const nextPage = () => resetBrowserTrailForTests();
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   resetBrowserTrailForTests();
   resetSinkForTests();
   recorder = installBeaconRecorder();
@@ -41,10 +42,11 @@ describe('a browser that comes by', () => {
     expect(other.distinct_id).not.toBe(split.distinct_id);
   });
 
-  it('sends the page, the device class and the system, and nothing else', async () => {
+  it('sends the page, the device class, the system and how the visit began, and nothing else', async () => {
     await reportBrowserSeen('sign');
     expect((await sent())[0].properties).toEqual({
       tool: 'sign', stage: 'viewed', device: expect.any(String), os: expect.any(String), $geoip_disable: true,
+      came_from: 'direct', first_page: '/', language: 'en',
       $process_person_profile: false, $current_url: expect.any(String), $pathname: expect.any(String),
     });
   });
