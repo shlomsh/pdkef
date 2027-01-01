@@ -1,0 +1,18 @@
+---
+// PDkef's five stars, filled to the average and as wide as their box. What they say is the caller's to put in words.
+interface Props { average: number }
+const { average } = Astro.props;
+const STAR = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
+const row = [0, 1, 2, 3, 4].map((s) => ({ d: STAR, transform: `translate(${s * 24} 0)` }));
+---
+<svg viewBox="0 0 120 24" aria-hidden="true">
+  <g class="empty">{row.map((star) => <path {...star} />)}</g>
+  <svg width={(average / 5) * 120} height="24"><g class="full">{row.map((star) => <path {...star} />)}</g></svg>
+</svg>
+
+<style>
+  svg { display: block; }
+  g { stroke: var(--color-clay); stroke-width: 1.2; stroke-linejoin: round; }
+  .empty { fill: none; }
+  .full { fill: var(--color-comment-anchor); }
+</style>

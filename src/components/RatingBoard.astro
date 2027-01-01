@@ -2,6 +2,7 @@
 // SEO-58: PDkef's rating as a board, on the home page and every tool page. The stars are baked in at build time; beside them
 // pin up approved notes and recent votes, which mostly carry no words. They go sideways, a column at a time while someone looks (PDK-223).
 import PinnedNotes from '../site-lib/PinnedNotes.tsx';
+import RatingStars from './RatingStars.astro';
 import { ratingText } from '../site-lib/ratingAggregate';
 import { notesFromEnv } from '../site-lib/notesAtBuild';
 import { notesOnBoards, notesToShow } from '../site-lib/pinnedNote';
@@ -22,8 +23,6 @@ const notes = notesToShow(allNotes, tool);
 // MEM-42: the sprite is made from every board's notes, not from this board's pick, so every board names the
 // one file the build writes (src/pages/flags/[sprite].svg.ts) and a browser fetches it once.
 const sprite = flagSpriteFor(notesOnBoards(allNotes));
-const STAR = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
-const FIVE = [0, 1, 2, 3, 4];
 ---
 <section class:list={['board', { card, 'card-reveal': card }]} aria-labelledby="rating-board-heading">
   <div class="panel">
@@ -33,11 +32,7 @@ const FIVE = [0, 1, 2, 3, 4];
       <div data-rating>
         <div class="row">
           <span class="average">{rating.average}</span>
-          <svg class="stars" viewBox="0 0 120 24" role="img" aria-label={`${rating.average} / 5`}>
-            <defs><clipPath id="rating-board-fill"><rect width={(rating.average / 5) * 120} height="24" /></clipPath></defs>
-            <g class="empty">{FIVE.map((s) => <path d={STAR} transform={`translate(${s * 24} 0)`} />)}</g>
-            <g class="full" clip-path="url(#rating-board-fill)">{FIVE.map((s) => <path d={STAR} transform={`translate(${s * 24} 0)`} />)}</g>
-          </svg>
+          <span class="stars" role="img" aria-label={`${rating.average} / 5`}><RatingStars average={rating.average} /></span>
         </div>
         <p class="count">{ratingText(messages.ratingBoardCount, rating)}</p>
       </div>
@@ -60,8 +55,6 @@ const FIVE = [0, 1, 2, 3, 4];
   .panel .row { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
   .panel .average { font-size: 2.5rem; font-weight: 700; line-height: 1; color: var(--color-text); }
   .panel .stars { width: 10.5rem; height: 2.1rem; }
-  .panel .stars .empty { fill: none; stroke: var(--color-clay); stroke-width: 1.2; stroke-linejoin: round; }
-  .panel .stars .full { fill: var(--color-comment-anchor); stroke: var(--color-clay); stroke-width: 1.2; stroke-linejoin: round; }
   .panel .count { margin: 0.75rem 0 0; font-weight: 600; color: var(--color-text); }
   .invite { margin: 1.25rem 0 0; font-size: 0.95rem; color: var(--color-muted); }
 

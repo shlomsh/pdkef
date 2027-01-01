@@ -2,8 +2,12 @@
 // What the `device` first screen says (src/site-lib/firstScreenTest.ts), and the style that turns the page into it: the
 // letter's frame is in LetterPicture.tsx, the links under Choose file are PdfRedactTool's. Not a heading, so the page's
 // outline is the same in both. The page registers the style's CSP hash.
-import { Code, Gift } from 'lucide-preact';
+import { Code } from 'lucide-preact';
+import { appRating } from '../../site-lib/ratingAggregate';
+import RatingStars from '../RatingStars.astro';
 import { deviceFirstScreenStyle } from '../inlineStyles';
+// The same number as the board further down, which the link goes to; a build without the store has neither.
+const rating = await appRating();
 ---
 
 <style is:inline set:html={deviceFirstScreenStyle}></style>
@@ -15,8 +19,13 @@ import { deviceFirstScreenStyle } from '../inlineStyles';
       Never uploaded. Works with Wi-Fi off.
     </li>
     <li><Code size={24} aria-hidden="true" />Our code is public. Your file stays private.</li>
-    <li><Gift size={24} aria-hidden="true" />Free. No ads, no account, no daily limit.</li>
   </ul>
-  {/* No other product is named here: content-and-copy.md, voice principle 1. */}
-  <a href="/ilovepdf-smallpdf-alternative/">See how we compare with the big PDF sites</a>
+  <blockquote>I couldn't find a PDF tool I trusted with my own files, so I built one that never takes them. <cite>Shlomi, maker of PDkef</cite></blockquote>
+  <div data-device-links>
+    {rating && (
+      <a href="#rating-board-heading"><span data-device-stars><RatingStars average={rating.average} /></span>{rating.average} from {rating.count} ratings</a>
+    )}
+    {/* No other product is named here: content-and-copy.md, voice principle 1. */}
+    <a href="/ilovepdf-smallpdf-alternative/">How we compare<span data-device-wide> with the big PDF sites</span></a>
+  </div>
 </div>
