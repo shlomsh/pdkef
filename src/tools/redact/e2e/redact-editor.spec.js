@@ -627,7 +627,7 @@ test.describe('find and redact (RED-02)', () => {
 // redrawn from a one-page PDF with the marked object spliced out
 // (useDeletePreviews.ts), so a deleted object must actually vanish from the
 // rendered canvas, come back on Undo, be gone from the download, and never be
-// left showing a previous file's preview after Replace file.
+// left showing a previous file's preview after Next file.
 test.describe('delete shows the page as it will be saved (RED-13)', () => {
   test.afterEach(async ({ page }) => {
     await assertNoCspViolations(page);
@@ -749,7 +749,7 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     expect(text).not.toContain('SECRET');
   });
 
-  test('after Replace file, a deletion at the same byte offsets draws the new file, not the old one', async ({ page }) => {
+  test('after Next file, a deletion at the same byte offsets draws the new file, not the old one', async ({ page }) => {
     // Same-length strings at the same positions on both files: the two BT/ET
     // runs land at matching byte offsets in each file's own content stream.
     // Replace clears the old file's deletions before the new file opens,
