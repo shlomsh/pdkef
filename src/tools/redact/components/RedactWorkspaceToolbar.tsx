@@ -12,7 +12,7 @@ import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
-import useClearFile from '../hooks/useClearFile.tsx';
+import useDoneWithFile from '../hooks/useDoneWithFile.tsx';
 import type { SaveAskState } from '../hooks/useSaveAsk.ts';
 import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
@@ -24,7 +24,7 @@ import type { OfferedVideo } from '#shell/VideoOffer.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null, video, getFileBytes }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null, video, leave }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -42,7 +42,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   /** PDK-186: places with the same words still undecided (usePlacesLeft). */
   left?: PlacesLeft | null;
   video?: OfferedVideo;
-  getFileBytes: () => unknown;
+  leave: Omit<Parameters<typeof useDoneWithFile>[0], 'file' | 'onDone'>;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
@@ -52,15 +52,15 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   const saving = { progress: exp.progress, fileName: facts.fileName };
   const { find, redactMatches } = findKit;
 
-  const clearing = useClearFile({ file: state.document.file, getFileBytes, onDone: (did) => dispatch({ type: 'NOTED', did }) });
+  const leaving = useDoneWithFile({ file: state.document.file, ...leave, onDone: (did) => dispatch({ type: 'NOTED', did }) });
 
   return (
     <>
-    {clearing.dialog}
+    {leaving.dialog}
     <RedactToolbar
       tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null, removeSelected: editing.removeSelected }}
       announce={setAnnouncement}
-      onClear={clearing.ask}
+      onDoneWithFile={leaving.ask}
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{
         download: first({ action: 'download', at: 'toolbar' }, finish.handleToolbarDownload),

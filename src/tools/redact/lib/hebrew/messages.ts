@@ -26,9 +26,9 @@ export const hebrewRedactMessages: RedactMessages = {
   // \u2060 holds "Wi-Fi" and the letter before it on one line.
   clearing: {
     clearFile: {
-      button: 'ניקוי', title: 'ניקוי הקובץ מהכלי הזה', question: 'לנקות את הקובץ הזה?',
+      button: 'סיימתי', buttonMore: ' עם הקובץ הזה', question: 'סיימתם עם הקובץ הזה?',
       body: '⁨{name}⁩ וכל מה שעשיתם בו יימחקו. עותקים שהורדתם לא ישתנו.',
-      confirm: 'ניקוי', failed: 'זה לא הצליח. נסו שוב.',
+      justClear: 'רק למחוק אותו', another: 'לפתוח קובץ אחר', failed: 'זה לא הצליח. נסו שוב.',
     },
     didYouKnow: {
       undone: {

@@ -1,15 +1,17 @@
 import type { LeaveReason } from '../../components/WhyLeave.tsx';
 
-/** Clear, and the "Did you know?" card. */
+/** "Done with this file", and the "Did you know?" card. */
 export interface ClearingMessages {
   /** Taking the open file out. "From Redact", not "from this browser": Sign and Highlight can keep a copy of their own (Shlomi, 2026-12-31). */
   clearFile: {
     button: string;
-    title: string;
+    /** Follows `button` where the toolbar has room; the two are the button's whole name. */
+    buttonMore: string;
     question: string;
-    /** `{name}` is the file. */
+    /** `{name}` is the file. True of both answers. */
     body: string;
-    confirm: string;
+    justClear: string;
+    another: string;
     failed: string;
   };
   /** The card after everything was undone, or the file was cleared. */
@@ -27,9 +29,9 @@ export interface ClearingMessages {
 
 export const englishClearingMessages: ClearingMessages = {
   clearFile: {
-    button: 'Clear', title: 'Clear this file from Redact', question: 'Clear this file?',
+    button: 'Done', buttonMore: ' with this file', question: 'Done with this file?',
     body: '{name} and your work on it will be gone from Redact. Copies you downloaded are not touched.',
-    confirm: 'Clear', failed: "That didn't work. Please try again.",
+    justClear: 'Just clear it', another: 'Open another file', failed: "That didn't work. Please try again.",
   },
   didYouKnow: {
     undone: {

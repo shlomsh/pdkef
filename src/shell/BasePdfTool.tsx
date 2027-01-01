@@ -200,7 +200,7 @@ function BasePdfTool({
   // Set when the user has already agreed to a replacement and the picker is
   // being opened on the strength of that agreement, so the file coming back is
   // not put through the gate a second time.
-  const agreedRef = useRef(false);
+  const agreedRef = useRef<(() => void) | null>(null);
 
   const oldBrowser = useOldBrowser();
 
@@ -250,8 +250,10 @@ function BasePdfTool({
     const incoming = Array.from(fileList || []);
     if (incoming.length === 0) return;
     // Already agreed to, one step ago, in order to get the picker open at all.
-    if (agreedRef.current) {
-      agreedRef.current = false;
+    const agreed = agreedRef.current;
+    if (agreed) {
+      agreedRef.current = null;
+      agreed();
       handOn(incoming, source);
       return;
     }
@@ -346,9 +348,10 @@ function BasePdfTool({
   // question name the incoming file, but it made the user walk through the OS
   // picker to find out that the swap was going to cost them their work - the
   // warning arrived after the only step they might have wanted to skip.
-  const requestReplace = useCallback(() => {
-    agreedRef.current = false;
-    if (costsSomething) setConfirmPickerOpen(true);
+  const requestReplace = useCallback((agreed?: unknown) => {
+    // A button's own click hands over its event, which agrees to nothing.
+    agreedRef.current = typeof agreed === 'function' ? agreed as () => void : null;
+    if (costsSomething && !agreedRef.current) setConfirmPickerOpen(true);
     else openPicker();
   }, [costsSomething]);
 
@@ -367,7 +370,7 @@ function BasePdfTool({
       return;
     }
     setConfirmPickerOpen(false);
-    agreedRef.current = true;
+    agreedRef.current = () => {};
     openPicker();
   };
 
@@ -442,7 +445,7 @@ function BasePdfTool({
           // Dismissing the OS picker has to retract the agreement that opened
           // it, or it would still be standing next time a file arrived by some
           // other route and that one would skip the question.
-          onCancel={() => { agreedRef.current = false; }}
+          onCancel={() => { agreedRef.current = null; }}
           hidden
         />
       )}

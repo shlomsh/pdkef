@@ -1,4 +1,7 @@
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import { forgetDocuments } from '#lib/telemetry/browserTrail.ts';
+import { replacedKeptLine } from '#editor/workspace/loadPdf.ts';
+import { clearReplacedFile } from '../lib/removeOpenFile.ts';
 import { reportFileSize } from '#lib/telemetry/productAnalytics.ts';
 import { useEditorFileSession } from '#editor-ui/hooks/useEditorFileSession.ts';
 import { getAppStyle, getEditorPreference } from '#editor/workspace/preferenceStore.ts';
@@ -61,6 +64,21 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
 
+  // "Done with this file", then another one: the old file is cleared once the new one is open. Until then it is the only copy of
+  // the person's work, so a new one that cannot open leaves it in recents, as any replaced file.
+  const agreed = useRef<{ file: File; bytes: unknown; marks: number } | null>(null);
+  const leaving = useRef<typeof agreed.current>(null);
+  const [notCleared, setNotCleared] = useState<string | null>(null);
+  const clearLeft = async () => {
+    const left = leaving.current;
+    leaving.current = null;
+    if (!left) return;
+    const did = await clearReplacedFile(left.bytes, session.fileBytesRef.current);
+    if (did === 'failed') return setNotCleared(left.file.name);
+    if (did === 'same') return;
+    log.note(left.file, { action: 'clear_file', then: 'another' }, left.marks);
+  };
+
   const session = useEditorFileSession<RedactElement>({
     tool: 'redact',
     file,
@@ -74,6 +92,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     onNeedsUnlock: setNeedsUnlock,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);
+      setNotCleared(null);
       openingBytes.current = selected.size;
       // A lift from the last file must never show over this one, and a new file starts clean:
       // RED-39: no tool armed, nothing selected, Find closed with its term.
@@ -90,10 +109,11 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
         carried: preset.carried, details: preset.details ?? {}, skipped, brush, activeColor: color, activeBlurStrength: strength,
       });
     },
-    onDocument: (doc, isCurrent) => {
+    onDocument: async (doc, isCurrent) => {
       if (!isCurrent()) return;
       dispatch({ type: 'DOCUMENT_READY', pdfDocument: doc, numPages: doc.numPages });
       reportFileSize('redact', { bytes: openingBytes.current, pages: doc.numPages });
+      await clearLeft();
     },
     onKept,
     draft: {
@@ -106,5 +126,22 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       isElement: isRedactElement,
     },
   });
-  return { ...session, onRead };
+  return {
+    ...session,
+    onRead,
+    handleFilesAdded: async (files: FileList | File[]) => {
+      const left = agreed.current;
+      agreed.current = null;
+      leaving.current = left;
+      // Before the new file is read: its anonymous ids are made from the new secret, here and after a reload.
+      if (left) await forgetDocuments();
+      await session.handleFilesAdded(files);
+      // However this one ended, a later file was not agreed to.
+      if (leaving.current === left) leaving.current = null;
+    },
+    /** The person is done with the open file: the next one picked takes its place and it is cleared. */
+    clearOnceReplaced: () => { agreed.current = file && { file, bytes: session.fileBytesRef.current, marks: state.edits.elements.length }; },
+    /** Over the new file: the old one could not be removed, and where it is. */
+    notClearedLine: notCleared && replacedKeptLine(notCleared, redactSessionMessages(t, shellLines).load),
+  };
 }
