@@ -1,12 +1,14 @@
 /* PDK-307. The track runs beside the pages, under the bar above them (--reading-top, usePageHandle.ts). It stays at the
    right in every language, where the thumb and the phone's own scroll bar are. Only the handle takes a press, and only
-   while it shows, so a line can be marked to its end. */
+   while it shows, so a line can be marked to its end. It takes a press well around what is seen of it, and stands clear of
+   the edge, where Safari has its own swipe: on an iPhone, 44 by 52px at the edge was hard to hit. No wider: a page's
+   Rotate has its middle 51px from the edge. */
 .track {
-  --handle: 3.25rem;
+  --handle: 5.5rem;
   position: fixed;
   inset-block: var(--reading-top, 5rem) calc(1rem + env(safe-area-inset-bottom));
   right: 0;
-  width: 2.75rem;
+  width: 3rem;
   /* Under the full-screen capsule and the phone's note panes (30). */
   z-index: 20;
   opacity: 0;
@@ -29,7 +31,7 @@
   align-items: center;
   justify-content: flex-end;
   direction: ltr;
-  padding: 0;
+  padding: 0 0.5rem 0 0;
   border: 0;
   background: transparent;
   cursor: grab;
@@ -43,9 +45,9 @@
 .grip {
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 3rem;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  width: 2.25rem;
+  height: 3.5rem;
+  border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-surface);
   box-shadow: var(--shadow-md);

@@ -7,7 +7,7 @@ import PageHandle from './PageHandle.tsx';
 
 const mark = (id: string, pageIndex: number): HighlightElement => ({ id, type: 'highlight', pageIndex, left: 10, top: 20, width: 30, height: 4, color: '#FFF34D', bands: [{ left: 0, top: 0, width: 100, height: 100 }] });
 
-const TRACK = 552; // a 52px handle leaves 500px to move it in
+const TRACK = 588; // an 88px handle leaves 500px to move it in
 let container: HTMLElement;
 let workspace: HTMLElement;
 
@@ -32,7 +32,7 @@ function mount({ pages = 11, fullscreen = true, elements = [] as EditorElement[]
   const handle = container.querySelector<HTMLElement>('[role="slider"]');
   if (track && handle) {
     place(track, () => ({ top: 0, height: TRACK }));
-    place(handle, () => ({ top: Number(track.style.getPropertyValue('--at') || 0) * 500, height: 52 }));
+    place(handle, () => ({ top: Number(track.style.getPropertyValue('--at') || 0) * 500, height: 88 }));
   }
   return { track, handle };
 }
@@ -98,6 +98,15 @@ describe('PageHandle', () => {
     scrollWorkspace(5300);
     mouse(handle!, 'mousedown', 280);
     mouse(window, 'mouseup', 280);
+    expect(workspace.scrollTop).toBe(5300);
+  });
+
+  it('a press by a finger that is not quite still leaves it there too', () => {
+    const { handle } = mount();
+    scrollWorkspace(5300);
+    mouse(handle!, 'mousedown', 280);
+    mouse(window, 'mousemove', 283);
+    mouse(window, 'mouseup', 283);
     expect(workspace.scrollTop).toBe(5300);
   });
 
