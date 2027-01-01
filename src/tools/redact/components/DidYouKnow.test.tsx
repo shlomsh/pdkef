@@ -48,10 +48,17 @@ describe('the "Did you know?" card', () => {
     expect(card()).toBeNull();
     wait(1);
     expect(card()!.textContent).toContain('Your file was never sent anywhere');
-    expect(card()!.textContent).toContain('love to hear from you');
+    expect(card()!.textContent).toContain('How can we improve?');
     expect(card()!.textContent).not.toMatch(/Clear|Choose/);
     expect(said).toContain('Your file was never sent anywhere');
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'undo', asks: true }]);
+  });
+
+  it('comes on a phone too', () => {
+    setScreen({ pointer: 'coarse', hover: 'none' });
+    undoAll();
+    wait(QUIET_MS);
+    expect(card()!.textContent).toContain('How can we improve?');
   });
 
   it('waits while the person is busy with the page, and a mouse held down is the next mark', () => {
@@ -83,7 +90,6 @@ describe('the "Did you know?" card', () => {
     ['a save or a question is up', () => { page(mine, 1); page(mine, 0, true); }],
     ['it is the practice letter', () => undoAll(new File([], 'PDkef practice letter.pdf'))],
     ['another file was opened instead', () => { page(mine, 1); page(new File([], 'second.pdf')); }],
-    ['it is a phone', () => { setScreen({ pointer: 'coarse', hover: 'none' }); undoAll(); }],
   ])('stays away when %s', (_when, arrange) => {
     arrange();
     wait(60_000);
@@ -96,7 +102,7 @@ describe('the "Did you know?" card', () => {
     undoAll();
     wait(QUIET_MS);
     expect(card()!.textContent).toContain('We never saw your file');
-    expect(card()!.textContent).not.toContain('love to hear from you');
+    expect(card()!.textContent).not.toContain('How can we improve?');
     expect(localStorage.getItem(INVITED_AT_KEY)).toBeNull();
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'undo', asks: false }]);
   });
@@ -106,21 +112,21 @@ describe('the "Did you know?" card', () => {
     noteCleared(false);
     page(null);
     expect(card()!.textContent).toContain('Erased from Redact');
-    expect(card()!.textContent).toContain('love to hear from you');
+    expect(card()!.textContent).toContain('How can we improve?');
     act(() => render(null, container));
     page(null);
     expect(card()).toBeNull();
     noteCleared(false);
     act(() => render(null, container));
     page(null);
-    expect(card()!.textContent).not.toContain('love to hear from you');
+    expect(card()!.textContent).not.toContain('How can we improve?');
   });
 
   it('the practice letter is not asked about', () => {
     noteCleared(true);
     page(null);
     expect(card()!.textContent).toContain('Erased from Redact');
-    expect(card()!.textContent).not.toContain('love to hear from you');
+    expect(card()!.textContent).not.toContain('How can we improve?');
     expect(did).toEqual([{ action: 'see_did_you_know', after: 'clear', asks: false }]);
   });
 
