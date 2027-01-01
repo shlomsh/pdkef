@@ -73,6 +73,7 @@ describe('usePageActions', () => {
     document.body.innerHTML = '';
     document.documentElement.removeAttribute('data-draft-hint');
     document.documentElement.removeAttribute('data-handoff-pending');
+    document.documentElement.removeAttribute('data-first-screen');
     rec.restore();
     setReportingEnabledForTests(false);
     vi.restoreAllMocks();
@@ -85,6 +86,12 @@ describe('usePageActions', () => {
     if (mark) document.documentElement.setAttribute(mark, '1');
     show();
     expect(await all()).toEqual([{ action: 'open_page', file }]);
+  });
+
+  it('says which first screen shows, while two are compared', async () => {
+    document.documentElement.setAttribute('data-first-screen', 'device');
+    show();
+    expect(await all()).toEqual([{ action: 'open_page', file: 'none', first_screen: 'device' }]);
   });
 
   it('says how long the page was in view each time it is left, time away not counted', async () => {

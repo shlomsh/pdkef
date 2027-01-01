@@ -2,15 +2,25 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfRedactTool from '../tools/redact/PdfRedactTool.tsx';
 import WatchDemo from '../site-lib/WatchDemo.tsx';
+import DeviceFirstScreen from '../components/tool-page/DeviceFirstScreen.astro';
+import { deviceFirstScreenStyle, registerInlineStyle } from '../components/inlineStyles';
+import logo from '../assets/logo/logo.svg';
+import { cspSha256 } from '../site-lib/cspHash.js';
+import { firstScreenScript } from '../site-lib/firstScreenTest.ts';
 import { toolsBySlug } from '../data/tools.js';
 import { toolVideos } from '../data/toolVideos.js';
 import { letterPictureFor, practiceOffers } from '../site-lib/practiceOffers';
 
 const tool = toolsBySlug['redact'];
-const practice = { ...practiceOffers['redact'].practice, ...letterPictureFor() };
+const practice = { ...practiceOffers['redact'].practice, ...letterPictureFor(), shortAction: 'Try a practice letter' };
+// The A/B test of the first screen: firstScreenTest.ts picks before the first paint, DeviceFirstScreen.astro is the other screen.
+Astro.csp?.insertScriptHash(cspSha256(firstScreenScript));
+registerInlineStyle(Astro.csp, deviceFirstScreenStyle);
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfRedactTool client:load video={toolVideos.redact} practice={practice} />
+  <script slot="head" is:inline set:html={firstScreenScript} />
+  <PdfRedactTool client:load video={toolVideos.redact} practice={practice} deviceLogo={{ src: logo.src, name: 'PDkef' }} />
+  <DeviceFirstScreen slot="hero-demo" />
   <WatchDemo slot="hero-demo" client:load video={toolVideos.redact} />
 </ToolPageLayout>

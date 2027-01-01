@@ -32,3 +32,7 @@
 @media (prefers-reduced-motion: reduce) {
   .stage, .paper { transition: none; }
 }
+
+/* The `device` first screen draws these (deviceFirstScreen.css); anywhere else they take no part in the picture. Zero specificity, so it wins. */
+:where(.frame) { display: contents; }
+:where(.unseen) { display: none; }

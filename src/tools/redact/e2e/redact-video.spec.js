@@ -160,7 +160,7 @@ test('the first screen offers the video in a dialog that loads it only on press'
 
   await page.goto('/redact/');
   await waitForIsland(page);
-  await page.locator('[data-tool-page] astro-island:not([ssr]) [data-video-offer="start"]').waitFor();
+  await page.locator('[data-tool-page] [data-hero-demo] astro-island:not([ssr]) [data-video-offer="start"]').waitFor();
   const offer = page.getByRole('button', { name: 'Watch the demo 1:16' });
   expect(playerRequests).toEqual([]);
 

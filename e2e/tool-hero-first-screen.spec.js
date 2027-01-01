@@ -333,7 +333,7 @@ for (const { width, height } of SIZES) {
   test(`/redact/ keeps the demo and How it works on the first screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, '/redact/');
-    await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
+    await expectInViewport(page, page.locator('[data-hero-demo] [data-video-offer="start"]'), 'Watch the demo');
     await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
   });
 }

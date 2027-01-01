@@ -138,7 +138,7 @@ export default function DropzoneEmptyState({
   const practiceEl = practice && <PracticeButton offer={practice} onOpen={onPractice} />;
 
   // A tool's extra way in (Scan's "Take a photo") is an equal choice: one row, side by side.
-  const waysIn = action || practice ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl, practiceEl] : [pickerEl, action, practiceEl]}</div> : pickerEl;
+  const waysIn = action || practice ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl, practiceEl] : [pickerEl, practiceEl, action]}</div> : pickerEl;
 
   return (
     <div
