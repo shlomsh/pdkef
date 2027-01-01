@@ -30,6 +30,6 @@ const rating = await appRating();
     <p><cite>Shlomi</cite><a href="/ilovepdf-smallpdf-alternative/">See how we compare</a></p>
   </div>
   {rating && (
-    <a data-device-rating href="#rating-board-heading"><span><RatingStars average={rating.average} /></span>{rating.average} from {rating.count} ratings</a>
+    <a data-device-rating href="#rating-board-heading"><span role="img" aria-label="Stars out of 5:"><RatingStars average={rating.average} /></span>{rating.average} from {rating.count} ratings</a>
   )}
 </div>
