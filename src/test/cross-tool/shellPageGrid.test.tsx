@@ -484,18 +484,16 @@ describe('PageGrid', () => {
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Page 1 skipped'));
   });
 
-  it('shows a skipped page dimmed with its number struck and the word "skipped", and one tap brings it back', async () => {
+  it('shows a skipped page dimmed with its number struck and no added line, and one tap brings it back', async () => {
     const plan = [...planForFile(1, 2), ...planForFile(2, 2)];
     plan[2] = { ...plan[2], skipped: true };
     const { plans } = mount({ plan });
     const card = cards()[2];
     expect(card.hasAttribute('data-skipped')).toBe(true);
-    expect(card.textContent).toContain('skipped');
-    // The state line exists for every page, so toggling skipped never changes
-    // one card's flex height and shifts its thumbnail above its neighbours.
-    expect(cards().every((item) => item.querySelector('[data-page-number] + span'))).toBe(true);
-    expect(cards()[0].querySelector('[data-page-number] + span').hasAttribute('data-visible')).toBe(false);
-    expect(card.querySelector('[data-page-number] + span').hasAttribute('data-visible')).toBe(true);
+    // The state is in the card's label, not in a line of text: a line only a
+    // hidden page had (or every page got on the first hide) moved the grid.
+    expect(card.getAttribute('aria-label')).toContain('skipped');
+    expect(card.children).toHaveLength(cards()[0].children.length);
     // Shlomi, 2026-12-17: the crossed-out eye the large view shows sits over a
     // hidden page's thumbnail here too, and only there.
     expect(card.querySelector('[data-thumb-box] [data-hidden-mark]')).not.toBeNull();

@@ -44,7 +44,6 @@ export const englishEditPagesMessages: EditPagesMessages = {
   previewTitle: 'Page {number} of {total}',
   rotatePage: 'Rotate page {number}',
   skipPage: 'Skip page {number}',
-  skippedBadge: 'Skipped',
   skippedCountOne: '1 page skipped',
   skippedCountOther: '{count} pages skipped',
   skippedState: ', skipped',

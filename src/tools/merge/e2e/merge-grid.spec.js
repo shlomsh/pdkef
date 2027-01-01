@@ -98,6 +98,15 @@ test('the assembled grid: every page, rotate, skip and keyboard reorder land in 
   const card3 = cards(page).nth(2);
   const card2ThumbBefore = await card2.locator('[class*="thumb-box"]').boundingBox();
   const card3ThumbBefore = await card3.locator('[class*="thumb-box"]').boundingBox();
+  // Hiding a page moves and resizes no card, on its own row or any other.
+  const cardBoxes = () => cards(page).evaluateAll((items) => {
+    const grid = items[0].parentElement.getBoundingClientRect();
+    return items.map((item) => {
+      const box = item.getBoundingClientRect();
+      return [box.x - grid.x, box.y - grid.y, box.width, box.height].map(Math.round);
+    });
+  });
+  const boxesBefore = await cardBoxes();
   await card3.hover();
   await card3.getByRole('button', { name: 'Hide page 3 from the merged PDF', exact: true }).click({ force: true });
   await expect(card3).toHaveAttribute('data-skipped', 'true');
@@ -108,6 +117,7 @@ test('the assembled grid: every page, rotate, skip and keyboard reorder land in 
   expect(Math.abs(card2ThumbBefore.y - card3ThumbBefore.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(card2ThumbAfter.y - card3ThumbAfter.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(card3ThumbAfter.y - card3ThumbBefore.y)).toBeLessThanOrEqual(1);
+  expect(await cardBoxes()).toEqual(boxesBefore);
   await expect(page.locator('[class*="doc-heading-count"]', { hasText: '9 pages' })).toBeVisible();
   // "1 page skipped" - the count uses the same singular/plural pageCountOne
   // string as everywhere else, not a bare number.

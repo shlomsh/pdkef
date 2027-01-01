@@ -21,7 +21,6 @@ export interface PageGridMessages {
   previewTitle: string;
   rotatePage: string;
   skipPage: string;
-  skippedBadge: string;
   /** The heading's whole phrase, so a language with number agreement can inflect it. */
   skippedCountOne: string;
   skippedCountOther: string;
