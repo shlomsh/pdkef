@@ -2,6 +2,7 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
+      "claude/project-thread-v3ocjh": true,
       "**": false
     }
   },
