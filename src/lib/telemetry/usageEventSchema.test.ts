@@ -221,6 +221,24 @@ describe('many optional properties at once', () => {
   });
 });
 
+describe('how a visit began', () => {
+  const began = { came_from: 'google', first_page: '/he/merge/', language: 'he' };
+  const view = (tool: string, p: Record<string, unknown>, name = 'tool_page_viewed') => ({ name, properties: { tool, ...p } });
+  it('goes with a tool page view and nothing else', () => {
+    expect(parseUsageEvent(view('merge', began))).toEqual(view('merge', began));
+    expect(parseUsageEvent(view('home', began))).toBeNull();
+    expect(parseUsageEvent(view('merge', began, 'tool_file_accepted'))).toBeNull();
+  });
+  it.each([
+    ['a site by its address', { came_from: 'www.google.com' }],
+    ['a page with a query', { first_page: '/redact/?q=jane' }],
+    ['a file name', { first_page: '/Jane.pdf' }],
+    ['a language with its country', { language: 'en-US' }],
+  ])('turns away %s', (_l, wrong) => {
+    expect(parseUsageEvent(view('merge', { ...began, ...wrong }))).toBeNull();
+  });
+});
+
 describe('since (MEM-45)', () => {
   const props = (name: string, p: Record<string, unknown>) => ({ name, properties: { tool: 'sign', ...p } });
   it.each(SINCES.map((v) => [v]))('accepts since %s on tool_page_viewed only', (since) => {

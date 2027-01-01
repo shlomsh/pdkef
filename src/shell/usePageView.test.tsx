@@ -27,6 +27,6 @@ it('waits for the tool to be known, then says the view and the visitor once, wha
   expect(reportBrowserSeen).not.toHaveBeenCalled();
   mount('unlock');
   mount('protect');
-  expect(vi.mocked(reportToolLifecycleEvent).mock.calls).toEqual([['tool_page_viewed', 'unlock']]);
+  expect(vi.mocked(reportToolLifecycleEvent).mock.calls).toEqual([['tool_page_viewed', 'unlock', { began: { came_from: 'direct', first_page: location.pathname, language: 'en' } }]]);
   expect(vi.mocked(reportBrowserSeen).mock.calls).toEqual([['unlock']]);
 });

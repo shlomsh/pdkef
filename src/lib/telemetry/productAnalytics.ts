@@ -13,7 +13,7 @@ import { noteEvent } from './timeline.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type ViewOnlyPage, type VideoPlace } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type LeftWork, type UsageEvent, type UsageEventName, type ViewOnlyPage, type VisitSource, type VideoPlace } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
@@ -118,9 +118,9 @@ function timingBucket(event: UsageEventName, arrival?: { source?: string; at?: n
 }
 
 /** Hands one funnel event to the analytics address by beacon; capped per page, never throws. */
-export function reportToolLifecycleEvent(event: UsageEventName, tool: AnalyticsTool, options: { untimed?: true } = {}): void {
+export function reportToolLifecycleEvent(event: UsageEventName, tool: AnalyticsTool, options: { untimed?: true; began?: VisitSource } = {}): void {
   noteEvent(event);
-  if (event === 'tool_page_viewed') void reportPageView(tool, now()); // reason: reportPageView catches everything itself
+  if (event === 'tool_page_viewed') void reportPageView(tool, now(), options.began); // reason: reportPageView catches everything itself
   else report(event, tool, {}, options.untimed);
 }
 
@@ -137,13 +137,13 @@ const sinceBucket = (from: number | undefined) => {
  * load, carrying the measures the browser can give. `ready` is the time from navigation start to this
  * call, which the tool island makes from its first mount effect; the home page has none.
  */
-async function reportPageView(tool: AnalyticsTool | ViewOnlyPage, mountedAt?: number): Promise<void> {
+async function reportPageView(tool: AnalyticsTool | ViewOnlyPage, mountedAt?: number, began?: VisitSource): Promise<void> {
   // The view carries the time the page asked for it, before the settle wait, so it sorts ahead of later events.
   const at = new Date();
   try {
     // A page hidden before it loaded still counts: the view goes out at once, with no measures.
     const measures = (await pageSettled()) === 'loaded' ? await collectPageMeasures() : {};
-    report('tool_page_viewed', tool, pageViewMeasures(measures, tool, mountedAt), false, at);
+    report('tool_page_viewed', tool, { ...pageViewMeasures(measures, tool, mountedAt), ...began }, false, at);
   } catch {
     // expected: a measure that cannot be taken never stops the view from counting
   }
@@ -157,7 +157,7 @@ export function reportHomePageView(): void {
   void reportPageView('home'); // reason: reportPageView catches everything itself
 }
 
-type Measures = Partial<Pick<UsageEvent['properties'], 'net' | 'local' | 'lcp' | 'ready' | 'ms'>>;
+type Measures = Partial<Pick<UsageEvent['properties'], 'net' | 'local' | 'lcp' | 'ready' | 'ms' | keyof VisitSource>>;
 
 function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measures: Measures = {}, untimed = false, at?: Date): void {
   try {

@@ -8,6 +8,7 @@
   ],
   "implicitDependencies": [
     "site",
-    "shell"
+    "shell",
+    "tool-redact"
   ]
 }

@@ -212,6 +212,13 @@ describe('the funnel (DEBT-58)', () => {
     ]);
   });
 
+  it('carries how the visit began on a tool page view, as the page says it', async () => {
+    const began = { came_from: 'google', first_page: '/he/', language: 'he' };
+    reportToolLifecycleEvent('tool_page_viewed', 'sign', { began });
+    await settleTick();
+    expect(eventsFrom(await rec.bodies())[0].properties).toMatchObject({ tool: 'sign', ...began });
+  });
+
   it('adds visit to the page view and stamps it once per page load', async () => {
     reportToolLifecycleEvent('tool_page_viewed', 'sign');
     reportToolLifecycleEvent('tool_page_viewed', 'sign');

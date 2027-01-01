@@ -219,6 +219,14 @@ export type CountBucket = (typeof COUNT_BUCKETS)[number];
 export const TIME_BUCKETS = ['le1s', 'le2.5s', 'le4s', 'gt4s'] as const;
 export type TimeBucket = (typeof TIME_BUCKETS)[number];
 
+/**
+ * On a tool page's `tool_page_viewed` only: how the visit began, and the browser's language. The names `came_from` can have
+ * are in visitSource.ts, which only tool pages load; here each is held to a shape no address, query or file name fits.
+ */
+export const VISIT_SOURCE_SHAPES = { came_from: /^[a-z_]{1,12}$/, first_page: /^\/[a-z0-9/-]{0,80}$/, language: /^[a-z]{2,8}$/ } as const;
+const VISIT_SOURCE_KEYS = Object.keys(VISIT_SOURCE_SHAPES) as (keyof typeof VISIT_SOURCE_SHAPES)[];
+export type VisitSource = { came_from: string; first_page?: string; language?: string };
+
 export type UsageEvent = Readonly<{
   name: UsageEventName;
   properties: Readonly<{
@@ -255,7 +263,7 @@ export type UsageEvent = Readonly<{
     marks?: MarkBand;
     kind?: MarkKind;
     stay?: StayBand;
-  } & WorkAhead & { [Key in WhyKey]?: true }>;
+  } & WorkAhead & Partial<VisitSource> & { [Key in WhyKey]?: true }>;
 }>;
 
 const BUILD = /^[0-9a-f]{7}$/;
@@ -278,7 +286,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
 
 /** Only `tool_left` has these. */
 const LEFT_KEYS = ['reached', 'marks', 'kind', 'stay', 'ahead_drawn', 'ahead_ms', 'kept_size'] as const;
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', ...LEFT_KEYS, ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', ...VISIT_SOURCE_KEYS, ...LEFT_KEYS, ...WHY_KEYS] as const;
 /** The list each of these must be on, wherever it is allowed. */
 const LISTS: { [Key in (typeof OPTIONAL_KEYS)[number]]?: readonly string[] } = {
   size: OPEN_SIZES, pages: PAGE_BANDS, memory: MEMORY_BANDS, nav: NAVIGATION_TYPES, source: FILE_SOURCES, visit: VISITS, since: SINCES,
@@ -331,6 +339,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   const toolPage = viewed && p.tool !== 'home';
   if (!viewed && (on('visit') || on('since') || on('net') || on('local') || on('lcp'))) return null;
   if (!toolPage && (on('tools') || on('newtool') || on('firsttool') || on('ready'))) return null;
+  if (VISIT_SOURCE_KEYS.some((key) => on(key) && !(toolPage && typeof p[key] === 'string' && VISIT_SOURCE_SHAPES[key].test(p[key])))) return null;
   if (on('tools') !== on('firsttool')) return null;
   if (on('newtool') && (p.newtool !== true || !on('tools'))) return null;
   if (on('ms') && name !== 'tool_file_accepted' && name !== 'tool_result_ready' && !checked) return null;

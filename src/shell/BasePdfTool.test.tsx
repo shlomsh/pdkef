@@ -784,7 +784,7 @@ describe('BasePdfTool', () => {
 
     it('sends tool_page_viewed once on mount', () => {
       mount({ hasFiles: false, onFilesAdded: vi.fn(), analyticsTool: 'sign' });
-      expect(calls('tool_page_viewed')).toEqual([['tool_page_viewed', 'sign']]);
+      expect(calls('tool_page_viewed')).toEqual([['tool_page_viewed', 'sign', { began: expect.any(Object) }]]);
       act(() => render(<BasePdfTool hasFiles={false} onFilesAdded={vi.fn()} analytics={{ tool: 'sign' }} />, container));
       expect(calls('tool_page_viewed')).toHaveLength(1);
     });
@@ -864,7 +864,7 @@ describe('BasePdfTool', () => {
 
     it('a page whose tool is only known later (Unlock/Protect) still sends its page view on mount, once', () => {
       mount({ hasFiles: false, onFilesAdded: vi.fn(), pageTool: 'unlock' });
-      expect(calls('tool_page_viewed')).toEqual([['tool_page_viewed', 'unlock']]);
+      expect(calls('tool_page_viewed')).toEqual([['tool_page_viewed', 'unlock', { began: expect.any(Object) }]]);
       act(() => render(<BasePdfTool hasFiles onFilesAdded={vi.fn()} analytics={{ pageTool: 'unlock', tool: 'protect' }} />, container));
       expect(calls('tool_page_viewed')).toHaveLength(1);
     });
