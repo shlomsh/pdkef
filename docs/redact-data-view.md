@@ -331,10 +331,15 @@ people AS (
 | Chart | Facts per person |
 | --- | --- |
 | Have enough people been counted yet? (`FGisKXpL`) | How many so far against how many are needed: 60 on a phone in each group, 70 on desktop with two or more types, 60 who took everything off |
-| What was the last thing people did before they left? (`F6EZiRez`) | The last of `add`, `redo`, `undo`, `remove`, `change`, `pick_type`, `draw_nothing`, and for those who left also `press_download`. `undo` or `remove` with `marks` 0 is "Took everything off" |
+| What was the last thing people did before they left? (`F6EZiRez`) | The last of `add`, `redo`, `undo`, `remove`, `change`, `pick_type`, `draw_nothing`, and for those who left also `press_download`. `undo` or `remove` with `marks` 0 is "Took everything off". Clearing the file is a step of its own (see below) |
 | Did they struggle in the first minute? (`UR9XVonj`) | `draw_nothing`, `undo`, or `change` with `what` `resize`, less than a minute after `tried`; phone and desktop |
 | Did they switch types or start over? (`AyxWAarL`) | More than one `kind` on `add` (`mixed` left out); any `undo` or `remove` with `marks` 0; phone and desktop |
 | How soon did they stop? (`KWsLQbTZ`) | Seconds from the first event to the last one that isn't `open_file`, `hide_page` or `show_page` |
-| Do people who left come back within two weeks? (`TQYhidCo`, in the closed section) | Its own query: how the first 6 hours ended, and whether an `open_file` came between then and day 14. Only people first seen over 14 days ago, so empty until January 13, 2027 |
+| Do people who left come back within two weeks? (`TQYhidCo`, in the closed section) | Its own query: how the first 6 hours ended (clearing the file after the last `add` is an ending of its own), and whether an `open_file` came between then and day 14. Only people first seen over 14 days ago, so empty until January 13, 2027 |
 
 Checked December 31, 2026 against the raw list of actions of all 30 people (6 left, 24 got a file).
+
+**Clearing a file** (live since December 31, 2026). Count it as `clear_file`, or `see_did_you_know` with `after` `clear`, whichever arrived: on computers most `clear_file`
+were lost in the first day (1 of 14 arrived, iPhones 6 of 6), as the page reloads right after. That card has no `document`, so wrap it in `ifNull(..., '')` before the
+practice letter's `NOT IN`, or the row drops out. People keep their id after clearing and files don't, so charts per person are unaffected, and in charts per file the
+same file opened again is a new one.
