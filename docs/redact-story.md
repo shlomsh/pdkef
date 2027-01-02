@@ -95,5 +95,6 @@ words, and on a wide screen the heading stays in view and stops above the sun or
   (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
 - The clip is fetched whole as the sky arrives and played from memory, because the first scene asks people to go
   offline before they reach it, and a video tag's own requests come in pieces the worker cannot keep. Never
-  with data saving on, never at page load, and it stays out of the precache
+  with data saving on, never at page load or before the first scroll (the video element is only put on the page
+  then, so a crawler that renders a tall window finds none), and it stays out of the precache
   (`/images/redaction-guide/` is a runtime-only folder).

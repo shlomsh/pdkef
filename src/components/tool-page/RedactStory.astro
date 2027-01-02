@@ -118,7 +118,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
               <div class="rs-screen" data-tool-video>
                 <div class="rs-picture">
                   <img class="rs-poster" src={video.poster} alt="" width="1280" height="720" loading="lazy" decoding="async" />
-                  <video class="rs-clip" data-clip={video.clip} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video>
+                  <template><video class="rs-clip" data-clip={video.clip} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video></template>
                   <span class="rs-disc" aria-hidden="true"><span><i></i><svg viewBox="0 0 24 24"><path d={play} /></svg></span></span>
                 </div>
                 <div class="rs-below" aria-hidden="true">
@@ -242,7 +242,11 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');
     const watch = find<HTMLButtonElement>('.rs-watch');
-    const clip = find<HTMLVideoElement>('.rs-clip');
+    // Kept in a template until someone scrolls: Google renders a very tall window without scrolling, and reports
+    // any video it finds there as one that is not on a watch page.
+    const slot = find<HTMLTemplateElement>('template');
+    const clip = document.importNode(slot.content, true).firstElementChild as HTMLVideoElement;
+    clip.muted = true;
     const progress = find<HTMLElement>('.rs-bar i');
     const from = Number(watch.dataset.from);
     const to = Number(watch.dataset.to);
@@ -313,15 +317,18 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       try {
         const response = await fetch(clip.dataset.clip!);
         if (!response.ok) return;
-        clip.src = URL.createObjectURL(await response.blob());
+        const file = await response.blob();
+        if (story.hasAttribute('data-watching')) return;
+        slot.before(clip);
+        clip.src = URL.createObjectURL(file);
         clip.preload = 'auto';
         run();
       } catch { /* expected offline: the poster stays, and it is asked for again once back online */ }
     };
     const run = () => {
-      if (!clip.isConnected || lessData || !pinned()) return clip.pause();
+      if (story.hasAttribute('data-watching') || lessData || !pinned()) return clip.pause();
       const at = scrolled();
-      if (!asked && at < to && track.getBoundingClientRect().top < window.innerHeight / 2) void load();
+      if (!asked && window.scrollY > 0 && at < to && track.getBoundingClientRect().top < window.innerHeight / 2) void load();
       const showing = at >= from && at < to && !document.hidden;
       story.toggleAttribute('data-showing', showing);
       if (showing && clip.src && clip.paused) clip.play().catch(() => { /* expected: the poster stays */ });

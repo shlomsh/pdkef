@@ -176,3 +176,17 @@ test('the first screen offers the video in a dialog that loads it only on press'
   await expect(dialog).toHaveCount(0);
   await expect(offer).toBeFocused();
 });
+
+// Google renders a page in a very tall window and never scrolls. A video it finds there is reported as one
+// that "isn't on a watch page", so the clip exists only once somebody has scrolled.
+test('the story has no video element until someone scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 6000 });
+  await page.goto('/redact/', { waitUntil: 'load' });
+  // The story's script has run: it measures the stage just before its first pass over the scroll.
+  await page.waitForFunction(() => document.querySelector('[data-redact-story]').style.getPropertyValue('--rs-fit') !== '');
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.locator('video')).toHaveCount(0);
+
+  await toShare(page, 0.1);
+  await expect(page.locator('.rs-clip')).toHaveCount(1);
+});
