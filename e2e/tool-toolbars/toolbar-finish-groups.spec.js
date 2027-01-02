@@ -256,8 +256,6 @@ for (const tool of OUTLINE_TOOLS) {
 const PHONE_FRAMES = [
   { name: 'Sign', path: '/sign/?next=0', joined: ['top', 'bottom', 'left'] },
   { name: 'Redact', path: '/redact', joined: ['top', 'bottom', 'left'] },
-  { name: 'Highlight', path: '/highlight-pdf/', joined: ['top', 'bottom', 'left'] },
-  { name: 'Highlight right to left', path: '/he/highlight-pdf/', joined: ['top', 'bottom', 'right'] },
 ];
 for (const tool of PHONE_FRAMES) {
   test(`${tool.name} at 390px: Download's frame is on the tile's edge, alone and beside a Drive arrow`, async ({ page }) => {
@@ -269,6 +267,25 @@ for (const tool of PHONE_FRAMES) {
     await expectFrame(download, strong, ['top', 'right', 'bottom', 'left'], 'Download');
     await addDriveArrow(page);
     await expectFrame(download, strong, tool.joined, 'Download beside the arrow');
+    const resting = await download.evaluate((el) => el.getBoundingClientRect().width);
+    await download.hover();
+    expect(await download.evaluate((el) => el.getBoundingClientRect().width), 'hovered').toBe(resting);
+  });
+}
+
+/* Highlight's arrow is always there under 920px (its menu shares and prints), and the two share one frame. */
+for (const { path, open, arrowSides } of [
+  { path: '/highlight-pdf/', open: ['top', 'bottom', 'left'], arrowSides: ['top', 'right', 'bottom'] },
+  { path: '/he/highlight-pdf/', open: ['top', 'bottom', 'right'], arrowSides: ['top', 'bottom', 'left'] },
+]) {
+  test(`${path} at 390px: Download and its arrow are one frame, at rest and under the pointer`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAnyLanguage(page, path);
+    const strong = await token(page, '--color-border-strong');
+    const download = page.locator('[data-editor-toolbar] > [class*="_download_"]');
+    const arrow = page.locator('[data-editor-toolbar] > [data-drive-arrow]');
+    await expectFrame(download, strong, open, 'Download');
+    await expectFrame(arrow, strong, arrowSides, 'the arrow');
     const resting = await download.evaluate((el) => el.getBoundingClientRect().width);
     await download.hover();
     expect(await download.evaluate((el) => el.getBoundingClientRect().width), 'hovered').toBe(resting);

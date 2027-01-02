@@ -2,12 +2,10 @@ import { test, expect } from '@playwright/test';
 import { openTool, waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
-import { addDriveArrow } from '../../../../e2e/support/driveArrow.js';
 
-/* READ-04: Highlight's phone row is six controls on one line (seven with Share), Full screen among them and Print left to full
-   screen. Sign's phone rule sizes the label font from --controls-per-row, which defaulted to 4 here: labels wrapped badly and
-   "Download" clipped on a 402px phone. The row declares its own count so each label stays readable and inside its button, and
-   the file line above holds the name and the whole swipe hint. */
+/* READ-04: Highlight's phone row is six controls on one line, Full screen among them, and the arrow joined to Download whose
+   menu holds Share and the ways to print. Each label stays readable and inside its button, and the file line above holds the
+   name and the whole swipe hint. */
 
 test.use({ serviceWorkers: 'block', hasTouch: true, isMobile: true });
 
@@ -20,7 +18,7 @@ for (const size of [{ width: 402, height: 874 }, { width: 375, height: 812 }]) {
     const rows = await page.evaluate(() => {
       const bar = document.querySelector('[data-editor-toolbar]');
       return [...bar.children]
-        .filter((b) => b.getClientRects().length)
+        .filter((b) => b.getClientRects().length && !b.matches('[data-drive-arrow]'))
         .map((b) => {
           const label = b.querySelector('span:last-child');
           const lh = parseFloat(getComputedStyle(label).lineHeight);
@@ -74,48 +72,56 @@ test('just above the phone width Feedback is on the file line, and one row, ever
   await expectControlsSized(bar, { selector: ':scope > *', minWidth: 44, minHeight: 44 });
 });
 
-/* Seven controls at 44 px and Drive's arrow need 354 px, and a 390 px phone's row has 340: the arrow fell to a line of its
-   own, away from Download. With Drive connected the others give up a few pixels and keep their height. */
-test('with Share and Drive the arrow stays beside Download, in one row', async ({ page }) => {
+/* The arrow once fell to a line of its own, away from Download. */
+test('the arrow stays beside Download in one row, and its menu stands inside the screen', async ({ page }) => {
   await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
-  await page.setViewportSize({ width: 360, height: 780 });
+  await page.setViewportSize({ width: 320, height: 780 });
   const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text', y: 700 }] });
   await openTool(page, '/highlight-pdf/', { file: { name: 'row.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
-  await addDriveArrow(page);
 
-  for (const width of [360, 390, 440, 481]) {
+  for (const width of [320, 360, 390, 440, 481, 768, 919]) {
     await page.setViewportSize({ width, height: 780 });
-    const row = await page.evaluate(() => {
+    await page.locator('[data-drive-arrow]').click();
+    const look = await page.evaluate(() => {
       const bar = document.querySelector('[data-editor-toolbar]');
-      const shown = [...bar.children].filter((el) => el.getClientRects().length);
-      const boxes = shown.map((el) => el.getBoundingClientRect());
-      const tiles = shown.filter((el) => !el.matches('[data-drive-arrow]'));
-      const download = tiles.at(-1);
+      const boxes = [...bar.children].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect());
+      const [download, arrow] = boxes.slice(-2);
+      const menu = document.querySelector('[role="menu"]').getBoundingClientRect();
+      const heading = document.createRange();
+      heading.selectNodeContents(document.querySelector('[role="menu"] [role="group"] > div'));
+      const menuHeading = heading.getBoundingClientRect();
+      const lefts = (selector) => [...document.querySelectorAll(`[role="menu"] [role="menuitem"] ${selector}`)].map((el) => Math.round(el.getBoundingClientRect().left));
       return {
-        tops: new Set(boxes.map((r) => Math.round(r.top + r.height / 2))).size,
-        inside: boxes.at(-1).right <= bar.getBoundingClientRect().right,
-        narrowest: Math.min(...tiles.map((el) => el.getBoundingClientRect().width)),
+        tops: new Set(boxes.map((r) => r.top)).size,
+        heights: new Set(boxes.map((r) => r.height)).size,
+        seam: Math.abs(arrow.left - download.right),
+        inside: arrow.right <= bar.getBoundingClientRect().right && menu.left >= 5 && menu.right <= innerWidth - 5,
         shortest: Math.min(...boxes.map((r) => r.height)),
-        cut: download.scrollWidth > download.clientWidth,
+        narrowest: Math.min(...boxes.map((r) => r.width)),
+        columns: [new Set(lefts('> svg')).size, new Set(lefts('> span')).size],
+        heading: lefts('> svg')[0] - Math.round(menuHeading.left),
       };
     });
-    expect(row, `at ${width}px`).toMatchObject({ tops: 1, inside: true, cut: false });
-    expect(row.narrowest, `narrowest at ${width}px`).toBeGreaterThanOrEqual(38);
-    expect(row.shortest, `shortest at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(look, `at ${width}px`).toMatchObject({ tops: 1, heights: 1, inside: true, columns: [1, 1] });
+    expect(Math.abs(look.heading), `heading on the icons' edge at ${width}px`).toBeLessThanOrEqual(1);
+    expect(look.seam, `seam at ${width}px`).toBeLessThanOrEqual(0.5);
+    expect(look.shortest, `shortest at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(look.narrowest, `narrowest at ${width}px`).toBeGreaterThanOrEqual(width < 360 ? 36 : 44);
+    await page.keyboard.press('Escape');
   }
 });
 
 /* "Download" once stood 1 px from its own outline, and that outline 1 px inside the edge its neighbours fill. */
 // The smallest phones give up 3 px of the edge to keep "Full screen" on one line.
 for (const [width, offset] of [[360, 3], [375, 0.5], [390, 0.5], [440, 0.5]]) {
-  test(`at ${width}px with Share each word stands clear of its tile's edge, and the name starts where the row does`, async ({ page }) => {
+  test(`at ${width}px each word stands clear of its tile's edge, and the name starts where the row does`, async ({ page }) => {
     await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
     await page.setViewportSize({ width, height: 812 });
     const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text', y: 700 }] });
     await openTool(page, '/highlight-pdf/', { file: { name: 'row.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
     const look = await page.evaluate(() => {
       const bar = document.querySelector('[data-editor-toolbar]');
-      const buttons = [...bar.querySelectorAll(':scope > button, :scope > * > button')].filter((b) => b.getClientRects().length);
+      const buttons = [...bar.querySelectorAll(':scope > button:not([data-drive-arrow]), :scope > * > button')].filter((b) => b.getClientRects().length);
       const words = (b) => { const range = document.createRange(); range.selectNodeContents([...b.querySelectorAll('span')].at(-1)); return range.getBoundingClientRect(); };
       const name = document.querySelector('[data-file-identity]').firstElementChild.getBoundingClientRect();
       return {

@@ -97,6 +97,37 @@ describe('useHighlightShare', () => {
     expect(vi.mocked(recordAction)).not.toHaveBeenCalled();
   });
 
+  it('says where a share stands: building, the sheet open, over', async () => {
+    let built!: () => void;
+    let closed!: () => void;
+    answers.push(() => new Promise<void>((resolve) => { closed = resolve; }));
+    const m = mount((share) => new Promise<boolean>((resolve) => { built = () => resolve(share.prepare(pdf(), 'a.pdf')); }));
+    expect(m.api.phase).toBe('idle');
+    let tap!: Promise<void>;
+    act(() => { tap = m.api.onPrepareShare(); });
+    expect(m.api.phase).toBe('building');
+    await act(async () => { built(); await tap; });
+    expect(m.api.phase).toBe('open');
+    await act(async () => { closed(); });
+    await m.rerender();
+    expect(m.api.phase).toBe('idle');
+  });
+
+  it('a slow file asks for another tap, and a file that could not be made says so', async () => {
+    answers.push(() => Promise.reject(new Error('x')));
+    const slow = mount(async (share) => share.prepare(pdf(), 'a.pdf'));
+    await act(async () => { await slow.api.onPrepareShare(); });
+    await slow.rerender();
+    expect(slow.api.phase).toBe('tap');
+    slow.bump();
+    expect(slow.api.phase).toBe('idle');
+    act(() => render(null, host!));
+    host!.remove();
+    const none = mount(async () => false);
+    await act(async () => { await none.api.onPrepareShare(); });
+    expect(none.api.phase).toBe('failed');
+  });
+
   it('announces a canceled automatic attempt', async () => {
     answers.push(() => Promise.reject(new DOMException('closed', 'AbortError')));
     const m = mount(async (share) => share.prepare(pdf(), 'a.pdf'));
@@ -115,6 +146,35 @@ describe('useHighlightShare', () => {
     await act(async () => { await m.api.onPrepareShare(); });
     expect(builds).toBe(1);
     await act(async () => { release(false); await first; });
+  });
+
+  it('a change while the file is building: that file is dropped, and a new tap shares one made after the change', async () => {
+    const builds: Array<(share: Share) => void> = [];
+    const m = mount((share) => new Promise<boolean>((resolve) => { const name = `${builds.length}.pdf`; builds.push(() => resolve(share.prepare(pdf(), name))); }));
+    act(() => { void m.api.onPrepareShare(); });
+    m.bump();
+    expect(m.api.phase).toBe('idle');
+    act(() => { void m.api.onPrepareShare(); });
+    expect(m.api.phase).toBe('building');
+    await act(async () => { builds[0](m.share); });
+    await m.rerender();
+    expect(sheets).toEqual([]);
+    expect(builds).toHaveLength(2);
+    await act(async () => { builds[1](m.share); });
+    await m.rerender();
+    expect(sheets.map((files) => files.map((f) => f.name))).toEqual([['1.pdf']]);
+  });
+
+  it('a change while the file is building, and no new tap: nothing is left ready to share', async () => {
+    let built!: () => void;
+    const m = mount((share) => new Promise<boolean>((resolve) => { built = () => resolve(share.prepare(pdf(), 'old.pdf')); }));
+    act(() => { void m.api.onPrepareShare(); });
+    m.bump();
+    await act(async () => { built(); });
+    await m.rerender();
+    expect(m.api.shareReady).toBe(false);
+    expect(m.api.phase).toBe('idle');
+    expect(sheets).toEqual([]);
   });
 
   it('a later tap on a prepared file shares it and records it', async () => {

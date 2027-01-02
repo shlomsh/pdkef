@@ -97,6 +97,10 @@ export interface HighlightMessages {
   shareCanceled: string;
   shareError: string;
   shareReady: string;
+  /** Under Share in the menu, while the file is being made. */
+  sharePreparing: string;
+  /** The arrow beside Download, whose menu shares and prints. */
+  saveMenu: string;
   capsule: CapsuleLabels;
   /** The button that opens full screen: its tooltip, and the word on it. */
   fullscreen: { label: string; short: string };
@@ -172,6 +176,8 @@ export const englishHighlightMessages: HighlightMessages = {
   shareCanceled: 'Sharing canceled. Your highlighted PDF is still ready to share.',
   shareError: 'Could not open the share sheet. Try again.',
   shareReady: 'Your highlighted PDF is ready. Tap Share to send it.',
+  sharePreparing: 'Getting your PDF ready...',
+  saveMenu: 'Print and more',
   capsule: {
     toolbar: 'Full screen',
     exit: 'Exit full screen',

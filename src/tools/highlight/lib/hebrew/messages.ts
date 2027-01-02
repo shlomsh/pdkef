@@ -85,6 +85,8 @@ export const hebrewHighlightMessages: HighlightMessages = {
   shareCanceled: 'השיתוף בוטל. ה-PDF שלכם עדיין מוכן לשיתוף.',
   shareError: 'לא הצלחנו לפתוח את חלון השיתוף. נסו שוב.',
   shareReady: 'ה-PDF שלכם מוכן. הקישו על שיתוף כדי לשלוח אותו.',
+  sharePreparing: 'מכינים את ה-PDF שלכם...',
+  saveMenu: 'הדפסה ועוד',
   capsule: {
     toolbar: 'מסך מלא',
     exit: 'יציאה ממסך מלא',

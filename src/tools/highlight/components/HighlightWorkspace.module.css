@@ -41,10 +41,6 @@
   .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-print] svg:last-child { width: 11px; height: 11px; }
 }
 @media (min-width: 920px) and (pointer: coarse) { .toolRow.toolRow.toolRow[data-editor-toolbar] { --strip-tool: 44px; --strip-file: 44px; --strip-export: 44px; } }
-/* Between the two the row is icons, and Print's arrow needs its breath beside the printer. */
-@media (min-width: 481px) and (max-width: 919px) { .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-print] > button { gap: 4px; } }
-/* A phone's row has no room for Print: full screen's bar keeps it, and Full screen takes its place. */
-@media (max-width: 480px) { .toolRow.toolRow > [data-print] { display: none; } }
 /* On a phone each tile is as wide as its word needs, never under 44 px, and they share what is left: seven equal tiles cut
    "Download" to 1 px of room. No gaps, since the tiles between the filled ones draw no edge. The word grows with the row, 8 to
    10 px. A menu's items and the mark panel, which sits inside the row on touch, keep their own sizes. */
@@ -57,18 +53,17 @@
   /* The icons keep one line across the row where "Full screen" has to break in two. */
   .toolRow.toolRow[data-editor-toolbar] > button, .toolRow.toolRow[data-editor-toolbar] > [data-marker-button] > button { justify-content: flex-start; gap: 3px; min-height: 46px; padding-block: 7px 5px; }
 }
-@media (min-width: 360px) and (max-width: 480px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { flex-wrap: nowrap; } }
+/* One line always, or the arrow falls away from Download; the smallest screens give up width for it, never height. */
+@media (max-width: 480px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { flex-wrap: nowrap; } }
+@media (max-width: 359px) { .toolRow.toolRow.toolRow[data-editor-toolbar] > :not([data-drive-arrow], [data-export-download]) { min-width: 36px; } }
 @media (max-width: 389px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-padding: 0 8px 8px; } }
 @media (max-width: 374px) {
   .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-padding: 0 5px 5px; }
   .toolRow.toolRow[data-editor-toolbar] button:not([role="menuitem"], [data-marker-row] *) { padding-inline: 1px; }
 }
-/* With Drive connected its arrow stays beside Download: the others give up a few pixels of width, never height, and Download
-   keeps the room its word needs. */
-@media (max-width: 519px) {
-  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) { flex-wrap: nowrap; }
-  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :not([data-drive-arrow]) { flex: 1 1 var(--btn-min-size); min-width: 0; }
-  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :has(+ [data-drive-arrow]) { flex: 1 0 auto; min-width: 44px; padding-inline: 2px; }
+/* Under the desktop widths Download always has its arrow, so here it is a full touch target. */
+@media (max-width: 919px) {
+  .toolRow.toolRow.toolRow[data-editor-toolbar] { --drive-arrow-width: 44px; --drive-arrow-icon: 16px; }
 }
 /* Feedback stands down on a phone, whose file line has no room for it: the pen hint would lose its words. */
 .feedback { display: contents; }

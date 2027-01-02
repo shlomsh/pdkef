@@ -162,7 +162,8 @@ Preview and most printers do not print popups.
 
 The button says **Print with notes**, since that is what printing a downloaded copy does not give, and its menu
 says what each choice puts on paper. It opens with no comment too, and then says how to get one in the margin.
-A phone's tool row has no room for it, so there it is in full screen's menu.
+Under 920 px the tool row has no room for Print and Share, so Download has an arrow whose menu holds both (Shlomi, 2027-01-02).
+Share keeps that menu open until its sheet is done with, because a slow file needs a second tap.
 
 - **Notes in the margin:** each page a little smaller, its comments in the right margin beside their
   passages. What you see is what you carry into an exam.

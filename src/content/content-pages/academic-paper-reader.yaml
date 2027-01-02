@@ -136,7 +136,7 @@ sections:
           A downloaded PDF keeps each comment as a note that opens on a click, and those notes usually
           stay off the paper when you print. So <strong>Print with notes</strong> in Highlight PDF lays
           the paper out for printing in three ways. The two with notes are ready once the paper has a comment.
-          On a phone it is in the full screen menu.
+          On a phone it is under the arrow beside Download.
       - kind: 'table'
         caption: 'The three print options, and when each one helps.'
         headers: ['Print option', 'What you get', 'Good for']

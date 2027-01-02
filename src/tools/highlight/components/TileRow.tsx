@@ -1,4 +1,6 @@
 import type { ComponentProps } from 'preact';
+import { useEffect } from 'preact/hooks';
+import { useMediaQuery } from '#lib/hooks/useMediaQuery.ts';
 import UndoRedoButtons from '#editor-ui/UndoRedoButtons.tsx';
 import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
 import FeedbackButton from '#editor-ui/FeedbackButton.tsx';
@@ -17,6 +19,7 @@ import MarkerButton from './MarkerButton.tsx';
 import PenHint from './PenHint.tsx';
 import DownloadDone from './DownloadDone.tsx';
 import PrintMenu, { PrintDropdown } from './PrintMenu.tsx';
+import SaveChoices from './SaveChoices.tsx';
 import styles from './HighlightWorkspace.module.css';
 
 /** What Share needs from useHighlightShare. */
@@ -24,8 +27,8 @@ type ShareProps = ReturnType<typeof useHighlightShare>;
 
 /**
  * Outside full screen: the editor card Sign and Redact show, in their strip and their order. The marker and its Undo and
- * Redo lead; Full screen and Replace sit past the free room, then Print, Share and Download. A phone's row has no room for
- * Print, which full screen keeps.
+ * Redo lead; Full screen and Replace sit past the free room, then Print, Share and Download. Under 920 px the last three are
+ * one: Download, with an arrow whose menu shares and prints.
  */
 export default function TileRow({ marks, undo, redo, touch, mark, printMenu, onPrintOpenChange, onToggleView, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps }: {
   marks: ReturnType<typeof useHighlightMarks>;
@@ -50,6 +53,9 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, onP
   const editorT = useHighlightEditorMessages();
   const shellT = useHighlightShellMessages();
   const { requestReplace, messages: shellMessages = shellT } = useToolShell();
+  const joined = useMediaQuery('(max-width: 919px)');
+  // Print's menu goes with its button, so it must not stand open when the button comes back. The keys below do the same for the arrow's.
+  useEffect(() => { if (joined) onPrintOpenChange(false); }, [joined]); // eslint-disable-line react-hooks/exhaustive-deps -- the width is the trigger
   const shortcuts = historyShortcuts(typeof navigator !== 'undefined' && isMacPlatform(navigator.platform));
   return (
     <ToolShell
@@ -70,12 +76,16 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, onP
           </svg>
           <span className={toolbarStyles.label}>{shellMessages.replaceShort}</span>
         </button>
-        <PrintDropdown open={printMenu.open} onOpenChange={onPrintOpenChange} withComments={printMenu.withComments} onChoose={printMenu.onChoose} />
+        {!joined && <PrintDropdown open={printMenu.open} onOpenChange={onPrintOpenChange} withComments={printMenu.withComments} onChoose={printMenu.onChoose} />}
         <EditorExportActions
-          variant="toolbar" canShare={!!shareProps?.canShare} shareReady={!!shareProps?.shareReady} disabled={false}
+          variant="toolbar" canShare={!joined && !!shareProps?.canShare} shareReady={!!shareProps?.shareReady} disabled={false}
           onDownload={onDownload} onPrepareShare={() => void shareProps?.onPrepareShare()} onShare={() => void shareProps?.onShare()}
           downloadLabel={t.capsule.download} shareLabel={t.capsule.share} keepDownloadOnPhone lang={editorT.lang} dir={editorT.dir}
-          downloadMenu={drive && <DriveSaveMenu drive={drive} />}
+          downloadMenu={joined ? (
+            <DriveSaveMenu key="joined" drive={drive} label={t.saveMenu}>
+              {(close) => <SaveChoices share={shareProps} withComments={printMenu.withComments} onPrint={printMenu.onChoose} close={close} />}
+            </DriveSaveMenu>
+          ) : drive && <DriveSaveMenu key="drive" drive={drive} />}
         />
       </div>
       {downloadFailed && <ErrorMessage title={t.downloadFailedTitle} fullWidth job>{downloadFailure}</ErrorMessage>}

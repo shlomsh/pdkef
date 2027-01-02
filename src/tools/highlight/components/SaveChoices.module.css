@@ -1,0 +1,5 @@
+/* Download's menu under 920 px: Share, a line, then the ways to print under their name, all on one left edge. */
+.line { height: 1px; margin: .25rem .5rem; background: var(--color-border); }
+/* One line, so it stands in the middle of its 44 px; a second line under it makes the item taller. Over the shared item's own classes. */
+.share.share.share.share { padding-block: .75rem; }
+.heading { padding: .45rem .5rem .25rem; font-size: var(--type-ui-small); font-weight: 600; color: var(--color-muted); }

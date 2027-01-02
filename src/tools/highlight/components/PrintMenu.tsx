@@ -17,11 +17,11 @@ const ITEM_ICONS: Record<PrintNotes, preact.JSX.Element> = {
   end: <svg {...icon}><rect x="5" y="2" width="14" height="11" rx="1.5" /><path d="M5 17h14M5 21h14" /></svg>,
 };
 
-/** The ways to print, as Sign's More menu draws an item: an icon, the name, and a line on what it does. One list for the row and full screen. */
-function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
+/** The ways to print, as Sign's More menu draws an item: an icon, the name, and a line on what it does. One list for the row, Download's menu and full screen; the menu around it walks the keys. */
+export function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
   const t = useHighlightMessages();
   return (
-    <div className={`${controls['dropdown-list']} ${controls.clean} ${styles.list}`} onKeyDown={walkItems}>
+    <div className={`${controls['dropdown-list']} ${controls.clean} ${styles.list}`}>
       {printMenuItems(withComments, t.print).map((item) => (
         <button
           key={item.notes} type="button" role="menuitem" class={`${controls['menu-item']} ${styles.item}`}
@@ -87,7 +87,7 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
           </button>
         }
         content={
-          <div ref={menuRef} className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Tab') close(); }} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
+          <div ref={menuRef} className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Tab') close(); else walkItems(e); }} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
             <PrintMenuList withComments={withComments} onChoose={choose} />
           </div>
         }
@@ -145,7 +145,7 @@ export default function PrintMenu({ open, withComments, onChoose, onClose, ancho
     <span class={`${styles.wrap} ${styles.floating}`} ref={rootRef} onKeyDown={onKeyDown}
       style={anchor ? { top: `${anchor.top}px`, left: left === undefined ? undefined : `${left}px`, visibility: open && left === undefined ? 'hidden' : undefined } : undefined}>
       {open && (
-        <div class={`${controls.popover} ${controls['toolbar-menu']} ${styles.menu}`} role="menu" aria-label={t.capsule.print}>
+        <div class={`${controls.popover} ${controls['toolbar-menu']} ${styles.menu}`} role="menu" aria-label={t.capsule.print} onKeyDown={walkItems}>
           <PrintMenuList withComments={withComments} onChoose={(notes) => { onClose(); onChoose(notes); }} />
         </div>
       )}

@@ -6,7 +6,10 @@ import workspaceStyles from '#editor-ui/Workspace.module.css';
 import toolbarStyles from '#editor-ui/SignToolbar.module.css';
 import HighlightWorkspace from './HighlightWorkspace.tsx';
 import styles from './HighlightWorkspace.module.css';
+import { englishHighlightMessages as t } from '../messages.ts';
 import { useHighlightComments } from '../hooks/useHighlightComments.ts';
+import { useHighlightShare } from '../hooks/useHighlightShare.ts';
+import { usePdfShare } from '#lib/output/usePdfShare.js';
 import type { CommentElement, EditorElement, HighlightElement } from '#editor/model/editorModel.ts';
 import { DEFAULT_MARKER } from '../lib/marker/markerState.ts';
 import { NOTES_W } from '../lib/zoom/fit.ts';
@@ -19,11 +22,14 @@ const printedWith = () => vi.mocked(PrintSheets).mock.calls.at(-1)?.[0].notes;
 
 type WorkspaceProps = Parameters<typeof HighlightWorkspace>[0];
 
-/** The workspace with the comments view PdfHighlightTool gives it, over the marks the test supplies. */
-function Harness(props: Omit<WorkspaceProps, 'comments' | 'dispatch'>) {
+/** The workspace with the comments view and the share PdfHighlightTool gives it, over the marks the test supplies. `makeFile` builds what is shared. */
+function Harness({ makeFile = async () => pdf(), ...props }: Omit<WorkspaceProps, 'comments' | 'dispatch'> & { makeFile?: () => Promise<Blob | null> }) {
   const { marks } = props;
   const comments = useHighlightComments({ state: marks.state, dispatch: marks.dispatch, logAction: marks.logAction, announce: () => {} });
-  return <HighlightWorkspace {...props} comments={comments} dispatch={marks.dispatch} />;
+  const share = usePdfShare();
+  const prepareFile = async () => { const made = await makeFile(); return made ? share.prepare(made, 'a.pdf') : false; };
+  const shareProps = useHighlightShare({ share, prepareFile, resetKey: 0, setAnnouncement: () => {} });
+  return <HighlightWorkspace {...props} shareProps={shareProps} comments={comments} dispatch={marks.dispatch} />;
 }
 
 let container: HTMLElement | null = null;
@@ -32,10 +38,11 @@ afterEach(() => {
   if (container) { act(() => render(null, container!)); container.remove(); container = null; }
 });
 
+const pdf = () => new Blob(['%PDF-1.4'], { type: 'application/pdf' });
 let redraw: (level: number) => void = () => {};
 let redrawFullscreen: (on: boolean) => void = () => {};
 
-function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; fullscreenSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
+function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; fullscreenSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn(), makeFile?: () => Promise<Blob | null>) {
   const zoomAt = (level: number) => ({
     zoom: level, setting: 'width', pages: [], sizes: [], board: { boardWidth: 0, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
@@ -51,7 +58,7 @@ function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; f
     <Harness
       pdfDocument={{} as PDFDocumentProxy} numPages={0} pageLimit={1024 ** 3} fileName="a.pdf" zoom={zoomAt(level)} marks={marks} undo={vi.fn()} redo={vi.fn()}
       setAnnouncement={vi.fn()} onDownload={vi.fn()} workspaceRef={{ current: null }} columnRef={{ current: null }}
-      onToggleFullscreen={onToggleFullscreen} {...view}
+      onToggleFullscreen={onToggleFullscreen} makeFile={makeFile} {...view}
     />,
     container!,
   ));
@@ -369,6 +376,98 @@ describe('HighlightWorkspace notes (R28, R29)', () => {
       expect((menu.parentElement as HTMLElement).style.left).toBe('300px');
       act(() => render(null, container!));
     }
+  });
+});
+
+describe('Download with its arrow, under 920 px', () => {
+  // Forced: jsdom has no navigator.share, so the sheet is a function that waits for the test to answer it.
+  let answer: { done(): void; refuse(): void } | null = null;
+  const canShare = () => Object.defineProperty(navigator, 'share', {
+    configurable: true, value: () => new Promise<void>((done, fail) => { answer = { done, refuse: () => fail(new Error('the tap ran out')) }; }),
+  });
+  afterEach(() => { delete (navigator as { share?: unknown }).share; answer = null; });
+  const inRow = { fullscreen: false, pseudoFullscreen: false };
+  const names = () => [...container!.querySelectorAll('[data-editor-toolbar] button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+  const items = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')];
+  const nameOf = (item: HTMLElement) => item.querySelector('span > span')!.textContent;
+  const openMenu = () => act(() => container!.querySelector<HTMLElement>('[data-drive-arrow]')!.click());
+  const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+  const status = () => document.querySelector('[role="menu"] [data-share-status]')?.textContent;
+
+  it('the row holds Download and the arrow in place of Print and Share; from 920 px they are buttons of their own', () => {
+    canShare();
+    setScreen({ width: 919 });
+    mount(inRow);
+    expect(names()).toEqual(['Marker', 'Undo', 'Redo', 'Full screen', 'Replace file', 'Download', t.saveMenu]);
+    act(() => render(null, container!));
+    setScreen({ width: 920 });
+    mount(inRow);
+    expect(names()).toEqual(['Marker', 'Undo', 'Redo', 'Full screen', 'Replace file', 'Print with notes', 'Share', 'Download']);
+  });
+
+  it('the menu holds Share, then the ways to print under their heading, and a choice prints and closes it', () => {
+    canShare();
+    setScreen({ width: 390 });
+    mount(inRow, [mark, note]);
+    openMenu();
+    expect(items().map(nameOf)).toEqual(['Share', 'Notes in the margin', 'Notes at the end', 'Pages only']);
+    expect(document.querySelector('[role="menu"] [role="group"]')!.getAttribute('aria-label')).toBe('Print with notes');
+    vi.mocked(PrintSheets).mockClear();
+    act(() => items()[2].click());
+    expect(printedWith()).toBe('end');
+    expect(items()).toEqual([]);
+  });
+
+  it('a browser that cannot share has the ways to print alone', () => {
+    setScreen({ width: 390 });
+    mount(inRow);
+    openMenu();
+    expect(items().map(nameOf)).toEqual(['Notes in the margin', 'Pages only']);
+  });
+
+  it('Share keeps the menu open while the file is made, asks for another tap when it took too long, and closes once the sheet is done', async () => {
+    canShare();
+    setScreen({ width: 390 });
+    let made!: () => void;
+    mount(inRow, [], undefined, () => new Promise((resolve) => { made = () => resolve(pdf()); }));
+    openMenu();
+    act(() => items()[0].click());
+    expect(status()).toBe(t.sharePreparing);
+    made();
+    await settle();
+    answer!.refuse();
+    await settle();
+    expect(status()).toBe(t.shareReady);
+    act(() => items()[0].click());
+    expect(items()).not.toEqual([]);
+    answer!.done();
+    await settle();
+    expect(items()).toEqual([]);
+  });
+
+  it('a menu left open as the window crosses 920 px is closed when its button comes back', () => {
+    setScreen({ width: 919 });
+    mount(inRow);
+    openMenu();
+    expect(items()).not.toEqual([]);
+    act(() => setScreen({ width: 920 }));
+    expect(items()).toEqual([]);
+    act(() => { container!.querySelector<HTMLElement>('[data-print] button')!.click(); });
+    expect(items()).not.toEqual([]);
+    act(() => setScreen({ width: 919 }));
+    expect(items()).toEqual([]);
+    act(() => setScreen({ width: 920 }));
+    expect(items()).toEqual([]);
+  });
+
+  it('a file that could not be made says so in the menu', async () => {
+    canShare();
+    setScreen({ width: 390 });
+    mount(inRow, [], undefined, async () => null);
+    openMenu();
+    act(() => items()[0].click());
+    await settle();
+    expect(status()).toBe(t.shareError);
   });
 });
 
