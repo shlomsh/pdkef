@@ -199,9 +199,7 @@ test.describe('thumbnails after a reload', () => {
     })));
     await page.locator('input[type="file"]').setInputFiles(files);
     await expect(page.locator('[data-state="ready"]')).toBeVisible({ timeout: 15_000 });
-    // The rail's status line (`.draft-status-row` since the rail reorder; a
-    // `.draft-chip` before that).
-    await expect(page.locator('[class*="draft-status-row"]').filter({ hasText: 'Draft saved' }).first()).toBeAttached({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="draft-status"]').filter({ hasText: 'Draft saved' }).first()).toBeAttached({ timeout: 10_000 });
 
     // Scrolled before the grid has its height, the reload would open at the top and prove nothing.
     await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();

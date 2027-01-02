@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MergeRailContent from './MergeRailContent.tsx';
 import railStyles from './MergeRail.module.css';
 import { toEntry, type FileEntry } from '../lib/mergeModel.ts';
-import { sortOptionsOf } from '../lib/mergeView.ts';
+import { orderMenuOf } from '../lib/mergeView.ts';
 import { englishMergeMessages } from '../messages.ts';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 
@@ -32,19 +32,11 @@ describe('MergeRailContent', () => {
         entries={[entry('a.pdf'), entry('b.pdf')]}
         listRef={createRef<HTMLUListElement>()}
         canReorderFiles
-        rearranged={false}
-        showSortControls
-        sortMode="added"
-        sortOptions={sortOptionsOf(englishMergeMessages)}
-        draftStatusLabel={null}
-        draftHint={englishShellMessages.draftRetentionInfo}
-        showPickedUpSentence={false}
-        isRestoredWorkspace={false}
+        order={orderMenuOf([entry('a.pdf'), entry('b.pdf')], 'added', { mixed: false, grouped: true }, englishMergeMessages)}
         onRemove={() => {}}
         onRowKeyDown={() => {}}
         onRowClick={() => {}}
-        onSortChange={() => {}}
-        onResetOrder={() => {}}
+        onOrderChange={() => {}}
         onAdd={() => {}}
         onClear={() => {}}
         t={englishMergeMessages}
@@ -107,24 +99,26 @@ describe('MergeRailContent', () => {
   });
 
   it('sorts with the styled menu, Reverse as its own option', () => {
-    const onSortChange = vi.fn();
-    mount({ onSortChange });
+    const onOrderChange = vi.fn();
+    mount({ onOrderChange });
     const trigger = container.querySelector('button[aria-haspopup="listbox"]') as HTMLButtonElement;
     act(() => trigger.click());
     const labels = Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim());
     expect(labels).toContain('Reversed');
     const reversed = Array.from(document.body.querySelectorAll('[role="option"]')).find((o) => o.textContent?.trim() === 'Reversed') as HTMLElement;
     act(() => reversed.click());
-    expect(onSortChange).toHaveBeenCalledTimes(1);
-    expect(onSortChange).toHaveBeenCalledWith('reversed');
+    expect(onOrderChange).toHaveBeenCalledTimes(1);
+    expect(onOrderChange).toHaveBeenCalledWith('reversed');
   });
 
-  it('swaps the sort menu for Reset order once pages were rearranged across files', () => {
-    const onResetOrder = vi.fn();
-    mount({ rearranged: true, onResetOrder });
-    expect(container.querySelector('button[aria-haspopup="listbox"]')).toBeNull();
-    act(() => (container.querySelector('[data-rearranged-note] button') as HTMLButtonElement).click());
-    expect(onResetOrder).toHaveBeenCalledTimes(1);
+  it('counts the files at the head of the list, with the order menu only from two files on', () => {
+    const head = () => container.querySelector('[data-list-head]') as HTMLElement;
+    mount({ entries: [entry('a.pdf')], order: null });
+    expect(head().textContent).toBe('1 file');
+    expect(head().querySelector('button[aria-haspopup="listbox"]')).toBeNull();
+    mount();
+    expect(head().textContent).toContain('2 files');
+    expect(head().querySelector('button[aria-haspopup="listbox"]')).not.toBeNull();
   });
 
   it('gives Add files and Clear all files an icon each and calls their handlers', () => {
@@ -139,28 +133,6 @@ describe('MergeRailContent', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onClear).not.toHaveBeenCalled();
     act(() => clear.click());
-    expect(onClear).toHaveBeenCalledTimes(1);
-  });
-
-  it('says "Draft not saved" with no retention hint, and shows the hint beside "Draft saved"', () => {
-    mount({ draftStatusLabel: 'Draft not saved', draftHint: null });
-    const row = container.querySelector('[data-testid="draft-status-row"]') as HTMLElement;
-    expect(row.textContent).toBe('Draft not saved');
-    expect(row.querySelector('[tabindex="0"][aria-describedby]')).toBeNull();
-    mount({ draftStatusLabel: 'Draft saved', draftHint: englishShellMessages.draftRetentionInfo });
-    const saved = container.querySelector('[data-testid="draft-status-row"]') as HTMLElement;
-    expect(saved.textContent).toContain('Draft saved');
-    expect(saved.querySelector('[tabindex="0"][aria-describedby]')).not.toBeNull();
-  });
-
-  it('shows no draft row for a fresh pick, and the restore sentence with Start fresh for a restored one', () => {
-    const onClear = vi.fn();
-    mount({ onClear });
-    expect(container.querySelector('[data-testid="draft-status-row"]')).toBeNull();
-    mount({ showPickedUpSentence: true, isRestoredWorkspace: true, onClear });
-    const row = container.querySelector('[data-testid="draft-status-row"]') as HTMLElement;
-    expect(row.textContent).toContain('Picked up where you left off');
-    act(() => (row.querySelector('button') as HTMLButtonElement).click());
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 });

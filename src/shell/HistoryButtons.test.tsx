@@ -12,7 +12,7 @@ describe('HistoryButtons', () => {
     container.remove();
   });
 
-  function mount(props: { canUndo: boolean; canRedo: boolean; onUndo?: () => void; onRedo?: () => void }) {
+  function mount(props: { canUndo: boolean; canRedo: boolean; onUndo?: () => void; onRedo?: () => void; icons?: boolean }) {
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => render(
@@ -26,6 +26,16 @@ describe('HistoryButtons', () => {
     mount({ canUndo: true, canRedo: true });
     expect(button('Undo last change').textContent).toBe('Undo');
     expect(button('Redo last undone change').textContent).toBe('Redo');
+  });
+
+  it('tips each arrow button with its label, and the word buttons not at all', () => {
+    mount({ canUndo: true, canRedo: true, icons: true });
+    expect(button('Undo last change').getAttribute('data-tip')).toBe('Undo last change');
+    expect(button('Redo last undone change').getAttribute('data-tip')).toBe('Redo last undone change');
+    render(null, container);
+    container.remove();
+    mount({ canUndo: true, canRedo: true });
+    expect(container.querySelector('[data-tip]')).toBeNull();
   });
 
   it('disables a button that cannot act', () => {

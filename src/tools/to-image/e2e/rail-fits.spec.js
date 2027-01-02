@@ -18,7 +18,7 @@ async function openTwoPages(page) {
   await page.locator('[data-rail] [data-rail-pinned] a[data-state]').waitFor();
 }
 
-const railScroll = (page) => page.locator('[data-rail] > :first-child');
+const railScroll = (page) => page.locator('[data-rail] [class*="rail-scroll"]');
 
 test('a short window: the options scroll, and Invert is reached above Download', async ({ page }) => {
   await page.setViewportSize({ width: 1030, height: 720 });

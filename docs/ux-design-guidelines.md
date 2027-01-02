@@ -89,27 +89,34 @@ the setting changes the shape of the output, the canvas changes shape with it, i
 is the setting. Never number a step that needs no action; "1. Select mode" over a preselected default
 is exactly what gets skipped.
 
-Explanations are one line, appear when they apply and disappear when they do not. "Pages moved across
-files, so files no longer drag as a whole" shows only after a page has crossed a file, with Reset
-order on the same line. Above the first thumbnail there is only the heading and the count. The
+Explanations are one line, appear when they apply and disappear when they do not. "Pages are mixed
+across files" is a tip on the order menu, only after a page has crossed a file. Above the first thumbnail there is only the heading and the count. The
 cognitive budget of the loaded state is: heading, one status line, the document, the rail.
 
 ## 4. Every row is one kind of thing
 
 The rail order that came out of the review, top to bottom, each row a single kind:
 
-1. the inputs (file list), with its own footer note when one applies;
-2. a status line ("Draft saved", "Saving draft…"), alone, end-aligned, so its changing width never
-   moves a control and the RTL edition mirrors it for free;
-3. commands on the list (Add files, Clear all);
-4. the setting that changes the output (Add page numbers);
-5. the primary control (Download);
-6. next steps (Share, Compress, Sign), each with its tool's icon.
+1. the inputs: how many files and the order they are in, then the list;
+2. commands on the list (Add files, Clear all);
+3. passing lines (a failed hand-off, the install line), above the divider so they never move Download;
+4. a divider, and under it, at the card's foot, what makes the file: the setting that changes the
+   output (Add page numbers), the primary control (Download), then the next steps (Share, Compress,
+   Sign), each with its tool's icon.
+
+Everything under the divider stands in one place from two files up, however many there are and however
+tall the window is; a long list fades at its foot and scrolls (owner, 2027-01-02). What is true of the document
+rather than of its files (the page count, "Draft saved", "Picked up where you left off") goes on the
+quiet line under its name, where the parts come and go along the line and nothing below moves.
+
+An order made by hand is a state of the order menu ("Custom order"), not a note beside it: the menu
+says why on hover, its first choice puts the pages back by file, and any step that loses such an order
+shows a chip that brings it back.
 
 Do not mix a setting into a row of commands: a switch among buttons reads as a button. Do not put a
-"·" between buttons; that is link grammar. Reset order, Add files and Clear all are buttons and look
-like buttons: bordered, no fill, one height (36px face, 44px hit area). Underline is for links that
-navigate.
+"·" between buttons; that is link grammar. Add files is a bordered button, no fill. Clear all empties
+the list, so it is quieter: an icon and muted words at the row's other end. Both are 36px tall with a
+44px hit area. Underline is for links that navigate, or a word of a sentence that acts (Start fresh).
 
 Scan has no list in its rail, so its Clear all is not a rail command. It sits small and quiet at the
 end of the name row, on a phone and on desktop alike, and nothing that empties the work sits right

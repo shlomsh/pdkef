@@ -6,7 +6,6 @@ import { useMergeTool } from '../hooks/useMergeTool.ts';
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { englishMergeMessages as t } from '../messages.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
-import type { BeforeInstallPromptEvent } from '../state/mergeState.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
@@ -62,11 +61,6 @@ describe('MergeRailPinned', () => {
             hasFailedEntry={false}
             isOutputNameBeingRenamed={false}
             onChooseFiles={() => {}}
-            onStartAgain={() => {}}
-            showInstallLine={false}
-            installPrompt={null}
-            onIos={false}
-            onInstall={() => {}}
             t={t}
             sm={sm}
             {...extra}
@@ -86,12 +80,6 @@ describe('MergeRailPinned', () => {
     await waitUntil(() => expect(box().getAttribute('href')).toBeTruthy());
     return box();
   };
-  // The anchor's own navigation is jsdom's to refuse; the product's handler has run before the click reaches the container.
-  const tapDownload = (link: HTMLAnchorElement) => act(() => {
-    container.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-  });
-
   it('asks for one more file with one file, with Choose files as the only way on', async () => {
     const onChooseFiles = vi.fn();
     await mount([await twoPages('a.pdf')], { onChooseFiles });
@@ -127,48 +115,6 @@ describe('MergeRailPinned', () => {
     expect(link.getAttribute('download')).toBe('merged_a.pdf');
     expect(link.textContent).toContain('4 pages');
     expect(harness.blobForUrl(link.getAttribute('href'))?.type).toBe('application/pdf');
-  });
-
-  it('shows Start again only after a download, and calls it', async () => {
-    const onStartAgain = vi.fn();
-    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')], { build: true, onStartAgain });
-    const link = await readyLink();
-    expect(buttonLabels()).not.toContain('Start again');
-    tapDownload(link);
-    expect(box().getAttribute('data-state')).toBe('saved');
-    const startAgain = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Start again') as HTMLButtonElement;
-    act(() => startAgain.click());
-    expect(onStartAgain).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the install line for the saved state, and only when it is due', async () => {
-    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')], { build: true, showInstallLine: true });
-    const link = await readyLink();
-    expect(container.querySelector('[data-install-line]')).toBeNull();
-    tapDownload(link);
-    expect(container.querySelector('[data-install-line]')?.textContent).toContain('works even without a connection');
-    expect(container.querySelector('[data-install-line]')?.textContent).toContain(t.installOther);
-  });
-
-  it('shows no install line in the saved state when it is not due', async () => {
-    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')], { build: true, showInstallLine: false });
-    tapDownload(await readyLink());
-    expect(container.querySelector('[data-install-line]')).toBeNull();
-  });
-
-  it('offers the browser install prompt as a link in the install line, and the iOS wording on iOS', async () => {
-    const onInstall = vi.fn();
-    const installPrompt: BeforeInstallPromptEvent = Object.assign(new Event('beforeinstallprompt'), { prompt: () => Promise.resolve() });
-    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')], { build: true, showInstallLine: true, installPrompt, onInstall });
-    tapDownload(await readyLink());
-    const install = container.querySelector('[data-install-line] button') as HTMLButtonElement;
-    expect(install.textContent).toBe('install');
-    act(() => install.click());
-    expect(onInstall).toHaveBeenCalledTimes(1);
-    act(() => render(null, container));
-    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')], { build: true, showInstallLine: true, onIos: true });
-    tapDownload(await readyLink());
-    expect(container.querySelector('[data-install-line]')?.textContent).toContain(t.installIos);
   });
 
   describe('asks for the output before the quiet wait ends', () => {

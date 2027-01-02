@@ -1,4 +1,6 @@
+/* The tip (tip.module.css) says why the order reads as it does. */
 .sort-trigger {
+  composes: tip from './tip.module.css';
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -66,6 +68,21 @@
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+/* An action on the order, apart from the orders under it: the line sits in its own margin. */
+.sort-option[data-separated] {
+  position: relative;
+  margin-block-end: 9px;
+  font-weight: 600;
+}
+
+.sort-option[data-separated]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0.3rem;
+  inset-block-end: -6px;
+  border-block-end: 1px solid var(--color-border);
 }
 
 .sort-option:hover,

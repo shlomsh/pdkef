@@ -13,7 +13,7 @@ import { useMergeDraft, type UseMergeDraftOptions, type UseMergeDraftResult } fr
 export interface MergeDraftPersistenceProps extends UseMergeDraftOptions {
   onStateChange: (state: Pick<UseMergeDraftResult, 'isRestoring' | 'draftSaveState'>) => void;
   /** Called with the hook's clearDraft once, so the island can call it from
-   * Clear all / Start again without holding a reference to this component. */
+   * Clear all without holding a reference to this component. */
   registerClear: (clear: UseMergeDraftResult['clearDraft']) => void;
 }
 

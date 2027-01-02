@@ -1,4 +1,5 @@
 import type { ComponentChildren, RefObject } from 'preact';
+import { useRef } from 'preact/hooks';
 import { Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { formatFileSize } from '#lib/text/format.js';
@@ -7,7 +8,7 @@ import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import docStyles from './MergeDocument.module.css';
 import { tagStyle } from './tagStyle.ts';
-import { useChipRows } from '../hooks/useChipRows.ts';
+import { useMoreBelow } from '../hooks/useMoreBelow.ts';
 import type { FileEntry } from '../lib/mergeModel.ts';
 import type { MergeMessages } from '../messages';
 import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
@@ -55,8 +56,8 @@ export function MergePhoneDownload({ downloadFlow, prepared, fileName, detail, t
   );
 }
 
-/* The restore sentence's phone placement (review P2, item 3): the rail's own
-   copy is CSS-hidden on phones, so for its 5 seconds this takes the touch
+/* The restore sentence's phone placement (review P2, item 3): the copy under
+   the name has no room beside Download, so for its 5 seconds this takes the touch
    hint's line, under the pinned chips, never pinned itself. */
 export function MergeRestoreNote({ onStartFresh, t }: { onStartFresh: () => void; t: MergeMessages }) {
   return (
@@ -72,7 +73,8 @@ export function MergeRestoreNote({ onStartFresh, t }: { onStartFresh: () => void
    Shlomi (2026-12-17): the chips wrap like a page, pinned under the name
    line with two rows in view; more files scroll up into those two rows. Sort, Undo, Redo and Clear all are in the tool row below. */
 export default function MergeChipBar({ entries, chipListRef, onRemove, t }: MergeChipBarProps) {
-  const scrollRef = useChipRows();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useMoreBelow(scrollRef);
   return (
     <>
       <p class="sr-only" id="reorder-hint">{t.reorderHint}</p>

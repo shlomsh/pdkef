@@ -179,7 +179,7 @@ test('a click places the caret where clicked, never select-all, never the start'
   expect(midText.endsWith('XYZ')).toBe(false);
 });
 
-/* Team-lead brief, part C: the rail's six blocks (file list, draft status,
+/* Team-lead brief, part C: the rail's blocks (the count and order, file list,
    Add files/Clear all, Add page numbers, Download, hand-off row) in order,
    no "Options" or "Saves as" text anywhere, at the 1280x900 the brief names. */
 test('rail acceptance at 1280x900: item order, no Options/Saves-as text, 16x16 hand-off icons', async ({ page }) => {
@@ -212,14 +212,14 @@ test('rail acceptance at 1280x900: item order, no Options/Saves-as text, 16x16 h
     return out;
   });
   const kinds = labels.map((label) => {
+    if (/list-head/.test(label)) return 'list-head';
     if (/file-list/.test(label)) return 'file-list';
-    if (/draft-status-row/.test(label)) return 'draft-status';
     if (/quiet-row/.test(label)) return 'quiet-row';
     if (/page-numbers-row/.test(label)) return 'page-numbers';
     if (/handoff-row/.test(label)) return 'handoff-row';
     return 'other';
   }).filter((k) => k !== 'other');
-  expect(kinds).toEqual(['file-list', 'draft-status', 'quiet-row', 'page-numbers', 'handoff-row']);
+  expect(kinds).toEqual(['list-head', 'file-list', 'quiet-row', 'page-numbers', 'handoff-row']);
 
   const handoffSvgSizes = await page.locator('[class*="handoff-row"] svg').evaluateAll((nodes) => nodes.map((n) => {
     const r = n.getBoundingClientRect();
@@ -292,17 +292,47 @@ test('desktop rail stays inside the viewport and only its file list scrolls', as
     .filter((el) => el.scrollWidth > el.clientWidth + 1).length);
   expect(sideways).toBe(0);
 
-  // The rail's options scroll, so they clip: the Draft saved hint at its end edge opens back over the row.
-  const draftRow = rail.getByTestId('draft-status-row');
-  await expect(draftRow).toContainText('Draft saved');
-  await draftRow.locator('[aria-describedby]').hover();
-  const [bubbleBox, scrollBox] = await Promise.all([
-    draftRow.getByRole('tooltip').boundingBox(),
-    rail.locator('[class*="rail-scroll"]').boundingBox(),
-  ]);
-  if (!bubbleBox || !scrollBox) throw new Error('The hint bubble or the rail has no bounding box');
-  expect(bubbleBox.x).toBeGreaterThanOrEqual(scrollBox.x);
-  expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width);
-  expect(bubbleBox.y).toBeGreaterThanOrEqual(scrollBox.y);
-  expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height);
+  // More files wait under the list's foot, so it fades.
+  await expect(fileList).toHaveAttribute('data-more', '');
 });
+
+/* Shlomi, 2027-01-02: Download and what goes with it stand at the card's foot
+   under a divider, in one place however many files there are, before and after
+   a download, and also in a window taller than the 900px first screen. */
+for (const { lang, route, height } of [
+  { lang: 'English', route: '/merge/', height: 900 },
+  { lang: 'Hebrew', route: '/he/merge/', height: 1200 },
+]) {
+  test(`Download stays at the card's foot with two files, twelve, and after a save (${lang}, ${height}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height });
+    await page.goto(route);
+    await waitForIsland(page);
+    const named = (from, count) => Promise.all(Array.from({ length: count }, async (_, i) => {
+      const name = `file-${from + i}.pdf`;
+      return { name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name) };
+    }));
+    const pinned = page.locator('[data-rail-pinned]');
+    const place = () => page.evaluate(() => {
+      const foot = document.querySelector('[data-rail-pinned]').getBoundingClientRect();
+      const download = document.querySelector('[data-rail-pinned] a[data-state]').getBoundingClientRect();
+      const card = document.querySelector('[data-tool-loaded]').getBoundingClientRect();
+      return { download: Math.round(download.top - card.top), toFoot: Math.round(card.bottom - foot.bottom) };
+    });
+
+    await page.locator('input[type="file"]').setInputFiles(await named(1, 2));
+    await pinned.locator('[data-state="ready"]').waitFor();
+    await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();
+    const two = await place();
+    // The card's own 16px padding and 1px border.
+    expect(two.toFoot).toBeLessThanOrEqual(18);
+
+    await page.locator('input[type="file"]').setInputFiles(await named(3, 10));
+    await expect(page.locator('[data-rail] li[data-file-id]')).toHaveCount(12);
+    await pinned.locator('[data-state="ready"]').waitFor();
+    expect((await place()).download).toBe(two.download);
+
+    await pinned.locator('a[data-state="ready"]').click();
+    await pinned.locator('[data-state="saved"]').waitFor();
+    expect((await place()).download).toBe(two.download);
+  });
+}

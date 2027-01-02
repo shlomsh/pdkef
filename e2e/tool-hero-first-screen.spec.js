@@ -418,7 +418,7 @@ test.describe('Merge restore', () => {
       name, mimeType: 'application/pdf', buffer: readFileSync(new URL(`../src/lib/__fixtures__/${name}`, import.meta.url)),
     })));
     await expect(page.locator('ul[class*="grid"] > li[data-key]').first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[class*="draft-status-row"]', { hasText: 'Draft saved' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="draft-status"]', { hasText: 'Draft saved' })).toBeVisible({ timeout: 15_000 });
     await page.close();
 
     const restored = await context.newPage();

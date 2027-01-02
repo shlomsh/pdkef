@@ -23,6 +23,7 @@
 }
 
 .icon {
+  composes: tip from './tip.module.css';
   min-width: 44px;
   min-height: 44px;
   padding: 0;
@@ -47,4 +48,22 @@
 .button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* The arrow fades, not the button: a faded button would fade its tip too. */
+.icon:disabled {
+  border-color: var(--color-border);
+  opacity: 1;
+}
+
+.icon:disabled svg {
+  opacity: 0.45;
+}
+
+/* One control height in a desktop header for a mouse: 36px faces, 44px to touch (PDK-191). */
+@media (min-width: 1024px) and (pointer: fine) {
+  .icon {
+    min-width: 36px;
+    min-height: 36px;
+  }
 }

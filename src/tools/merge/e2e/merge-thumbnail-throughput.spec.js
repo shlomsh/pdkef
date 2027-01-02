@@ -70,7 +70,7 @@ test('a draft restored at 375px wide renders its visible row within 2.5s of relo
   // actually persist (useMergeDraft.ts's 700ms autosave debounce) before
   // reloading.
   await expect(
-    page.locator('[class*="draft-status-row"]', { hasText: 'Draft saved' }),
+    page.locator('[data-testid="draft-status"]', { hasText: 'Draft saved' }),
   ).toBeVisible({ timeout: 10_000 });
 
   await page.setViewportSize({ width: 375, height: 812 });

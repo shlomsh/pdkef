@@ -48,7 +48,7 @@ describe('PdfMergeTool in Chromium', () => {
   }
   const dom = () => container as HTMLDivElement;
   const fileNames = () => Array.from(dom().querySelectorAll('ul[aria-describedby="reorder-hint"] > li [data-file-name]')).map((el) => el.textContent);
-  const heading = () => dom().querySelector('#page-grid-heading');
+  const statusLine = () => dom().querySelector('[data-output-count]')?.parentElement;
   const downloadLink = () => dom().querySelector('a[data-state][href]');
   async function loadFiles(files: File[]) {
     await act(async () => { setInputFiles(dom().querySelector('input[type="file"]'), files); });
@@ -58,12 +58,12 @@ describe('PdfMergeTool in Chromium', () => {
     mount();
     await loadFiles([await pagesPdf([100, 100], 'a.pdf'), await pagesPdf([110, 110], 'b.pdf')]);
     // The grid arrives through a dynamic import(); it names the total of four pages (two files, two pages each).
-    await waitUntil(() => expect(heading()?.textContent).toContain('4 pages'));
+    await waitUntil(() => expect(statusLine()?.textContent).toContain('4 pages'));
     await waitUntil(() => expect(downloadLink()).not.toBeNull());
     const href = downloadLink()?.getAttribute('href');
     expect(mergePdfs).toHaveBeenCalledOnce();
-    await waitUntil(() => expect(heading()?.textContent).not.toContain('rendered'));
-    expect(heading()?.textContent).toContain('4 pages');
+    await waitUntil(() => expect(statusLine()?.textContent).not.toContain('rendered'));
+    expect(statusLine()?.textContent).toContain('4 pages');
     // The thumbnails arrived after the pre-merge started, and did not restart it.
     await waitUntil(() => expect(dom().querySelectorAll('ul[data-page-grid] > li[data-key] img').length).toBe(4));
     expect(mergePdfs).toHaveBeenCalledOnce();

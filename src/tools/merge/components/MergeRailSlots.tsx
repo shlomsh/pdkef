@@ -1,6 +1,6 @@
-import { draftHintOf } from '#shell/DraftRetentionHint.tsx';
 import type { MergeWorkspaceProps } from './MergeWorkspace.tsx';
 import MergeRailContent from './MergeRailContent.tsx';
+import MergeRailNote from './MergeRailNote.tsx';
 import MergeRailPinned from './MergeRailPinned.tsx';
 
 interface SlotProps {
@@ -10,29 +10,36 @@ interface SlotProps {
 
 /** The desktop rail's file list, wired from the workspace props. Presentational only. */
 export function MergeRailContentSlot({ p, requestReplace, requestClear }: SlotProps & { requestClear: () => void }) {
-  const { state, entries, t, sm } = p;
+  const { entries, t, sm } = p;
   return (
     <MergeRailContent
       entries={entries}
       listRef={p.listRef}
       canReorderFiles={p.canReorderFiles}
-      rearranged={p.rearranged}
-      showSortControls={p.showSortControls}
-      sortMode={p.sortMode}
-      sortOptions={p.sortOptions}
-      draftStatusLabel={p.draftStatusLabel}
-      draftHint={state.draftModuleFailed ? null : draftHintOf(state.draftSaveState, sm)}
-      showPickedUpSentence={state.showPickedUpSentence}
-      isRestoredWorkspace={state.isRestoredWorkspace}
+      order={p.order}
+      onOrderChange={p.onOrderChange}
       onRemove={p.onRemove}
       onRowKeyDown={p.onRowKeyDown}
       onRowClick={p.onRowClick}
-      onSortChange={p.onSortChange}
-      onResetOrder={p.onResetOrder}
       onAdd={requestReplace}
       onClear={requestClear}
       t={t}
       sm={sm}
+    />
+  );
+}
+
+/** The passing lines above the pinned footer, wired from the workspace props. */
+export function MergeRailNoteSlot({ p }: Pick<SlotProps, 'p'>) {
+  const { state, t } = p;
+  return (
+    <MergeRailNote
+      handoffFailed={p.downloadFlow.handoffFailed}
+      showInstallLine={p.downloadFlow.downloadState === 'saved' && state.showInstallLine}
+      installPrompt={state.installPrompt}
+      onIos={state.onIos}
+      onInstall={p.onInstall}
+      t={t}
     />
   );
 }
@@ -56,11 +63,6 @@ export function MergeRailPinnedSlot({ p, requestReplace }: SlotProps) {
       hasFailedEntry={!!p.failedEntry}
       isOutputNameBeingRenamed={state.isRenamingOutputName}
       onChooseFiles={requestReplace}
-      onStartAgain={p.onStartAgain}
-      showInstallLine={state.showInstallLine}
-      installPrompt={state.installPrompt}
-      onIos={state.onIos}
-      onInstall={p.onInstall}
       t={t}
       sm={sm}
     />

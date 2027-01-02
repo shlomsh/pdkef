@@ -1,5 +1,5 @@
 import type { RefObject } from 'preact';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect } from 'preact/hooks';
 
 /** Marks a scroller that has more below what it shows, so its foot fades. */
 function markMore(scroll: HTMLElement): void {
@@ -7,14 +7,12 @@ function markMore(scroll: HTMLElement): void {
 }
 
 /**
- * The phone's file chips (Shlomi, 2026-12-17, on his iPhone): they wrap like
- * a page, two rows in view, and the rest scroll up into the window. This only
- * keeps `data-more` on the window while rows wait below, by attribute (no
- * render), after every render, scroll and resize.
+ * Keeps `data-more` on a scrolling list of files while rows wait below, by
+ * attribute (no render), after every render, scroll and resize: the phone's
+ * chips (Shlomi, 2026-12-17, on his iPhone: two rows in view, the rest scroll
+ * up into the window) and the desktop rail's list.
  */
-export function useChipRows(): RefObject<HTMLDivElement> {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
+export function useMoreBelow(scrollRef: RefObject<HTMLElement>): void {
   useLayoutEffect(() => {
     if (scrollRef.current) markMore(scrollRef.current);
   });
@@ -31,6 +29,4 @@ export function useChipRows(): RefObject<HTMLDivElement> {
       scroll.removeEventListener('scroll', update);
     };
   }, []);
-
-  return scrollRef;
 }

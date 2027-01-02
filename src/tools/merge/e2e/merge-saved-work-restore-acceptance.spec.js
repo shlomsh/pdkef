@@ -11,11 +11,10 @@ test.use({ serviceWorkers: 'block' });
 test.describe.configure({ timeout: 180_000 });
 
 // Each size restores what the one before it saved, then rotates the first page
-// a quarter turn more and saves that. The wide desktop comes last, for its rail status.
+// a quarter turn more and saves that.
 // pickedUpCount: how many "Picked up where you left off" sentences are visible after a restore.
-// Merge switches to its compact workspace before 1024px, so the desktop rail
-// status is absent at the two narrower sizes. Between 768 and 1023px neither
-// the rail's nor the phone header's placement of the restore sentence is
+// Merge switches to its compact workspace before 1024px. Between 768 and 1023px
+// with a mouse neither the desktop heading's nor the phone header's placement of the restore sentence is
 // shown, so only the timer's departure is asserted.
 const MOBILE = { name: 'mobile', viewport: { width: 390, height: 844 }, pickedUpCount: 1 };
 const COMPACT = { name: '900px compact desktop', viewport: { width: 900, height: 900 }, pickedUpCount: 0 };
@@ -146,7 +145,7 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await expect(restored.locator('ul[class*="file-list"] > li[class*="file-row"]')).toHaveCount(3, { timeout: 15_000 });
   const restoredFirstCard = restored.locator('ul[class*="grid"] > li[data-key]').first();
   await expect(restoredFirstCard).toHaveAttribute('data-rotation', String(saved.plan[0].rotation), { timeout: 15_000 });
-  await expect(restored.locator('#page-grid-heading')).toContainText('27 pages');
+  await expect(restored.locator('[data-output-count]')).toHaveText('27 pages');
   // The saved revision is authoritative. Neither closing an already-saved
   // tab nor the reopened restore/derived page-count/thumbnail work may
   // create another revision.
@@ -206,15 +205,15 @@ test('Merge restores a multi-file saved workspace without visual or save churn, 
   await openMergeTool(page, files);
 
   await rotateFirstPage(page, WIDE);
-  const railStatus = page.locator('[class*="draft-status-row"]', { hasText: 'Draft saved' }).filter({ visible: true });
-  await expect(railStatus).toHaveCount(1, { timeout: 15_000 });
+  const status = page.locator('[data-testid="draft-status"]', { hasText: 'Draft saved' }).filter({ visible: true });
+  await expect(status).toHaveCount(1, { timeout: 15_000 });
   let saved = await savedWithRotation(page, 90);
   expect(saved).toMatchObject({ fileCount: 3, pageCount: 27, revision: expect.any(Number), updatedAt: expect.any(Number) });
   const nameBefore = await page.locator('#page-grid-heading [class*="name"]').first().innerText();
-  // Below 1024px the desktop rail status is not shown.
+  // The line under the name says so at every width.
   for (const { viewport } of [COMPACT, MOBILE]) {
     await page.setViewportSize(viewport);
-    await expect(railStatus).toHaveCount(0);
+    await expect(status).toHaveCount(1);
   }
 
   let open = page;
@@ -241,7 +240,7 @@ test('Merge restores a multi-file saved workspace without visual or save churn, 
     });
   }
 
-  // The desktop rail says so while it happens, and leaving the page adds no save.
+  // The heading says so while it happens, and leaving the page adds no save.
   await expect(open.getByText('Draft saved', { exact: true })).toBeVisible();
   await rotateFirstPage(open, WIDE);
   await expect(open.getByText('Saving draft…', { exact: true })).toBeVisible();

@@ -19,6 +19,12 @@
   ul.file-list:has(> li:nth-child(2)) {
     min-height: 116px;
   }
+
+  /* Rows wait below the fold of the list: its foot fades, so it reads as going on. */
+  ul.file-list[data-more] {
+    mask-image: linear-gradient(to bottom, black calc(100% - 44px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 44px), transparent 100%);
+  }
 }
 
 .file-list {
@@ -152,6 +158,8 @@
   align-items: center;
   gap: 3px;
   flex-shrink: 0;
+  /* One and two figures start on one line down the list. */
+  min-width: 2.25rem;
   color: var(--color-muted);
   font-size: var(--type-ui-small);
 }
@@ -180,97 +188,45 @@
   color: var(--color-danger);
 }
 
-.list-controls {
+/* Above the list: how many files, and the order they are in. */
+.list-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-/* Shlomi (2026-09-13): one line always - the note and its Reset order button
-   never wrap to a line each other, even at the rail's narrowest (320px);
-   the text truncates first. */
-.rearranged-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: nowrap;
-  font-size: var(--type-ui);
-  color: var(--color-muted);
-}
-
-.rearranged-note span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rearranged-note .reset-order {
-  flex-shrink: 0;
-}
-
-/* Team lead (2026-09-13, second follow-up): the one-line-always rule above
-   is a desktop-rail measurement (320px, truncating the sentence rather than
-   wrapping it); the only copy of this note left below 768px is the phone
-   "…" popover's (the desktop rail's own copy sits in `.rail-scroll`, which
-   is hidden at this width, same as `.chip-bar` is hidden above it - the two
-   never show at once). A popover capped at 22rem cannot hold this sentence
-   and a button on one line without truncating it into unreadable ellipsis,
-   or - the bug Shlomi's screenshot caught - forcing the whole popover wider
-   than the viewport to fit it. Let it wrap here instead: the sentence gets
-   its own line(s), Reset order sits full width under it. */
-@media (max-width: 767px) {
-  .rearranged-note {
-    flex-wrap: wrap;
-  }
-
-  .rearranged-note span {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-
-  .rearranged-note .reset-order {
-    flex: 1 1 100%;
-  }
-}
-
-/* Shlomi (2026-09-13): "Draft saved" (or "Picked up..." for its first five
-   seconds) is its own line now, end-aligned - so its own width, which
-   changes as the message changes, never moves Add files / Clear all below
-   it. `text-align: end` is a logical property, so the Hebrew edition mirrors
-   it for free. */
-.draft-status-row {
-  /* 13px, not a rem: the card scales its root a little and 0.8125rem measured 12.48px. */
-  font-size: var(--type-ui-small);
-  color: var(--color-muted);
-  /* QUAL-10: the row is as tall with plain text as with the Start fresh
-     button (36px), so the sentence timing out and "Draft saved" taking its
-     place never moves the rows below. Flex end-alignment mirrors for RTL. */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
   min-height: 36px;
 }
 
-.reset-order {
-  composes: quiet-button from '../../../shell/pageWorkspace/PageWorkspace.module.css';
+.list-count {
+  font-size: var(--type-ui-strong);
+  font-weight: 700;
+  color: var(--color-text);
 }
 
-.start-again {
-  align-self: center;
+/* Clear all files (Shlomi, 2027-01-02): it empties the list, so it reads quieter
+   than Add files and stands at the row's other end. Same 36px face and 44px
+   hit area as the bordered buttons. */
+.clear-all {
+  composes: hit-target from '../../../shell/hitTarget.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  margin-inline-start: auto;
+  padding: 0.35rem 0.25rem;
   font: inherit;
   font-size: var(--type-ui);
   color: var(--color-muted);
   background: none;
   border: 0;
-  padding: 0.3rem;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+}
+
+@media (hover: hover) {
+  .clear-all:hover {
+    color: var(--color-danger);
+  }
 }
 
 .install-line {

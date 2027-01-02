@@ -180,6 +180,21 @@ describe('MergeWorkspace', () => {
     expect(requestReplace).toHaveBeenCalledTimes(1);
   });
 
+  // The line's "just saved" half is the slot's to add; the draft of it is MergeRailNote's.
+  it('keeps the install line until the file has just been saved', async () => {
+    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')]);
+    act(() => view.workspace.prepared.prepareNow());
+    await waitUntil(() => expect(box().getAttribute('href')).toBeTruthy());
+    expect(view.workspace.state.showInstallLine).toBe(true);
+    expect(container.querySelector('[data-install-line]')).toBeNull();
+    act(() => {
+      // The anchor's own navigation is jsdom's to refuse.
+      container.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      box().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector('[data-install-line]')).not.toBeNull();
+  });
+
   it('shows the restored-draft sentence in the document header, for phones', async () => {
     await mount([await twoPages('x.pdf'), await twoPages('y.pdf')]);
     act(() => view.workspace.dispatch({ type: 'DRAFT_RESTORED', addPageNumbers: false, outputName: null }));
@@ -191,9 +206,9 @@ describe('MergeWorkspace', () => {
     expect(container.querySelector('[data-merge-restored-workspace]')).not.toBeNull();
   });
 
-  it('says how many pages are still to render in the heading, then stops saying it', async () => {
+  it('says how many pages are still to render under the name, then stops saying it', async () => {
     await mount([await twoPages('a.pdf'), await twoPages('b.pdf')]);
-    const heading = () => container.querySelector('#page-grid-heading') as HTMLElement;
+    const heading = () => (container.querySelector('#page-grid-heading') as HTMLElement).parentElement as HTMLElement;
     expect(heading().textContent).toContain('4 pages');
     expect(heading().textContent).toContain('0 rendered');
     act(() => view.workspace.onRenderedCountChange(3));

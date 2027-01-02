@@ -26,7 +26,10 @@ interface PageWorkspaceProps {
   children?: ComponentChildren;
   /** The rail's scrolling region (hidden below 1024px). */
   railContent?: ComponentChildren;
-  /** The rail's pinned region: the Download element and what goes with it. */
+  /** A passing line (a failed hand-off, the install line). On desktop it sits above the pinned region's
+   * divider, so its coming never moves Download; below 1024px it follows the completion row. */
+  railNote?: ComponentChildren;
+  /** The rail's pinned region, at the rail's foot under a divider: the Download element and what goes with it. */
   railPinned?: ComponentChildren;
   /** The stage fit measures the layout and the document column. */
   layoutRef?: Ref<HTMLDivElement>;
@@ -57,6 +60,7 @@ export default function PageWorkspace({
   headerStatus,
   children,
   railContent,
+  railNote,
   railPinned,
   layoutRef,
   rootRef,
@@ -107,7 +111,10 @@ export default function PageWorkspace({
         </div>
 
         <div class={styles.rail} data-rail>
-          <div class={styles['rail-scroll']}>{railContent}</div>
+          <div class={styles['rail-top']}>
+            <div class={styles['rail-scroll']}>{railContent}</div>
+          </div>
+          {railNote != null && <div class={styles['rail-note']}>{railNote}</div>}
           <div class={styles['rail-pinned']} data-rail-pinned>{railPinned}</div>
         </div>
       </div>

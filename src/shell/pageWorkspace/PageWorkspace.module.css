@@ -124,11 +124,12 @@
 }
 
 /* One vertical rhythm for the whole rail: --space-3 between every block
-   (file list, the draft status line, the quiet row, the page-numbers row,
+   (file list, the quiet row, the page-numbers row,
    Download, the hand-off row).
    Measured before this: 0px between the list and Sort, 0px between Download
    and the hand-off row, 12px elsewhere. */
 .rail-scroll,
+.rail-note,
 .rail-pinned {
   display: flex;
   flex-direction: column;
@@ -148,11 +149,33 @@
        keeping `.rail-pinned` (Download, hand-off row) in view. */
     top: calc(3.5rem + var(--space-3));
     /* The second cap (QA, 2026-10-24) is the card's first screen before any
-       scroll: the card floor (PdfTool.module.css, --first-screen - 5.5rem)
-       less the rail's 17px start inside the card and the card's 16px bottom
-       padding. Without it 15 files ran the rail to y=978 on a 900px screen,
-       Download below the fold until the page scrolled. */
-    max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 33px));
+       scroll: the page-grid card's floor (PdfTool.module.css) less the rail's
+       17px start inside the card and the card's 16px bottom padding. Without
+       it 15 files ran the rail to y=978 on a 900px screen, Download below the
+       fold until the page scrolled.
+       The rail is exactly that tall (Shlomi, 2027-01-02): Download and what
+       goes with it stand at the card's foot, in one place however many files
+       there are, and a taller window takes them down with it. */
+    --rail-h: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(max(600px, 100svh - 3.5rem) - 5.5rem - 33px));
+    min-height: var(--rail-h);
+    max-height: var(--rail-h);
+  }
+
+  /* Everything above the foot. Once the card's end scrolls up it takes the
+     rail with it, and the options slide down through whatever room is free
+     here, so they stay in view: a real user missed Split's mode once because
+     it had scrolled away (src/tools/split/e2e/split-stage.spec.js). */
+  .rail-top {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rail-top > .rail-scroll {
+    position: sticky;
+    /* The rail's own line, less the 2px this region reaches past it. */
+    top: calc(3.5rem + var(--space-3) - 2px);
   }
 
   /* When the rail outgrows the screen, Merge's file list shrinks first and
@@ -162,11 +185,11 @@
      Pages and the Include all / Skip all / Invert row were drawn over Download
      (To Image, 2026-11-29, a 1030x808 window). A scrolling region clips on
      both axes: the first try turned the Draft saved hint's 14px hit area into
-     a sideways scrollbar (`overflow-x: hidden` now), and its bubble opens
-     back over the row (`align="end"`) so the rail's end edge does not cut it
+     a sideways scrollbar (`overflow-x: hidden` now; the hint is in the
+     document's header since 2027-01-02)
      (src/tools/to-image/e2e/rail-fits.spec.js, merge-layout.spec.js). */
   .rail-scroll {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
@@ -188,8 +211,32 @@
     flex-shrink: 0;
   }
 
+  .rail-note,
   .rail-pinned {
     flex-shrink: 0;
+  }
+
+  /* The divider runs the white sheet's full width: out over the card's 16px padding. */
+  .rail-pinned {
+    margin-inline: -16px;
+    padding: var(--space-4) 16px 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  /* A locked file alone has nothing to download. */
+  .rail-pinned:empty {
+    display: none;
+  }
+}
+
+.rail-note:empty {
+  display: none;
+}
+
+/* No box of its own below 1024px, where its region is hidden. */
+@media (max-width: 1023px) {
+  .rail-top {
+    display: contents;
   }
 }
 
@@ -203,6 +250,10 @@
 @media (max-width: 1023px) {
   .rail-scroll {
     display: none;
+  }
+
+  .rail-note {
+    order: 1;
   }
 }
 
@@ -371,8 +422,7 @@
    Add files / Clear all / sort row, the page-numbers checkbox, the drag
    hint and the sheet's top border sit 16px apart, edge to edge, all from
    the card's content edge. Row one runs the full width (the sort control
-   takes the end); the page-numbers row and the rearranged note each take a
-   line of their own. A control that cannot fit beside the others at 320px
+   takes the end); the page-numbers row takes a line of its own. A control that cannot fit beside the others at 320px
    drops to the next line and stays inside the card. */
 .mobile-file-controls > * {
   flex: 0 1 auto;
@@ -479,7 +529,7 @@
 
 .quiet-button {
   composes: hit-target from '../hitTarget.module.css';
-  /* Shlomi (2026-09-13): Add files, Clear all, Reset order and Start fresh
+  /* Shlomi (2026-09-13): Add files and its like
      are buttons and look like buttons: one quiet secondary style, no fill,
      a 1px strong border, 36px tall with a 44px hit area (the ::before), text
      colour. Underline is for links that navigate. Share, Compress and

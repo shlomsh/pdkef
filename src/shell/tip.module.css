@@ -1,0 +1,26 @@
+/* A short dark label under a control that is an arrow or a single word: on hover, and on keyboard
+   focus. It says what `data-tip` holds; the control's own aria-label already says it to a screen
+   reader. Desktop only, where there is a pointer to hover with and room beside the control. */
+.tip {
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .tip[data-tip]:hover::after,
+  .tip[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 30;
+    inset-block-start: calc(100% + 6px);
+    inset-inline-end: 0;
+    padding: 0.25rem 0.55rem;
+    font-size: var(--type-ui-small);
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    color: var(--color-surface);
+    background: var(--color-text);
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+  }
+}

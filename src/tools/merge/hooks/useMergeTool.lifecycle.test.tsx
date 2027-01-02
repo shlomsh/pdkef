@@ -192,14 +192,14 @@ describe('a hand-off from the home page (SITE-42)', () => {
     mount();
     await draftSurface();
     act(() => view.draft?.props.onRestore(restoreOf(old), 'restore'));
-    act(() => view.workspace.onSortChange('nameAsc'));
+    act(() => view.workspace.onOrderChange('nameAsc'));
     act(() => view.workspace.onRemove(view.workspace.entries[0].id));
-    expect(view.workspace.sortMode).toBe('nameAsc');
+    expect(view.workspace.order?.value).toBe('nameAsc');
     expect(view.workspace.canUndo).toBe(true);
     await releaseStore?.();
     await waitUntil(() => names().includes('z.pdf'));
     expect(names()).toEqual(['z.pdf', 'y.pdf']);
-    expect(view.workspace.sortMode).toBe('added');
+    expect(view.workspace.order?.value).toBe('added');
     expect(view.workspace.canUndo).toBe(false);
   });
 });
@@ -412,7 +412,7 @@ describe('what the island reports (DEBT-44)', () => {
     const chunkError = () => new TypeError('Failed to fetch dynamically imported module: x');
     const real = () => import('../components/MergeDraftPersistence.tsx');
     const declining = () => new EventTarget();
-    const statusText = () => host.querySelector('[data-testid="draft-status-row"]')?.textContent ?? '';
+    const statusText = () => host.querySelector('[data-testid="draft-status"]')?.textContent ?? '';
     // The chunk fails while the file is inspected; its bytes read fine afterwards, as a real pick's do.
     const EngineMissing = class extends File {
       private failed = false;
@@ -719,7 +719,7 @@ describe('Clear all', () => {
 });
 
 describe('a saved draft (MERGE-13)', () => {
-  it('restores into the list, the plan and the options, and clears on Start again', async () => {
+  it('restores into the list, the plan and the options, and clears on Clear all files', async () => {
     const [x, y] = await Promise.all([pagesPdf([100, 100], 'x.pdf'), pagesPdf([110, 110], 'y.pdf')]);
     const plan = [
       { key: '0:0', fileId: 0, pageIndex: 0, rotation: 90 as const, skipped: false },
@@ -756,8 +756,8 @@ describe('a saved draft (MERGE-13)', () => {
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
     const blob = harness.createdBlobs().at(-1) as Blob;
     expect(await pagesOf(blob)).toEqual(['100:0:90', '100:1:0', '110:1:0']);
-    // Pages were interleaved across files, so the list shows the rearranged note.
-    expect(host.textContent).toContain('Pages moved across files');
+    // Pages were interleaved across files, so the order menu says the order is the person's own.
+    expect(host.querySelector('button[aria-haspopup="listbox"]')?.textContent).toBe('Custom order');
     expect(await pageTexts(blob)).toEqual(['1', '2', '3']);
 
     // After its five seconds the sentence gives way to the small chip for the rest of the session.
@@ -768,13 +768,14 @@ describe('a saved draft (MERGE-13)', () => {
     await advance(800);
     await waitUntil(() => host.textContent?.includes('Draft saved'), { dueFakeTimers: true });
     // MEM-11: the retention hint's trigger rides along with the saved chip.
-    expect(host.querySelector('[data-testid="draft-status-row"] [tabindex="0"][aria-describedby]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="draft-status"] [tabindex="0"][aria-describedby]')).not.toBeNull();
     expect((await storedMerge())?.plan.map((entry) => entry.rotation)).toEqual([90, 0, 0, 90]);
 
     await advance(DEFAULT_QUIET.maxMs);
     await waitUntil(() => downloadLink() !== null, { dueFakeTimers: true });
     act(() => { downloadLink()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
-    act(() => buttonNamed('Start again')?.click());
+    act(() => buttonNamed('Clear all files')?.click());
+    act(() => Array.from(host.querySelectorAll<HTMLButtonElement>('dialog button')).find((b) => b.textContent === 'Clear all')?.click());
     await waitUntil(() => fileNamesOnPage().length === 0, { dueFakeTimers: true });
     vi.useRealTimers();
     await harness.settle();
