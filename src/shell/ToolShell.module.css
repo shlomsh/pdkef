@@ -188,6 +188,12 @@
   max-width: 100%;
   /* The name's focus ring is a box-shadow outside it: the plain label's clip would cut it to two brackets. */
   overflow: visible;
+  column-gap: 4px;
+}
+/* A cut name leaves a few spare px after it. On a right-to-left page a Latin name hands them to its far side, so the name
+   still starts where the row does. */
+.name-editable:dir(rtl) > bdi:dir(ltr) {
+  justify-content: flex-end;
 }
 
 /* The pages/size text shrinks and ellipsizes; the draft-saved chip is pinned
@@ -392,6 +398,12 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* The line starts and ends where the row under it does (3px inside it on a 360px phone), on whole pixels: Feedback stands as far from the card's top as from its
+   side. */
+.editor.status-beside .identity { box-sizing: border-box; height: 48px; padding: 12px 12px 8px; }
+@media (max-width: 480px) { .editor.status-beside .identity { height: 36px; padding: 0 10px; } }
+@media (max-width: 389px) { .editor.status-beside .identity { padding-inline: 8px; } }
 
 /* The hint is what to do next, so it keeps its words; the name cuts in the middle, down to a floor. */
 .editor.status-beside .text {

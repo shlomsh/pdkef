@@ -792,29 +792,27 @@
 .toolbar[data-finish="strip"] .button:disabled { color: var(--color-muted); }
 .toolbar[data-finish="strip"] .button:disabled:not(.download):not(.share):hover { color: var(--color-muted); background: transparent; border-color: transparent; }
 /* More, open: the tinted ground with a hairline, not the armed fill. */
-.toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active) { background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary-tint); }
-/* Download: the one outlined control. Below 920px it is a ring inside the tile so
-   the tile keeps its size; on desktop it is a border plus a ring (rules further down). */
-.toolbar[data-finish="strip"] .button.download { background: var(--color-surface); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-strong); font-weight: 700; }
-.toolbar[data-finish="strip"] .button.download:disabled { color: var(--color-muted); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
-.toolbar[data-finish="strip"] .button.download:disabled:hover { background: var(--color-surface); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
+.toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active), .toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active):hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary-tint); }
+/* Download: the one outlined control, its frame on the tile's own edge at every width. The 1.5px frame is a 1px border plus
+   a 0.5px inset ring (SIGN-51): Chromium floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so
+   a 1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings. */
+.toolbar[data-finish="strip"] .button.download, .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { --ring: var(--color-border-strong); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); font-weight: 700; }
+/* All four sides even beside a Drive arrow that wrapped away. Never on hover, where it would outrank the joined pair and move the row 1px. */
+.toolbar[data-finish="strip"] .button.download { border-inline-end-width: 1px; }
+.toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { background: var(--color-primary-soft); }
+.toolbar[data-finish="strip"] .button.download:disabled, .toolbar[data-finish="strip"] .button.download:disabled:hover { --ring: var(--color-border); color: var(--color-muted); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); }
 
 @media (min-width: 920px) {
-  .toolbar[data-finish="strip"] { --toolbar-gap: 2px; }
+  /* One height per kind of control: a tool, what is about the file, Download. Highlight sets all three the same. */
+  .toolbar[data-finish="strip"] { --toolbar-gap: 2px; --strip-tool: 44px; --strip-file: 40px; --strip-export: 42px; }
   /* Natural widths: the free room is the flexible space before Full screen. */
   .toolbar[data-finish="strip"] > * { flex: 0 0 auto; }
-  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: 44px; height: 44px; padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
+  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: var(--strip-tool); height: var(--strip-tool); padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
   .toolbar[data-finish="strip"] .button[data-icon-only] { width: 40px; padding: 0; }
   /* Full screen, Replace and Share sit a step smaller, as in the design. */
-  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]), .toolbar[data-finish="strip"] > :is([data-replace], [data-clear-file]), .toolbar[data-finish="strip"] > .share { min-height: 40px; height: 40px; padding: 0 10px; }
+  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]), .toolbar[data-finish="strip"] > :is([data-replace], [data-clear-file]), .toolbar[data-finish="strip"] > .share { min-height: var(--strip-file); height: var(--strip-file); padding: 0 10px; }
   .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]) { margin-inline-start: auto; }
-  /* Download's 1.5px frame is a 1px border plus a 0.5px inset ring (SIGN-51): Chromium
-     floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so a
-     1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings.
-     The disabled rule restates the shadow because the rules above it outrank this one. */
-  .toolbar[data-finish="strip"] .button.download { --ring: var(--color-border-strong); min-height: 42px; height: 42px; padding: 0 16px; border: 1px solid var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); }
-  .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--ring); }
-  .toolbar[data-finish="strip"] .button.download:disabled, .toolbar[data-finish="strip"] .button.download:disabled:hover { --ring: var(--color-border); border: 1px solid var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); background: var(--color-surface); }
+  .toolbar[data-finish="strip"] .button.download { min-height: var(--strip-export); height: var(--strip-export); padding: 0 16px; }
   .toolbar[data-finish="strip"] .dropdown > .button { width: 100%; }
   /* Download and the Drive arrow are one outlined control: Download gives up its end
      border and corners, the arrow takes them, with a 1px divider between. Each half rings
@@ -823,7 +821,7 @@
      put it at the row's top, 1px above Download (QUAL-62). */
   .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
   .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]):dir(rtl) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: 42px; min-height: 42px; background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
+  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: var(--strip-export); min-height: var(--strip-export); background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
   .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
   .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:hover { background: var(--color-primary-soft); border-color: var(--ring); border-inline-start-color: var(--color-border); }
   .toolbar.toolbar[data-finish="strip"] > .download:disabled + [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border); }
@@ -871,11 +869,18 @@
     .toolbar[data-finish="strip"][data-labels="stack"] .button.download { min-height: 54px; height: 54px; padding: 0 12px; }
     .toolbar.toolbar[data-finish="strip"][data-labels="stack"] > [data-drive-arrow][data-drive-arrow] { min-height: 54px; height: 54px; }
   }
-  /* Highlight's row needs 835px with Share, 870px with the Drive arrow too, and a 920px window has 796px: Replace and
-     Share go to their icons. The 40px over 870 is for Linux's wider face. */
+  /* Highlight's row needs 843px with Share, 878px with the Drive arrow too, and a 920px window has 796px: Replace and Share go
+     to their icons. In Linux's wider face the two are 885px and 918px, which is where the two steps come from; there the icon
+     row with the arrow was 2px too wide at 920px, so Download and the icons sit tighter. */
+  @container toolbar (width < 940px) {
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-replace], .share) { width: 40px; padding: 0; }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-replace], .share) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+  }
   @container toolbar (width < 910px) {
     .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > :is([data-replace], .share) { width: 40px; padding: 0; }
     .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > :is([data-replace], .share) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > .download { padding-inline: 12px; }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-icon-only], [data-replace], .share) { width: 38px; }
   }
   /* What is about the file and not the page gives up its word first: Full screen beside Share or the Drive arrow, and
      Replace too beside both. */

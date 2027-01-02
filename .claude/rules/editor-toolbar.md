@@ -70,7 +70,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
   control.
   Highlight's row is one line at every width: Marker, Undo, Redo, Full screen, Replace, Print, Share where the
-  browser has it, Download. At 480px and below Print stands down (full screen's menu keeps it). Guards:
+  browser has it, Download. Every control is one height (40px with a mouse from 920px, 46px on a phone, 44px between). At 480px and below Print stands down (full screen's menu keeps it). Guards:
   `src/tools/highlight/e2e/tool-row-phone.spec.js` and `tool-row-desktop.spec.js`. Feedback on Redact and Highlight is
   `FeedbackButton` in the file line's `aside`, the bug alone, because the rows are full; Highlight's goes at 480px and
   below, where the pen hint needs the room.

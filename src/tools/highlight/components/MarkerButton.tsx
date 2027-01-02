@@ -124,11 +124,11 @@ export default function MarkerButton({ marker, armed = false, onTap, onDisarm, o
         }}
       >
         <span class={styles.face}>
-          <HighlightIcon size={18} />
+          <HighlightIcon size={18} strokeWidth={buttonClass ? 2.5 : 2} />
           {badge.kind === 'dot' ? (
-            <i class={styles.dot} data-marker-dot style={{ background: badge.color, opacity: badge.opacity }} />
+            <i class={styles.dot}><i data-marker-dot style={{ background: badge.color, opacity: badge.opacity }} /></i>
           ) : badge.kind === 'pencil' ? (
-            <span class={styles.hatch} data-marker-pencil style={{ color: badge.color, opacity: badge.opacity }}><PencilGlyph size={11} /></span>
+            <span class={styles.hatch}><span data-marker-pencil style={{ color: badge.color, opacity: badge.opacity }}><PencilGlyph size={11} /></span></span>
           ) : (
             <i class={styles.glyph} data-marker-underline style={{ background: badge.ink }} />
           )}

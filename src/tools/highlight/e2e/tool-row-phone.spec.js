@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTool } from '../../../../e2e/support/tool.js';
+import { openTool, waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
 import { addDriveArrow } from '../../../../e2e/support/driveArrow.js';
@@ -103,4 +103,49 @@ test('with Share and Drive the arrow stays beside Download, in one row', async (
     expect(row.narrowest, `narrowest at ${width}px`).toBeGreaterThanOrEqual(38);
     expect(row.shortest, `shortest at ${width}px`).toBeGreaterThanOrEqual(44);
   }
+});
+
+/* "Download" once stood 1 px from its own outline, and that outline 1 px inside the edge its neighbours fill. */
+// The smallest phones give up 3 px of the edge to keep "Full screen" on one line.
+for (const [width, offset] of [[360, 3], [375, 0.5], [390, 0.5], [440, 0.5]]) {
+  test(`at ${width}px with Share each word stands clear of its tile's edge, and the name starts where the row does`, async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
+    await page.setViewportSize({ width, height: 812 });
+    const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text', y: 700 }] });
+    await openTool(page, '/highlight-pdf/', { file: { name: 'row.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
+    const look = await page.evaluate(() => {
+      const bar = document.querySelector('[data-editor-toolbar]');
+      const buttons = [...bar.querySelectorAll(':scope > button, :scope > * > button')].filter((b) => b.getClientRects().length);
+      const words = (b) => { const range = document.createRange(); range.selectNodeContents([...b.querySelectorAll('span')].at(-1)); return range.getBoundingClientRect(); };
+      const name = document.querySelector('[data-file-identity]').firstElementChild.getBoundingClientRect();
+      return {
+        room: Math.min(...buttons.map((b) => (b.getBoundingClientRect().width - words(b).width) / 2)),
+        heights: new Set(buttons.map((b) => b.getBoundingClientRect().height)).size,
+        tops: new Set(buttons.map((b) => b.getBoundingClientRect().top)).size,
+        outline: getComputedStyle(buttons.at(-1)).borderTopColor,
+        start: Math.abs(name.left - buttons[0].getBoundingClientRect().left),
+      };
+    });
+    expect(look.room).toBeGreaterThanOrEqual(2);
+    expect([look.heights, look.tops]).toEqual([1, 1]);
+    expect(look.outline).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.start).toBeLessThanOrEqual(offset);
+  });
+}
+
+/* A cut name leaves a few spare pixels; on a right-to-left page a Latin name once left them between itself and the row's edge. */
+test('on a Hebrew page a cut Latin name still starts at the edge of the row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/he/highlight-pdf/');
+  await waitForIsland(page);
+  const buffer = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text', y: 700 }] });
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'scanned-book.pdf', mimeType: 'application/pdf', buffer });
+  await page.locator('[data-page-overlay]').first().waitFor();
+  const ends = () => page.evaluate(() => {
+    const line = document.querySelector('[data-output-name] bdi');
+    return { cut: line.textContent.includes('…') || line.textContent.includes('...'), text: line.lastElementChild.getBoundingClientRect().right, row: document.querySelector('[data-marker-button]').getBoundingClientRect().right };
+  });
+  await expect.poll(async () => (await ends()).cut).toBe(true);
+  const { text, row } = await ends();
+  expect(Math.abs(text - row)).toBeLessThanOrEqual(0.5);
 });

@@ -64,7 +64,8 @@ export default function TileRow({ marks, undo, redo, touch, mark, printMenu, onP
         />
         <FullscreenButton isFullscreen={false} toggleFullscreen={onToggleView} label={t.fullscreen.short} title={t.fullscreen.label} />
         <button type="button" className={toolbarStyles.button} data-replace onClick={requestReplace} title={shellMessages.replaceTitle} aria-label={shellMessages.replaceLabel}>
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          {/* Cropped to its drawing, so the arrows are the size and weight of the icons beside them. */}
+          <svg width="18" height="18" viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1.46" stroke-linecap="round" stroke-linejoin="round">
             <path d={FILE_ACTIONS.replace.icon} />
           </svg>
           <span className={toolbarStyles.label}>{shellMessages.replaceShort}</span>
