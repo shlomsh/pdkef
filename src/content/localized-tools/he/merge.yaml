@@ -23,6 +23,7 @@ reviewNotes: >-
   read the first screen. 12-08: new seoTitle tail, PDK-128 CTR test (Shlomi).
 # 12-08 (PDK-128), before Google showed that tail: it becomes אין גרסה בתשלום and the description says מוצר ישראלי, Shlomi's pick and wording. The lead איחוד ומיזוג stays: in 28 days איחוד queries had 5,396 impressions, מיזוג 2,616.
 # 12-08: the description ends בלי הרשמה ובלי אותיות קטנות instead of בלי סימן מים, Shlomi's wording.
+# 2027-01-02 demand read (PDK-124; Trends, Israel, 12 months): מיזוג pdf 61, איחוד pdf 49, and לקובץ אחד is a common autocomplete ending, but מיזוג was only in the title. subhead and aboutLead gain both; title and h1 untouched. AI draft, awaiting Shlomi.
 sourceHash: 'fnv1a64:d9acf2be70f0f43c'
 # 12-17 (PDK-128): tail becomes כחול-לבן ובלי הרשמה (531px), Shlomi's pick; Google shows aboutLead, never seoDescription, so מוצר ישראלי never reached the results page.
 seoTitle: 'איחוד ומיזוג קבצי PDF בחינם, כחול-לבן ובלי הרשמה | PDkef'
@@ -35,12 +36,12 @@ toolName: 'איחוד PDF'
 h1: 'איחוד קבצי PDF אונליין, בחינם וללא הרשמה'
 h1Name: 'איחוד קבצי PDF'
 subhead: >-
-  איחוד או חיבור של כמה קבצי PDF למסמך אחד: גררו כדי לסדר, הוסיפו מספרי
+  איחוד, מיזוג או חיבור של כמה קבצי PDF לקובץ אחד: גררו כדי לסדר, הוסיפו מספרי
   עמודים אם צריך, והורידו. הקובץ נשאר אצלכם במכשיר.
 ariaLabel: 'כלי איחוד PDF'
 aboutHeading: 'איך מאחדים קבצי PDF בחינם בדפדפן'
 aboutLead: >-
-  איחוד כמה קבצי PDF לקובץ אחד, ישירות בדפדפן. בלי העלאה ובלי שרת באמצע:
+  איחוד ומיזוג של כמה קבצי PDF לקובץ אחד, ישירות בדפדפן. בלי העלאה ובלי שרת באמצע:
   הקבצים שלכם לא עוזבים את המכשיר.
 freeNoteLead: >-
   אחדו כמה קבצי PDF שתרצו, בכל סדר, בלי סימן מים ובלי הגבלת עמודים. האיחוד

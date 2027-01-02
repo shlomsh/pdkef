@@ -19,17 +19,18 @@ reviewNotes: >-
   2026-10-26: SEO-47, the page tool is now הסרת עמודי PDF; awaiting Shlomi.
 # 2026-12-08: English step 2 became "Choose one file or one per page" (names One PDF, One PDF per page); the Hebrew title follows as "בחרו קובץ אחד או קובץ לכל עמוד" (its text already named both); Shlomi approved it. Hash refreshed mechanically.
 # 2026-12-23: step 2 and one FAQ answer say the per-page files come in one zip; awaiting Shlomi.
+# 2027-01-02 demand read (PDK-124; autocomplete, Israel): people ask for הפרדת עמודים, rarely חילוץ עמודים. Title, h1, subhead and seoDescription switch; the title's lead stays word for word and its tail becomes כחול-לבן ובלי הרשמה, like /he/merge/. AI draft, awaiting Shlomi.
 sourceHash: 'fnv1a64:e05a8f6d3ef8fab8'
-seoTitle: 'פיצול PDF בחינם - חילוץ עמודים ישירות בדפדפן, בלי העלאה | PDkef'
+seoTitle: 'פיצול PDF בחינם - הפרדת עמודים, כחול-לבן ובלי הרשמה | PDkef'
 seoDescription: >-
-  פצלו קובץ PDF או חלצו ממנו עמודים מסוימים, בחינם ובלי הגבלה. הכול קורה
+  פיצול קובץ PDF או הפרדת עמודים ממנו, בחינם ובלי הגבלה. מוצר ישראלי שרץ
   בדפדפן, הקובץ לא עולה לשום שרת. בלי הרשמה ובלי סימן מים.
 schemaName: 'PDkef - פיצול PDF'
 toolName: 'פיצול PDF'
-h1: 'פיצול PDF בחינם: חילוץ עמודים'
+h1: 'פיצול PDF בחינם: הפרדת עמודים'
 h1Name: 'פיצול PDF'
 subhead: >-
-  חלצו טווח עמודים, הוציאו עמודים בודדים, או פצלו קובץ PDF אחד לכמה קבצים
+  הפרידו טווח עמודים, הוציאו עמודים בודדים, או פצלו קובץ PDF אחד לכמה קבצים
   נפרדים. חינם, קוד פתוח, והקובץ נשאר אצלכם במכשיר.
 ariaLabel: 'כלי פיצול PDF'
 aboutHeading: 'איך מפצלים קבצי PDF בחינם בדפדפן'
