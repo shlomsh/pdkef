@@ -9,7 +9,7 @@ import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import RatingModal, { type LowRating, type RatingChange, type RatingModalMessages } from './RatingModal.tsx';
+import RatingModal, { type LowRating, type RatingModalMessages } from './RatingModal.tsx';
 import { STAR_PATH } from './RatingStars.tsx';
 import type ReviewWindow from './ReviewWindow.tsx';
 import type { ReviewDid, ReviewStart, ReviewWindowMessages } from './ReviewWindow.tsx';
@@ -22,9 +22,6 @@ type RatingMessages = Pick<
   VotedLineMessages &
   RatingModalMessages &
   ReviewWindowMessages;
-
-/** These tools ask in a dialog right after the download; every other tool keeps the quiet inline row. */
-const MODAL_TOOLS: ReadonlySet<RatingTool> = new Set<RatingTool>(['redact', 'sign', 'highlight-pdf', 'merge', 'scan-to-pdf']);
 
 // Same value as GITHUB_REPO_URL in src/data/organizationSchema.js; src/shell does not import src/data.
 export const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
@@ -153,6 +150,7 @@ export function ReviewAsk({ Window, from, given = null, reasonModal, ...props }:
  * SEO-46: a quiet support ask under a finished download. Appears ~1.5s after the first download
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
  * swaps the content inside the same fixed-height row. Never modal, never takes focus.
+ * A tool that hands in `review` asks in that window instead.
  */
 export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages, lead, review, onReview }: {
   tool: RatingTool;
@@ -219,20 +217,16 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
     }
   };
 
-  const modal = (onClose: () => void, { change, low }: { change?: RatingChange; low?: LowRating } = {}) => (
-    <RatingModal
-      tool={tool}
-      messages={messages}
-      storage={localStore()}
-      githubUrl={GITHUB_REPO_URL}
-      share={{ state: share, link: pageUrl(), onShare }}
-      onClose={onClose}
-      change={change}
-      low={low}
-    />
-  );
+  const modal = { tool, messages, storage: localStore(), githubUrl: GITHUB_REPO_URL };
 
-  if (phase === 'voted') return <RatingVotedLine messages={messages} storage={localStore()} changeModal={(change, onClose) => modal(onClose, { change })} />;
+  if (phase === 'voted') {
+    return (
+      <RatingVotedLine
+        messages={messages} storage={localStore()}
+        changeModal={(change, onClose) => <RatingModal {...modal} change={change} share={{ state: share, link: pageUrl(), onShare }} onClose={onClose} />}
+      />
+    );
+  }
 
   const close = () => setPhase('closed');
 
@@ -240,12 +234,10 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
     return (
       <ReviewAsk
         Window={review} tool={tool} from={phase === 'words' ? 'again' : 'stars'} messages={messages} storage={localStore()} lead={lead}
-        reasonModal={(low) => modal(close, { low })} onDid={onReview} onClose={close}
+        reasonModal={(low) => <RatingModal {...modal} low={low} onClose={close} />} onDid={onReview} onClose={close}
       />
     );
   }
-
-  if (MODAL_TOOLS.has(tool)) return modal(close);
 
   const commentForm = commented ? (
     <p class={styles.text} role="status">{messages.ratingCommentThanks}</p>

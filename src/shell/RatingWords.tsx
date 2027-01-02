@@ -53,7 +53,7 @@ function WordsNote({ tool, words, starsLabel, messages, onWords }: {
 }
 
 /**
- * The body and footer after five stars (SEO-56). The stars have already gone, so leaving sends nothing more.
+ * The body and footer after an earlier vote is changed to five stars (SEO-56, PDK-143). The stars have already gone, so leaving sends nothing more.
  * Words are optional, and nothing about sending shows until there are some. Then one question takes the place of `shareLine`,
  * and its two answers are the send: both look the same, neither is preselected, and only "Send and show them" puts
  * `share` on the wire. Done goes with it, since Done over unsent words lost them silently; the way out says it does not send.

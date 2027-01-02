@@ -181,7 +181,7 @@ export interface ShellMessages {
   ratingCommentLabel: string;
   ratingCommentSend: string;
   ratingCommentThanks: string;
-  /** The rating dialog that opens after a finished download (src/shell/RatingModal.tsx). */
+  /** The dialog for the reason behind a low rating, and for changing an earlier one (src/shell/RatingModal.tsx). */
   ratingModalTitle: string;
   ratingModalIntro: string;
   ratingNotNow: string;

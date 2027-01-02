@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import RatingPrompt, { resetRatingPromptForTests } from './RatingPrompt.tsx';
+import ReviewWindow, { MOOD_MS } from './ReviewWindow.tsx';
 import { englishShellMessages } from './shellMessages';
 
 const KEY = 'cd'.repeat(16);
@@ -115,12 +116,14 @@ describe('changing your own vote on a later visit (PDK-143)', () => {
   });
 
   it('a first vote carries a stored key, reused by the next vote and the words', async () => {
-    act(() => render(<RatingPrompt tool="merge" downloaded />, container));
+    act(() => render(<RatingPrompt tool="merge" downloaded review={ReviewWindow} />, container));
     act(() => { vi.advanceTimersByTime(1500); });
     act(() => button(/^5 stars$/)!.click());
+    act(() => { vi.advanceTimersByTime(MOOD_MS); });
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
     act(() => { textarea.value = 'Handy'; textarea.dispatchEvent(new Event('input', { bubbles: true })); });
-    act(() => button(/^Send just to me$/)!.click());
+    act(() => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    act(() => button(/^Send$/)!.click());
     const key = localStorage.getItem('pdkef:my-vote-key')!;
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect(localStorage.getItem('pdkef:my-vote-tool')).toBe('merge');

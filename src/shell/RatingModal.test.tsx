@@ -3,13 +3,14 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
-import type { VoteKey } from '#lib/telemetry/ratingSchema.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
-import RatingModal from './RatingModal.tsx';
 import RatingPrompt, { resetRatingPromptForTests } from './RatingPrompt.tsx';
-import { hebrewShellMessages } from './shellMessages';
+import ReviewWindow, { MOOD_MS } from './ReviewWindow.tsx';
+import { englishShellMessages, hebrewShellMessages } from './shellMessages';
 
-describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-pdf)', () => {
+const KEY = 'ab'.repeat(16);
+
+describe('RatingModal: the reason for a low rating, and the thanks for changing a vote to five', () => {
   let container: HTMLElement;
   let rec: BeaconRecorder;
   beforeEach(() => {
@@ -28,9 +29,30 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     render(null, container);
     container.remove();
   });
-  const mount = (tool: 'merge' | 'compress' | 'scan-to-pdf' = 'merge', downloaded = true) =>
-    act(() => render(<RatingPrompt tool={tool} downloaded={downloaded} />, container));
-  const show = () => { mount(); act(() => { vi.advanceTimersByTime(1500); }); };
+  const show = (messages = englishShellMessages) => {
+    act(() => render(<RatingPrompt tool="merge" downloaded review={ReviewWindow} messages={messages} />, container));
+    act(() => { vi.advanceTimersByTime(1500); });
+  };
+  const starIn = (messages: typeof englishShellMessages, n: number) => {
+    const label = n === 1 ? messages.ratingStarOne : messages.ratingStarOther.replace('{count}', String(n));
+    return [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label)!;
+  };
+  /** Stars picked in the review window, up to the moment the next step takes over. */
+  const pickInWindow = (n: number, messages = englishShellMessages) => {
+    show(messages);
+    act(() => starIn(messages, n).click());
+    act(() => { vi.advanceTimersByTime(MOOD_MS); });
+  };
+  /** Someone who gave three stars earlier opens Change on the quiet line. */
+  const openChange = (messages = englishShellMessages) => {
+    for (const [k, v] of [['my-stars', '3'], ['my-vote-key', KEY], ['my-vote-tool', 'merge']]) localStorage.setItem(`pdkef:${k}`, v);
+    show(messages);
+    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === messages.ratingChange)!.click());
+  };
+  const changeToFive = (messages = englishShellMessages) => {
+    openChange(messages);
+    act(() => starIn(messages, 5).click());
+  };
   const dialog = () => container.querySelector<HTMLDialogElement>('dialog');
   const button = (re: RegExp) => [...container.querySelectorAll('button')].find((b) => re.test(b.textContent ?? b.getAttribute('aria-label') ?? '') || re.test(b.getAttribute('aria-label') ?? ''));
   const star = (n: number) => button(new RegExp(`^${n} stars?$`))!;
@@ -42,78 +64,33 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   // What the person sent: the count of the ask itself (RatingPrompt.test.tsx) is left out.
   const events = async () => ((await rec.bodies()) as { name: string; properties: Record<string, unknown> }[]).filter((e) => e.name !== 'rating_asked').map(({ name, properties: { key: _key, ...properties } }) => ({ name, properties }));
 
-  it('opens a modal dialog after the download delay, and not before', () => {
-    mount();
-    expect(dialog()).toBeNull();
-    act(() => { vi.advanceTimersByTime(1500); });
-    expect(dialog()?.open).toBe(true);
-    expect(dialog()?.getAttribute('aria-labelledby')).toBeTruthy();
-    expect(container.querySelectorAll('button[aria-label$="star"], button[aria-label$="stars"]')).toHaveLength(5);
+  it.each([['the reason', () => pickInWindow(2), 2], ['changing a vote', () => openChange(), 3]] as const)('gives the initial focus to the heading, not to a star, with the stars given filled in: %s', (_, open, filled) => {
+    open();
+    const heading = dialog()!.querySelector('#rating-modal-title')!;
+    expect(heading.hasAttribute('autofocus')).toBe(true);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(dialog()!.querySelector('button[autofocus]')).toBeNull();
+    expect(dialog()!.querySelectorAll('button[data-filled]')).toHaveLength(filled);
   });
 
-  it('gives the initial focus to the heading, not to star 1, also when changing a vote', () => {
-    const check = () => {
-      const heading = dialog()!.querySelector('#rating-modal-title')!;
-      expect(heading.hasAttribute('autofocus')).toBe(true);
-      expect(heading.getAttribute('tabindex')).toBe('-1');
-      expect(dialog()!.querySelector('button[autofocus]')).toBeNull();
-    };
-    show();
-    check();
-    act(() => render(null, container));
-    act(() => render(
-      <RatingModal tool="merge" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onClose={() => {}} change={{ tool: 'merge', key: 'k' as VoteKey, stars: 3 }} />,
-      container,
-    ));
-    check();
-    expect(dialog()!.querySelectorAll('button[data-filled]')).toHaveLength(3);
-  });
-
-  it('asks in the dialog on Scan too', () => {
-    mount('scan-to-pdf');
-    act(() => { vi.advanceTimersByTime(1500); });
-    expect(dialog()?.open).toBe(true);
-  });
-
-  it('keeps the quiet inline row for a tool outside the five', () => {
-    mount('compress');
-    act(() => { vi.advanceTimersByTime(1500); });
-    expect(dialog()).toBeNull();
-    expect(container.querySelector('[role="group"]')).not.toBeNull();
-  });
-
-  it('Not now closes it, sends nothing, and the question does not come back', async () => {
-    show();
-    act(() => button(/not now/i)!.click());
-    expect(dialog()).toBeNull();
-    expect(await events()).toHaveLength(0);
-    expect(localStorage.getItem('pdkef:rated:merge')).toBeNull();
-    expect(Number(localStorage.getItem('pdkef:rating-asked-at'))).toBeGreaterThan(0);
-    act(() => { vi.advanceTimersByTime(60000); });
-    expect(dialog()).toBeNull();
-  });
-
-  it('Escape (the dialog cancel event) closes it like Not now', async () => {
-    show();
+  it.each([['the reason', () => pickInWindow(2)], ['changing a vote', () => openChange()]] as const)('Escape (the dialog cancel event) closes it and sends nothing: %s', async (_, open) => {
+    open();
     act(() => { dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); });
     expect(dialog()).toBeNull();
     expect(await events()).toHaveLength(0);
   });
 
-  it('five stars sends the rating at once and says thanks with share and star links', async () => {
-    show();
-    act(() => star(5).click());
-    expect((await events()).map((e) => e.name)).toEqual(['tool_rating']);
-    expect((await events())[0].properties).toEqual({ tool: 'merge', stars: 5 });
-    expect(localStorage.getItem('pdkef:rated:merge')).not.toBeNull();
+  it('changing to five sends the change at once and says thanks with share and star links', async () => {
+    changeToFive();
+    expect(await events()).toEqual([{ name: 'tool_rating_change', properties: { tool: 'merge', stars: 5 } }]);
     expect(container.textContent).toMatch(/Share/);
     expect(container.querySelector('a[href="https://github.com/shlomsh/pdkef"]')).not.toBeNull();
     act(() => button(/^done$/i)!.click());
     expect(dialog()).toBeNull();
   });
 
-  it('the question puts the stars before the text, and Not now is a plain link beside no filled button', () => {
-    show();
+  it('changing a vote puts the stars before the text, and Not now is a plain link beside no filled button', () => {
+    openChange();
     const body = dialog()!;
     const intro = [...body.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Stars help other people'))!;
     expect(Boolean(star(5).compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
@@ -121,8 +98,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('five stars thanks: the title says it, then the question over a paper note, the signature, the share line and Done', () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     const body = dialog()!;
     expect(body.querySelector('#rating-modal-title')!.textContent).toBe('Thank you, that really helps.');
     expect(document.activeElement).toBe(body.querySelector('#rating-modal-title'));
@@ -144,9 +120,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('five stars thanks reads in Hebrew with the Hebrew strings', () => {
-    act(() => render(<RatingPrompt tool="merge" downloaded messages={hebrewShellMessages} />, container));
-    act(() => { vi.advanceTimersByTime(1500); });
-    act(() => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === hebrewShellMessages.ratingStarOther.replace('{count}', '5'))!.click());
+    changeToFive(hebrewShellMessages);
     const text = container.textContent ?? '';
     expect(text).toContain('תודה רבה, זה עוזר מאוד.');
     expect(text).toContain('מה הייתם מספרים עליו לחבר?');
@@ -157,8 +131,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a low rating thanks has no stars group, words box or share line', () => {
-    show();
-    act(() => star(2).click());
+    pickInWindow(2);
     type('The page order came out wrong');
     act(() => button(/^send$/i)!.click());
     expect(container.textContent).toContain("Thank you for telling me. I'll use it to make PDkef better.");
@@ -176,8 +149,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   const ASK = 'May PDkef show these words on the site, with your region and no name?';
 
   it('typed words bring the one question and two equal answers in place of the share line and Done', async () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     expect(container.textContent).not.toContain(ASK);
     type('Saved my afternoon');
     expect(container.textContent).toContain(ASK);
@@ -195,8 +167,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('Send just to me sends the words once, without the OK to show them, and says who reads them', async () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     type('Saved my afternoon');
     act(() => button(NO)!.click());
     expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
@@ -208,8 +179,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('Send and show them sends the words once, with the OK to show them, and says where they may appear', async () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     type('Saved my afternoon');
     act(() => button(YES)!.click());
     expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: { ...SAVED, share: true } }]);
@@ -228,8 +198,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
       act(() => render(null, container));
       localStorage.clear();
       resetRatingPromptForTests();
-      show();
-      act(() => star(5).click());
+      changeToFive();
       type('Half a thought');
       act(leave);
       expect(dialog()).toBeNull();
@@ -238,8 +207,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a press outside the dialog does not throw away unsent words, and closes it again once there are none', () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     type('Half a thought');
     act(() => dialog()!.click());
     expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Half a thought');
@@ -249,8 +217,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a press outside closes the dialog after the words were sent, but not the second half of a double press', () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     type('Saved my afternoon');
     act(() => button(NO)!.click());
     // The dialog shrinks around the closing line, so a double press on the answer ends outside it.
@@ -262,8 +229,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('words that cannot go keep the text and say so, and either answer can be tried again', async () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     type('Saved my afternoon');
     rec.restore();
     rec = installBeaconRecorder({ returns: false });
@@ -278,10 +244,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('the question reads in Hebrew with the Hebrew strings', () => {
-    const he = hebrewShellMessages;
-    act(() => render(<RatingPrompt tool="merge" downloaded messages={he} />, container));
-    act(() => { vi.advanceTimersByTime(1500); });
-    act(() => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === he.ratingStarOther.replace('{count}', '5'))!.click());
+    changeToFive(hebrewShellMessages);
     type('חסך לי זמן');
     const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
     expect(container.textContent).toContain('אפשר להציג את המילים האלה באתר, עם האזור שלכם ובלי שם?');
@@ -289,8 +252,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a low rating takes a bug to the private form over the rating, and an idea to Discussions in a new tab', () => {
-    show();
-    act(() => star(2).click());
+    pickInWindow(2);
     type('It lost my page');
     act(() => button(/^Report a bug$/)!.click());
     expect(document.querySelector('#feedback-title')?.textContent).toBe('Help us make this right');
@@ -304,8 +266,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it.each([1, 2, 3, 4])('%i stars asks what happened and sends nothing until there is a real reason', async (n) => {
-    show();
-    act(() => star(n).click());
+    pickInWindow(n);
     expect(await events()).toHaveLength(0);
     const send = button(/^send$/i) as HTMLButtonElement;
     expect(container.querySelector('textarea')).not.toBeNull();
@@ -329,8 +290,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it.each([1, 4])('%i stars: a long reason that is not words sends nothing and says so, then a real one goes', async (n) => {
-    show();
-    act(() => star(n).click());
+    pickInWindow(n);
     type('asdfasdfasdfasdfasdfasdf');
     act(() => button(/^send$/i)!.click());
     expect(await events()).toHaveLength(0);
@@ -343,8 +303,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('five stars: words that are not words get the hint from either answer, and nothing is sent', async () => {
-    show();
-    act(() => star(5).click());
+    changeToFive();
     for (const answer of [YES, NO]) {
       type('Hhhhhhh');
       expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -354,28 +313,32 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     }
   });
 
+  it('the reason reads in Hebrew with the Hebrew strings', () => {
+    const he = hebrewShellMessages;
+    pickInWindow(2, he);
+    for (const line of [he.ratingExplainTitle, he.ratingExplainBody, he.ratingExplainHint, he.ratingHelpPrompt]) expect(dialog()!.textContent).toContain(line);
+    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(expect.arrayContaining([he.ratingNotNow, he.ratingBack, he.ratingCommentSend]));
+  });
+
   it('the reason step keeps the five stars in view with the picked ones filled and pressed', () => {
-    show();
-    act(() => star(2).click());
+    pickInWindow(2);
     const stars = [1, 2, 3, 4, 5].map((n) => star(n));
     expect(stars).toHaveLength(5);
     expect(stars.map((b) => b.getAttribute('data-filled'))).toEqual(['true', 'true', null, null, null]);
     expect(stars.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false', 'false']);
   });
 
-  it('changing to five stars on the reason step sends only the rating and shows the five-star thanks', async () => {
-    show();
-    act(() => star(1).click());
+  it('changing to five stars on the reason step sends only the rating and goes to the review window for the words', async () => {
+    pickInWindow(1);
     type('I pressed one instead of five');
     act(() => star(5).click());
     expect(await events()).toEqual([{ name: 'tool_rating', properties: { tool: 'merge', stars: 5 } }]);
-    expect(container.textContent).toContain('Thank you, that really helps.');
+    expect(dialog()!.dataset.reviewStep).toBe('five');
     expect(localStorage.getItem('pdkef:my-stars')).toBe('5');
   });
 
   it('changing to another low rating keeps the typed reason and sends it with the new stars', async () => {
-    show();
-    act(() => star(1).click());
+    pickInWindow(1);
     type('The page order came out wrong');
     act(() => star(3).click());
     expect(await events()).toHaveLength(0);
@@ -386,8 +349,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a low rating can still be walked away from: nothing is sent or remembered as rated', async () => {
-    show();
-    act(() => star(2).click());
+    pickInWindow(2);
     type('half written');
     act(() => button(/not now/i)!.click());
     expect(dialog()).toBeNull();
@@ -396,8 +358,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   });
 
   it('a send that cannot go keeps the words and says so, and sends no rating', () => {
-    show();
-    act(() => star(3).click());
+    pickInWindow(3);
     type('It was slow on my phone today');
     rec.restore();
     rec = installBeaconRecorder({ returns: false });
