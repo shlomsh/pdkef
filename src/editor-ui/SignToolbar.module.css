@@ -128,8 +128,8 @@
 .label-swap-word { grid-area: 1 / 1; }
 .label-swap-word[data-inactive] { visibility: hidden; }
 /* The More button's menu chevron (Sign), a sibling of the label rather than inside it, so
-   it stays visible where the label is hidden (the 1299px block, Redact and
-   Highlight; Sign's finish block below sets its own). */
+   it stays visible where the label is hidden (the 1299px block; the finish block
+   below sets its own). */
 .chevron { flex-shrink: 0; margin-inline-start: -2px; }
 .help { margin: 0; color: var(--color-muted); font-size: var(--type-ui); display: flex; align-items: center; }
 /* The idle tip and every tool's armed row (icon+sentence+pill+hint) are all
@@ -672,10 +672,10 @@
 /* Two anchors, desktop and iPhone, and one honest step between (Shlomi, 2026-09-18,
    after two rounds of drifting label thresholds).
 
-   Which toolbar this serves: Redact and Highlight, which keep the 1300px
-   viewport step below. Sign overrides it with its own finish block near the
-   end of this file (`data-finish="strip"`, labels at a 1160px toolbar width,
-   inside 920px and up); the 2026 measurements below were taken on Sign's
+   Which toolbar this serves: one with no finish, and every toolbar between 481px
+   and 919px. From 920px up the finish block near the end of this file
+   (`data-finish="strip"`) decides, for Sign at a 1160px toolbar width and for
+   Redact and Highlight through `data-labels`; the 2026 measurements below were taken on Sign's
    earlier twelve-to-thirteen-control row and stay as the record of why the
    gap is 4px and nothing shrinks.
 
@@ -747,9 +747,7 @@
    full 1172px even with a scrollbar (the `main` cap is reached at a 1280px
    window), so a wide font still has room to spare. The gap went 6px -> 4px on
    2026-09-20 to pay for Redo and History, and it stays at 4px now that History
-   has gone: Redact's and Highlight's gaps stay at 4px for the same margin
-   reason (see the block above for the measurements); Sign's own labelled row
-   is the finish block's, not this one's. */
+   has gone. The strip's own gap is the finish block's, not this one's. */
 @media (min-width: 1300px) {
   .toolbar { --toolbar-gap: .25rem; --btn-padding: .6rem .5rem; }
 }
@@ -776,66 +774,45 @@
   .toolbar .chevron { position: absolute; inset-block-start: 3px; inset-inline-end: 3px; margin: 0; }
 }
 
-/* The finish (data-finish="strip", set on the Sign and Redact toolbar roots; Highlight,
-   which shares this module, takes the tile finish below instead). Borderless "ghost" controls
+/* The finish (data-finish="strip", set on the Sign, Redact and Highlight toolbar roots). Borderless "ghost" controls
    on the card's own white, thin dividers between groups, Download the one outlined
    control and never filled (QUAL-27). Every rule is under the attribute; sizes and
    the order of the row are the rules above, this is finish only. The armed (.active)
    and kept-on (.locked) looks are production's and are excluded from the ghost.
    Sign's groups: [Text Date Mark Whiteout Sign] | [More] | [Undo Redo] ... [Full screen
    Replace] | [Share Download]. Redact's: [Blur Blackout Whiteout Delete] | [Find Peek] |
-   [Undo Redo] | [Replace Clear] ... [Full screen] | [Share Download]. A divider is a ::before on the
+   [Undo Redo] | [Replace Clear] ... [Full screen] | [Share Download]. Highlight's: [Marker] |
+   [Undo Redo] ... [Full screen Replace] | [Print Share Download]. A divider is a ::before on the
    group's first control, never a toolbar child (specs count the children): the control
    carrying `data-group-start` (More's root, Find, Undo) draws it, and Share (or Download
-   when there is no Share) is picked by class. */
+   when there is no Share) is picked by class, unless the control before it opened the group. */
 .toolbar[data-finish="strip"] .button:not(.active) { background: transparent; border-color: transparent; box-shadow: none; border-radius: 10px; }
 .toolbar[data-finish="strip"] .button { border-radius: 10px; }
 .toolbar[data-finish="strip"] .button:not(.active):hover:not(:disabled) { background: var(--color-primary-soft); border-color: transparent; }
 .toolbar[data-finish="strip"] .button:disabled { color: var(--color-muted); }
 .toolbar[data-finish="strip"] .button:disabled:not(.download):not(.share):hover { color: var(--color-muted); background: transparent; border-color: transparent; }
 /* More, open: the tinted ground with a hairline, not the armed fill. */
-.toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active) { background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary-tint); }
-/* Download: the one outlined control. Below 920px it is a ring inside the tile so
-   the tile keeps its size; on desktop it is a border plus a ring (rules further down). */
-.toolbar[data-finish="strip"] .button.download { background: var(--color-surface); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-strong); font-weight: 700; }
-.toolbar[data-finish="strip"] .button.download:disabled { color: var(--color-muted); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
-.toolbar[data-finish="strip"] .button.download:disabled:hover { background: var(--color-surface); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
-
-/* READ-28: Highlight's tiles (data-finish="tile" on its toolbar root). Highlight keeps its
-   framed, stretched tiles, calm targets for a reading tool, and takes two of the strip's
-   signals so the family reads as one: the soft hover, which keeps the tile's own frame, and
-   Download outlined and never filled (QUAL-27). The armed Marker (data-armed) keeps its fill.
-   The 1.5px frame is a 1px border plus a 0.5px inset ring: Chromium floors a border's width
-   to whole CSS pixels at any zoom, a shadow it does not. A Drive arrow joins Download inside
-   the same frame, the ring drawn on the pair's outer sides only; right to left mirrors it. Keep the Download hover
-   rule after the general one: they tie, and order keeps its strong frame. Guard:
-   src/tools/highlight/e2e/toolbar-tile-finish.spec.js. */
-.toolbar[data-finish="tile"] > .button:not([data-armed]):hover:not(:disabled),
-.toolbar[data-finish="tile"] > .dropdown > .button:not([data-armed]):hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-border); }
-.toolbar[data-finish="tile"] > .button.download { --ring: var(--color-border-strong); border-color: var(--ring); box-shadow: inset 0 0 0 0.5px var(--ring); font-weight: 700; }
-.toolbar[data-finish="tile"] > .button.download:hover:not(:disabled) { border-color: var(--ring); }
-.toolbar[data-finish="tile"] > .button.download:has(+ [data-drive-arrow]) { border-inline-end-width: 0; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
-.toolbar.toolbar[data-finish="tile"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); border-color: var(--ring); border-inline-start-color: var(--color-border); box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-.toolbar[data-finish="tile"] > .button.download:has(+ [data-drive-arrow]):dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-.toolbar.toolbar[data-finish="tile"] > [data-drive-arrow][data-drive-arrow]:dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
-.toolbar.toolbar[data-finish="tile"] > [data-drive-arrow][data-drive-arrow]:hover { background: var(--color-primary-soft); border-color: var(--ring); border-inline-start-color: var(--color-border); }
+.toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active), .toolbar[data-finish="strip"] .button[aria-expanded="true"]:not(.active):hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary-tint); }
+/* Download: the one outlined control, its frame on the tile's own edge at every width. The 1.5px frame is a 1px border plus
+   a 0.5px inset ring (SIGN-51): Chromium floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so
+   a 1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings. */
+.toolbar[data-finish="strip"] .button.download, .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { --ring: var(--color-border-strong); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); font-weight: 700; }
+/* All four sides even beside a Drive arrow that wrapped away. Never on hover, where it would outrank the joined pair and move the row 1px. */
+.toolbar[data-finish="strip"] .button.download { border-inline-end-width: 1px; }
+.toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { background: var(--color-primary-soft); }
+.toolbar[data-finish="strip"] .button.download:disabled, .toolbar[data-finish="strip"] .button.download:disabled:hover { --ring: var(--color-border); color: var(--color-muted); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); }
 
 @media (min-width: 920px) {
-  .toolbar[data-finish="strip"] { --toolbar-gap: 2px; }
+  /* One height per kind of control: a tool, what is about the file, Download. Highlight sets all three the same. */
+  .toolbar[data-finish="strip"] { --toolbar-gap: 2px; --strip-tool: 44px; --strip-file: 40px; --strip-export: 42px; }
   /* Natural widths: the free room is the flexible space before Full screen. */
   .toolbar[data-finish="strip"] > * { flex: 0 0 auto; }
-  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: 44px; height: 44px; padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
+  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: var(--strip-tool); height: var(--strip-tool); padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
   .toolbar[data-finish="strip"] .button[data-icon-only] { width: 40px; padding: 0; }
   /* Full screen, Replace and Share sit a step smaller, as in the design. */
-  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]), .toolbar[data-finish="strip"] > :is([data-replace], [data-clear-file]), .toolbar[data-finish="strip"] > .share { min-height: 40px; height: 40px; padding: 0 10px; }
+  .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]), .toolbar[data-finish="strip"] > :is([data-replace], [data-clear-file]), .toolbar[data-finish="strip"] > .share { min-height: var(--strip-file); height: var(--strip-file); padding: 0 10px; }
   .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]) { margin-inline-start: auto; }
-  /* Download's 1.5px frame is a 1px border plus a 0.5px inset ring (SIGN-51): Chromium
-     floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so a
-     1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings.
-     The disabled rule restates the shadow because the rules above it outrank this one. */
-  .toolbar[data-finish="strip"] .button.download { --ring: var(--color-border-strong); min-height: 42px; height: 42px; padding: 0 16px; border: 1px solid var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); }
-  .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--ring); }
-  .toolbar[data-finish="strip"] .button.download:disabled, .toolbar[data-finish="strip"] .button.download:disabled:hover { --ring: var(--color-border); border: 1px solid var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); background: var(--color-surface); }
+  .toolbar[data-finish="strip"] .button.download { min-height: var(--strip-export); height: var(--strip-export); padding: 0 16px; }
   .toolbar[data-finish="strip"] .dropdown > .button { width: 100%; }
   /* Download and the Drive arrow are one outlined control: Download gives up its end
      border and corners, the arrow takes them, with a 1px divider between. Each half rings
@@ -844,7 +821,7 @@
      put it at the row's top, 1px above Download (QUAL-62). */
   .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
   .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]):dir(rtl) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: 42px; min-height: 42px; background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
+  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: var(--strip-export); min-height: var(--strip-export); background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
   .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
   .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:hover { background: var(--color-primary-soft); border-color: var(--ring); border-inline-start-color: var(--color-border); }
   .toolbar.toolbar[data-finish="strip"] > .download:disabled + [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border); }
@@ -852,6 +829,12 @@
      takes the extra start margin and draws the line in it. */
   .toolbar[data-finish="strip"] > [data-group-start], .toolbar[data-finish="strip"] > .share, .toolbar[data-finish="strip"] > .download:not(.share + .download) { position: relative; margin-inline-start: 15px; }
   .toolbar[data-finish="strip"] > [data-group-start]::before, .toolbar[data-finish="strip"] > .share::before, .toolbar[data-finish="strip"] > .download:not(.share + .download)::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-start: -9px; width: 1px; height: 24px; margin-block-start: -12px; background: var(--color-border); }
+}
+
+/* Print opens Highlight's last group, so what follows it stands beside it with no line of its own. */
+@media (min-width: 920px) {
+  .toolbar.toolbar[data-finish="strip"] > [data-group-start] + :is(.share, .download) { margin-inline-start: 0; }
+  .toolbar.toolbar[data-finish="strip"] > [data-group-start] + :is(.share, .download)::before { content: none; }
 }
 
 /* Sign's labels follow the toolbar's own width, not the window's (SIGN-49): the
@@ -874,16 +857,30 @@
   }
 }
 
-/* data-labels="stack" (Redact, RED-73): the word stays on every tool. It sits beside the
+/* data-labels: the word stays on every tool at every desktop width. "beside" (Highlight, a short row) keeps it next to
+   the icon throughout. "stack" (Redact, RED-73) sits beside the
    icon in the same 1160px tier as Sign's labels and under it below that. Measured on Linux
    Chromium 2026-12-31 with Clear in the row: 1133px with Share inside the 1172px box. */
 @media (min-width: 920px) {
-  .toolbar[data-finish="strip"][data-labels="stack"] .button:not([data-icon-only]) .label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+  .toolbar[data-finish="strip"][data-labels] .button:not([data-icon-only]) .label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
   @container toolbar (width < 1160px) {
     .toolbar[data-finish="strip"][data-labels="stack"] .button { flex-direction: column; gap: 3px; min-height: 54px; height: 54px; padding: 0 6px; font-size: var(--type-ui-small); line-height: 1.1; }
     .toolbar[data-finish="strip"][data-labels="stack"] .button[data-icon-only] { width: 40px; padding: 0; }
     .toolbar[data-finish="strip"][data-labels="stack"] .button.download { min-height: 54px; height: 54px; padding: 0 12px; }
     .toolbar.toolbar[data-finish="strip"][data-labels="stack"] > [data-drive-arrow][data-drive-arrow] { min-height: 54px; height: 54px; }
+  }
+  /* Highlight's row needs 843px with Share, 878px with the Drive arrow too, and a 920px window has 796px: Replace and Share go
+     to their icons. In Linux's wider face the two are 885px and 918px, which is where the two steps come from; there the icon
+     row with the arrow was 2px too wide at 920px, so Download and the icons sit tighter. */
+  @container toolbar (width < 940px) {
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-replace], .share) { width: 40px; padding: 0; }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-replace], .share) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+  }
+  @container toolbar (width < 910px) {
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > :is([data-replace], .share) { width: 40px; padding: 0; }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > :is([data-replace], .share) .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"] > .download { padding-inline: 12px; }
+    .toolbar.toolbar[data-finish="strip"][data-labels="beside"]:has(> [data-drive-arrow]) > :is([data-icon-only], [data-replace], .share) { width: 38px; }
   }
   /* What is about the file and not the page gives up its word first: Full screen beside Share or the Drive arrow, and
      Replace too beside both. */

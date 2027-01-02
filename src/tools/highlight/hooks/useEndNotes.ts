@@ -8,7 +8,7 @@ import type { PrintPage } from '../lib/print/printPlan.ts';
 import { useMeasuredHeights } from './useMeasuredHeights.ts';
 
 /**
- * Print with notes at the end: the notes sheet's size (the last page's, upright), the comments in reading
+ * Notes at the end: the notes sheet's size (the last page's, upright), the comments in reading
  * order, their hidden measuring, and the sheets they paginate into. Everything is null or empty unless `notes` is 'end'.
  */
 export function useEndNotes(notes: PrintNotes, pages: PrintPage[], pageTurns: PageTurns, elements: EditorElement[]) {

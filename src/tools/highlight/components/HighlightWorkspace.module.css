@@ -25,28 +25,61 @@
    keyboard leaves too little room to share. The column glides the passage up into it (glideToPassage). */
 .site:has(~ .workspace [data-note-writer][open]) > *, .workspace:has([data-note-writer][open]) > .floating, :global(body:has([data-note-writer][open]) [data-app-bar]) { opacity: 0; }
 
-/* READ-04: the tool row is six controls in one row (Full screen is the chip at the end of the file line, READ-29). Sign's phone label size reads --controls-per-row, which falls back to 4 below nine children. The doubled class with the attribute outranks the :has() count rules. */
-.toolRow.toolRow[data-editor-toolbar] { --controls-per-row: 6; }
-/* Share is a seventh tile where the browser has it, and Download keeps its place beside it. */
-.toolRow.toolRow[data-editor-toolbar]:has(> :nth-child(7)) { --controls-per-row: 7; }
-/* Six controls share one phone row; Sign's formula gives too small a label; 8px fits Download down to 375px.
-   The tiles drop their side padding, since Safari sets the label wider than Chromium. A menu's items and the mark panel,
-   which sits inside the row on touch, keep their own sizes. */
+/* Full screen is how a paper is read, so it is the one filled control at rest: Paper, the page's own warm surface, apart
+   from teal (armed) and the outline (Download). Clay corners: a graphic at 3.5:1 on paper, never text. The repeated class
+   outranks the strip's ghost and its hover, whatever order the sheets load in. */
+.toolRow.toolRow.toolRow[data-editor-toolbar] > [data-fullscreen-button] { background: var(--color-paper); border-color: var(--color-paper-edge); }
+.toolRow.toolRow.toolRow[data-editor-toolbar] > [data-fullscreen-button]:hover:not(:disabled) { background: var(--color-paper); border-color: var(--color-clay); }
+.toolRow > [data-fullscreen-button] svg { color: var(--color-clay); }
+/* One height for every control on a desktop: filled, outlined and plain stand side by side here, and a step between them shows.
+   The card is as deep as it is wide at the edges (the file line's half is ToolShell's .status-beside). */
+@media (min-width: 481px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-gap: 4px; --toolbar-padding: 0 12px 12px; } }
+@media (min-width: 920px) {
+  .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-gap: 2px; --strip-tool: 40px; --strip-export: 40px; }
+  /* The line after Marker stands between Marker's edge and Undo's arrow, not against Marker. */
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-icon-only][data-group-start]::before { inset-inline-start: -5px; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-print] svg:last-child { width: 11px; height: 11px; }
+}
+@media (min-width: 920px) and (pointer: coarse) { .toolRow.toolRow.toolRow[data-editor-toolbar] { --strip-tool: 44px; --strip-file: 44px; --strip-export: 44px; } }
+/* Between the two the row is icons, and Print's arrow needs its breath beside the printer. */
+@media (min-width: 481px) and (max-width: 919px) { .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-print] > button { gap: 4px; } }
+/* A phone's row has no room for Print: full screen's bar keeps it, and Full screen takes its place. */
+@media (max-width: 480px) { .toolRow.toolRow > [data-print] { display: none; } }
+/* On a phone each tile is as wide as its word needs, never under 44 px, and they share what is left: seven equal tiles cut
+   "Download" to 1 px of room. No gaps, since the tiles between the filled ones draw no edge. The word grows with the row, 8 to
+   10 px. A menu's items and the mark panel, which sits inside the row on touch, keep their own sizes. */
 @media (max-width: 480px) {
-  .toolRow.toolRow[data-editor-toolbar] button:not([role="menuitem"], [data-marker-row] *) { font-size: 0.5rem; padding-inline: 0; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-gap: 0px; --toolbar-padding: 0 10px 10px; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > :not([data-drive-arrow]) { flex: 1 1 auto; min-width: 44px; }
+  /* Where a wide font leaves too little, "Full screen" breaks in two before Download, one word, gives up its room. */
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-export-download] { flex-shrink: 0; }
+  .toolRow.toolRow[data-editor-toolbar] button:not([role="menuitem"], [data-marker-row] *) { font-size: clamp(0.5rem, calc(4.5cqi - 6.3px), 0.625rem); line-height: 11px; padding-inline: 2px; }
+  /* The icons keep one line across the row where "Full screen" has to break in two. */
+  .toolRow.toolRow[data-editor-toolbar] > button, .toolRow.toolRow[data-editor-toolbar] > [data-marker-button] > button { justify-content: flex-start; gap: 3px; min-height: 46px; padding-block: 7px 5px; }
+}
+@media (min-width: 360px) and (max-width: 480px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { flex-wrap: nowrap; } }
+@media (max-width: 389px) { .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-padding: 0 8px 8px; } }
+@media (max-width: 374px) {
+  .toolRow.toolRow.toolRow[data-editor-toolbar] { --toolbar-padding: 0 5px 5px; }
+  .toolRow.toolRow[data-editor-toolbar] button:not([role="menuitem"], [data-marker-row] *) { padding-inline: 1px; }
+}
+/* With Drive connected its arrow stays beside Download: the others give up a few pixels of width, never height, and Download
+   keeps the room its word needs. */
+@media (max-width: 519px) {
+  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) { flex-wrap: nowrap; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :not([data-drive-arrow]) { flex: 1 1 var(--btn-min-size); min-width: 0; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :has(+ [data-drive-arrow]) { flex: 1 0 auto; min-width: 44px; padding-inline: 2px; }
+}
+/* Under the desktop widths too the arrow never leaves Download's side here, so the two draw one outline (DriveSaveMenu's own hooks). */
+@media (max-width: 919px) {
+  .toolRow.toolRow.toolRow[data-editor-toolbar] { --seam: 0.5px; --drive-arrow-border: var(--color-border-strong); --drive-arrow-divider: var(--color-border); --drive-arrow-hover-bg: var(--color-primary-soft); --drive-arrow-radius: 10px; --drive-arrow-shadow: inset 0 0.5px var(--color-border-strong), inset 0 -0.5px var(--color-border-strong), inset calc(var(--seam) * -1) 0 var(--color-border-strong); }
+  .toolRow.toolRow.toolRow[data-editor-toolbar]:dir(rtl) { --seam: -0.5px; }
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-drive-arrow]:hover { border-color: var(--color-border-strong); border-inline-start-color: var(--color-border); }
+  .toolRow.toolRow.toolRow[data-editor-toolbar] > button:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset var(--seam) 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
 }
 /* Feedback stands down on a phone, whose file line has no room for it: the pen hint would lose its words. */
 .feedback { display: contents; }
-@media (max-width: 480px) { .feedback { display: none; } }
-/* A wrapping row breaks at each tile's 44 px floor before it shrinks: at 375 px seven tiles needed 326 px with these gaps,
-   and the row's content box is 333 px. */
-@media (max-width: 400px) {
-  .toolRow.toolRow[data-editor-toolbar] { column-gap: 3px; padding-inline: 4px; }
-}
-/* Seven 44 px tiles need 320 px: the 360 px phones' row has 322 once its gaps and sides tighten. */
-@media (max-width: 374px) {
-  .toolRow.toolRow[data-editor-toolbar] { column-gap: 2px; padding-inline: 2px; }
-}
+@media (max-width: 480px) { .feedback { display: none; } :global([data-shell-aside]):has(> .feedback) { display: none; } }
 /* The full-screen board is at least the workspace's content box: a column taller than it starts at the top and scrolls to
    its bottom, a shorter one is centred, with no room to scroll into. */
 .fullscreenBoard { min-height: 100%; display: flex; flex-direction: column; }

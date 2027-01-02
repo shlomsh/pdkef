@@ -45,6 +45,8 @@ const canon = (names) => names.map((n) => (/^more/i.test(n) ? 'More' : /^undo/i.
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-groups.pdf', starts: ['More', 'Undo'] },
   { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo', 'Next file'] },
+  // Print opens Highlight's export group, so Share and Download stand in it with no line of their own.
+  { name: 'Highlight', path: '/highlight-pdf/', fixture: 'highlight-groups.pdf', starts: ['Undo'], exportStart: 'Print with notes' },
 ];
 
 async function expectDividersAtEachViewport(page, tool, exportStart) {
@@ -54,7 +56,7 @@ async function expectDividersAtEachViewport(page, tool, exportStart) {
     await test.step(`at ${viewport.width}px`, async () => {
       await page.setViewportSize(viewport);
       await expect.poll(() => page.evaluate(() => window.innerWidth), { message: `resized to ${viewport.width}px` }).toBe(viewport.width);
-      await expect.poll(async () => canon(await dividerNames(page)), { message: `dividers at ${viewport.width}px` }).toEqual([...tool.starts, exportStart]);
+      await expect.poll(async () => canon(await dividerNames(page)), { message: `dividers at ${viewport.width}px` }).toEqual([...tool.starts, tool.exportStart ?? exportStart]);
     });
   }
 }
@@ -65,7 +67,7 @@ for (const tool of tools) {
     await expectDividersAtEachViewport(page, tool, 'Share');
   });
 
-  test(`${tool.name} without Share: the export group starts at Download`, async ({ page }) => {
+  test(`${tool.name} without Share: the export group starts at ${tool.exportStart ?? 'Download'}`, async ({ page }) => {
     await expectDividersAtEachViewport(page, tool, 'Download');
   });
 }
@@ -186,9 +188,9 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-/* SIGN-51: from 920px up, Download (and a Drive arrow joined to it) is outlined in a 1.5px
-   --color-border-strong frame. Chromium floors a border's width to whole CSS pixels, so the
-   frame is a 1px border plus a 0.5px inset ring, as READ-28 does for Highlight's tile. With
+/* SIGN-51: Download is outlined in a 1.5px --color-border-strong frame at every width, and from 920px up a Drive
+   arrow joined to it shares that frame (in Highlight at every width). Chromium floors a border's width to whole CSS pixels, so the
+   frame is a 1px border plus a 0.5px inset ring, on the tile's own edge. With
    the arrow, each side of the pair carries the ring on its outer sides only. */
 
 // Resolves a CSS custom property to the rgb string a computed style reports.
@@ -228,6 +230,7 @@ async function frame(locator) {
 const OUTLINE_TOOLS = [
   { name: 'Sign', path: '/sign/?next=0', start: 'left', end: 'right' },
   { name: 'Redact', path: '/redact', start: 'left', end: 'right' },
+  { name: 'Highlight', path: '/highlight-pdf/', start: 'left', end: 'right' },
   { name: 'Sign right to left', path: '/he/sign/?next=0', start: 'right', end: 'left' },
 ];
 
@@ -281,9 +284,39 @@ for (const tool of OUTLINE_TOOLS) {
     expect((await frame(arrow)).border).toEqual({ top: '1px', right: '1px', bottom: '1px', left: '1px' });
     await expectFrame(arrow, strong, ['top', 'bottom', tool.end], 'arrow');
     expect(await seamColour(), 'the seam is the quiet divider').toBe(border);
+    // Under the pointer the pair keeps its shape, or the whole row moves 1px.
+    const resting = await download.evaluate((el) => el.getBoundingClientRect().width);
+    await download.hover();
+    expect((await frame(download)).border[tool.end], 'hovered Download keeps the seam open').toBe('0px');
+    expect(await download.evaluate((el) => el.getBoundingClientRect().width)).toBe(resting);
+    await page.mouse.move(0, 0);
 
     await setDisabled(true);
     await expectFrame(download, border, ['top', 'bottom', tool.start], 'disabled Download joined');
     await expectFrame(arrow, border, ['top', 'bottom', tool.end], 'arrow beside a disabled Download');
+  });
+}
+
+/* On a phone the frame stands on the tile's own edge, as the filled tiles beside it do. Beside a Drive arrow Sign's and Redact's
+   Download keeps all four sides, since there the arrow can wrap away from it; Highlight's row never lets it, so the two share one frame. */
+const PHONE_FRAMES = [
+  { name: 'Sign', path: '/sign/?next=0', joined: ['top', 'right', 'bottom', 'left'] },
+  { name: 'Redact', path: '/redact', joined: ['top', 'right', 'bottom', 'left'] },
+  { name: 'Highlight', path: '/highlight-pdf/', joined: ['top', 'bottom', 'left'] },
+  { name: 'Highlight right to left', path: '/he/highlight-pdf/', joined: ['top', 'bottom', 'right'] },
+];
+for (const tool of PHONE_FRAMES) {
+  test(`${tool.name} at 390px: Download's frame is on the tile's edge, alone and beside a Drive arrow`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAnyLanguage(page, tool.path);
+    const strong = await token(page, '--color-border-strong');
+    const download = page.locator('[data-editor-toolbar] > [class*="_download_"]');
+    await download.evaluate((el) => { el.disabled = false; });
+    await expectFrame(download, strong, ['top', 'right', 'bottom', 'left'], 'Download');
+    await addDriveArrow(page);
+    await expectFrame(download, strong, tool.joined, 'Download beside the arrow');
+    const resting = await download.evaluate((el) => el.getBoundingClientRect().width);
+    await download.hover();
+    expect(await download.evaluate((el) => el.getBoundingClientRect().width), 'hovered').toBe(resting);
   });
 }

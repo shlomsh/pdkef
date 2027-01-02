@@ -1,7 +1,7 @@
 [
   {
     "path": "src/tools/highlight/components/HighlightWorkspace.module.css",
-    "value": "0.5rem",
+    "value": "clamp(0.5rem, calc(4.5cqi - 6.3px), 0.625rem)",
     "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
   },
   {

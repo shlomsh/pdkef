@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
  * here: the button is a toggle, so a retry could undo the first press. The page then crossfades into its place in
  * full screen for a second, so a box measured before the board's animation ends names a spot it has left (QUAL-59). */
 export async function enterFullscreen(page, press = 'click') {
-  const toggle = page.locator('[data-fullscreen-toggle]').first();
+  const toggle = page.locator('[data-fullscreen-button]').first();
   await toggle.waitFor({ state: 'attached' });
   await toggle.waitFor({ state: 'visible' });
   await toggle[press]();

@@ -137,10 +137,11 @@ The mode is called **Reading lamp** (Shlomi, 2026-11-01; the shortlist is in REA
 On 2026-12-16 the name went the way of the cord: the code calls the mode fullscreen (`useFullscreenMode`,
 `data-fullscreen`) and the capsule's accessible name is "Full screen".
 
-Entry is the **Full screen** chip at the end of the file-name row at the top of the editor card: a warm
-paper-coloured chip labelled "Read full screen" (on phones, "Full screen"). Entering crossfades into full
-screen. Leave with Esc or the capsule's Exit. READ-29 (2026-12-16) replaced the old pull cord with a bead
-under the card, because it was a gimmick rather than useful.
+Entry is the **Full screen** button in the tool row, at every width, where Sign and Redact have theirs. It is
+warm paper, the one filled control at rest, because reading full screen is what the tool is for. Entering
+crossfades into full screen. Leave with Esc or the capsule's Exit. It was a pull cord, then (READ-29,
+2026-12-16) a small chip on the file line, which was tight on a phone and cut the file name and the swipe hint
+short. Since 2027-01-02 the row is Sign's and Redact's own strip, with no finish of its own.
 
 A floating capsule instead of a bar: file name, page jump, zoom, the armed marker, Undo, Redo, Print,
 Download, More and Exit. It never vanishes (controls that vanish get lost), it goes quiet: grey and faded
@@ -159,9 +160,14 @@ Sign's fullscreen gets the same capsule (READ-05).
 A Print action separate from Download, because the exported file carries comments as popups and Chrome,
 Preview and most printers do not print popups.
 
-- **Print with my notes:** each page a little smaller, its comments in the right margin beside their
+The button says **Print with notes**, since that is what printing a downloaded copy does not give, and its menu
+says what each choice puts on paper. It opens with no comment too, and then says how to get one in the margin.
+A phone's tool row has no room for it, so there it is in full screen's menu.
+
+- **Notes in the margin:** each page a little smaller, its comments in the right margin beside their
   passages. What you see is what you carry into an exam.
-- **Print:** the pages with their highlights.
+- **Notes at the end:** the pages at full size, then a sheet that lists the comments.
+- **Pages only:** the pages with their highlights.
 - Neither is saved into the PDF. Download stays clean, standard annotations only.
 
 A list at the end makes a reader flip pages; a note beside its line is the one layout that works on paper,

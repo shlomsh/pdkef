@@ -3,6 +3,7 @@ import Popover from '#shell/Popover.tsx';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import { menuLeft } from '../lib/print/menuPlacement.ts';
 import { printMenuItems, type PrintNotes } from '../lib/print/printMenu.ts';
+import { useMenuKeys, walkItems } from '../hooks/useMenuKeys.ts';
 import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { PrintIcon } from './capsule/ReadingCapsule.tsx';
 import controls from '#editor-ui/EditorControls.module.css';
@@ -16,15 +17,21 @@ const ITEM_ICONS: Record<PrintNotes, preact.JSX.Element> = {
   end: <svg {...icon}><rect x="5" y="2" width="14" height="11" rx="1.5" /><path d="M5 17h14M5 21h14" /></svg>,
 };
 
-/** The three ways to print, as Sign's Shapes menu draws its items: a 14 px icon, then the word. One list for the row and full screen. */
+/** The ways to print, as Sign's More menu draws an item: an icon, the name, and a line on what it does. One list for the row and full screen. */
 function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
   const t = useHighlightMessages();
   return (
-    <div className={`${controls['dropdown-list']} ${controls.clean}`}>
-      {printMenuItems(withComments, t).map((item) => (
-        <button key={item.id} type="button" role="menuitem" class={`${controls['menu-item']} ${styles.item}`} onClick={() => onChoose(item.notes)}>
+    <div className={`${controls['dropdown-list']} ${controls.clean} ${styles.list}`} onKeyDown={walkItems}>
+      {printMenuItems(withComments, t.print).map((item) => (
+        <button
+          key={item.notes} type="button" role="menuitem" class={`${controls['menu-item']} ${styles.item}`}
+          aria-disabled={item.ready ? undefined : 'true'} onClick={() => { if (item.ready) onChoose(item.notes); }}
+        >
           {ITEM_ICONS[item.notes]}
-          {item.label}
+          <span class={controls['menu-item-text']}>
+            <span data-print-name>{item.name}</span>
+            <span class={controls['menu-item-desc']} data-print-detail>{item.detail}</span>
+          </span>
         </button>
       ))}
     </div>
@@ -32,8 +39,8 @@ function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onCh
 }
 
 /**
- * READ-06 in the tool row: with a comment Print is a dropdown like Sign's Shapes (hover or click opens it,
- * a fine pointer only hovers); without one it is a plain button that prints at once.
+ * READ-06 in the tool row: Print is a dropdown (hover or click opens it, a fine pointer only hovers). It opens with no
+ * comment too, since the menu is where a reader learns that their notes can be on the paper.
  */
 export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
   open: boolean;
@@ -50,25 +57,23 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
   // Popover reports a trigger click and an outside press alike as onOpenChange(false). The trigger's capture-phase click
   // handler runs before Popover's toggle, so it marks the click and the toggle's close is dropped on a fine pointer.
   const triggerClick = useRef(false);
+  const { rootRef, menuRef, noteClick, giveBackFocus } = useMenuKeys(open);
+  const close = () => { giveBackFocus(); onOpenChange(false); };
   const popoverOpenChange = (next: boolean) => {
     if (!next && triggerClick.current && !coarse && open) return;
-    onOpenChange(next);
+    if (next) onOpenChange(true);
+    else close();
   };
-  const markTriggerClick = (e: MouseEvent) => { if (e.detail > 0) triggerClick.current = true; setTimeout(() => { triggerClick.current = false; }, 0); };
+  const markTriggerClick = (e: MouseEvent) => { noteClick(e); if (e.detail > 0) triggerClick.current = true; setTimeout(() => { triggerClick.current = false; }, 0); };
   const label = (
     <>
       <PrintIcon />
       <span className={toolbarStyles.label}>{t.capsule.print}</span>
     </>
   );
-  if (!withComments) {
-    return (
-      <button type="button" className={toolbarStyles.button} aria-label={t.capsule.print} onClick={() => onChoose('none')}>{label}</button>
-    );
-  }
-  const choose = (notes: PrintNotes) => { onOpenChange(false); onChoose(notes); };
+  const choose = (notes: PrintNotes) => { close(); onChoose(notes); };
   return (
-    <div className={toolbarStyles.dropdown} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
+    <div ref={rootRef} className={toolbarStyles.dropdown} data-group-start data-print onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
       <Popover
         open={open}
         onOpenChange={popoverOpenChange}
@@ -82,7 +87,7 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
           </button>
         }
         content={
-          <div className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
+          <div ref={menuRef} className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Tab') close(); }} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
             <PrintMenuList withComments={withComments} onChoose={choose} />
           </div>
         }
@@ -93,6 +98,7 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
 
 interface PrintMenuProps {
   open: boolean;
+  withComments: boolean;
   onChoose(notes: PrintNotes): void;
   onClose(): void;
   /** The capsule's Print button's box in viewport px (top is where the menu's top edge goes); the menu aligns its start edge to it. */
@@ -103,7 +109,7 @@ interface PrintMenuProps {
  * READ-06 in full screen: the same list hung under the capsule's own Print button. It stays in the tree rather than
  * portalling to the body, or it would be invisible in real fullscreen. Closes on Esc, on a press outside and on a choice.
  */
-export default function PrintMenu({ open, onChoose, onClose, anchor }: PrintMenuProps) {
+export default function PrintMenu({ open, withComments, onChoose, onClose, anchor }: PrintMenuProps) {
   const t = useHighlightMessages();
   const rootRef = useRef<HTMLSpanElement>(null);
   const live = useRef({ onClose });
@@ -130,17 +136,9 @@ export default function PrintMenu({ open, onChoose, onClose, anchor }: PrintMenu
   }, [open]);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    const buttons = [...(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!step || buttons.length === 0) return;
-    e.preventDefault();
-    buttons[(buttons.indexOf(e.target as HTMLElement) + step + buttons.length) % buttons.length].focus();
+    if (!open || e.key !== 'Escape') return;
+    e.stopPropagation();
+    onClose();
   };
 
   return (
@@ -148,7 +146,7 @@ export default function PrintMenu({ open, onChoose, onClose, anchor }: PrintMenu
       style={anchor ? { top: `${anchor.top}px`, left: left === undefined ? undefined : `${left}px`, visibility: open && left === undefined ? 'hidden' : undefined } : undefined}>
       {open && (
         <div class={`${controls.popover} ${controls['toolbar-menu']} ${styles.menu}`} role="menu" aria-label={t.capsule.print}>
-          <PrintMenuList withComments onChoose={(notes) => { onClose(); onChoose(notes); }} />
+          <PrintMenuList withComments={withComments} onChoose={(notes) => { onClose(); onChoose(notes); }} />
         </div>
       )}
     </span>

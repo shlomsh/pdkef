@@ -121,7 +121,7 @@ sections:
           everything else.
       - kind: 'prose'
         text: >-
-          Press <strong>Read full screen</strong> at the top of the page. The paper fills the screen and a floating
+          Press <strong>Full screen</strong> at the top of the page. The paper fills the screen and a floating
           capsule holds the page jump, zoom, the marker, Undo, Print and Download. It goes quiet while
           you read and wakes when you reach for it. <strong>Fit text</strong> trims the paper's empty
           margins away, so the words fill the screen.
@@ -134,22 +134,23 @@ sections:
       - kind: 'prose'
         text: >-
           A downloaded PDF keeps each comment as a note that opens on a click, and those notes usually
-          stay off the paper when you print. So <strong>Print</strong> in Highlight PDF lays the paper
-          out for printing in three ways. The two with notes appear once the paper has a comment.
+          stay off the paper when you print. So <strong>Print with notes</strong> in Highlight PDF lays
+          the paper out for printing in three ways. The two with notes are ready once the paper has a comment.
+          On a phone it is in the full screen menu.
       - kind: 'table'
         caption: 'The three print options, and when each one helps.'
         headers: ['Print option', 'What you get', 'Good for']
         rows:
-          - ['Print', 'The pages with their highlights and underlines, at full size', 'Rereading on paper, or a clean copy to bring along']
-          - ['Print with my notes', 'Each page a little smaller, with every comment in the right margin beside its passage', 'A seminar or revision, where a note belongs next to its line']
-          - ['Print with notes at the end', 'The pages at full size, then a Notes sheet listing every comment with its page', 'Long comments, or pages that need all their room']
+          - ['Notes in the margin', 'Each page a little smaller, with every comment in the right margin beside its passage', 'A seminar or revision, where a note belongs next to its line']
+          - ['Notes at the end', 'The pages at full size, then a Notes sheet listing every comment with its page', 'Long comments, or pages that need all their room']
+          - ['Pages only', 'The pages with their highlights and underlines, at full size', 'Rereading on paper, or a clean copy to bring along']
       - kind: 'image'
         src: '/images/paper-reader-guide/print-with-notes.webp'
         alt: 'A print sheet of the marked paper, the page a little smaller, with its two comments printed in the right margin beside the yellow and pink passages'
         width: 2000
         height: 1300
         caption: >-
-          <strong>Print with my notes:</strong> each comment lands in the margin beside the lines it is
+          <strong>Notes in the margin:</strong> each comment lands in the margin beside the lines it is
           about.
       - kind: 'image'
         src: '/images/paper-reader-guide/print-notes-at-end.webp'
@@ -157,7 +158,7 @@ sections:
         width: 2000
         height: 708
         caption: >-
-          <strong>Print with notes at the end:</strong> the pages print at full size, and a Notes sheet
+          <strong>Notes at the end:</strong> the pages print at full size, and a Notes sheet
           follows with every comment and its page.
       - kind: 'image'
         src: '/images/paper-reader-guide/print-plain.webp'
@@ -165,7 +166,7 @@ sections:
         width: 2000
         height: 1210
         caption: >-
-          <strong>Print:</strong> the pages and your marks, nothing else, with the sketched strokes just
+          <strong>Pages only:</strong> the pages and your marks, nothing else, with the sketched strokes just
           as they look on screen.
   - sketch: 'grid'
     icon: 'Save'
@@ -218,10 +219,10 @@ faq:
       come back editable when you open the file in Highlight PDF again.
   - question: 'Can I print a paper with my comments?'
     answer: >-
-      Yes, in three ways. Print gives the pages with their highlights at full size. Print with my notes
-      makes each page a little smaller and puts its comments in the right margin beside their passages.
-      Print with notes at the end keeps the pages at full size and lists every comment with its page on
-      a Notes sheet after them. The two with notes appear once the paper has a comment.
+      Yes, in three ways. Notes in the margin makes each page a little smaller and puts its comments in
+      the right margin beside their passages. Notes at the end keeps the pages at full size and lists
+      every comment with its page on a Notes sheet after them. Pages only gives the pages with their
+      highlights at full size. The two with notes are ready once the paper has a comment.
   - question: 'Can my highlights look hand drawn?'
     answer: >-
       Yes. Choose Sketch in a highlight's stroke setting and its band or underline gets a chisel edge

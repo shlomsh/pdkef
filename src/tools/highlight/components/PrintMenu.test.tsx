@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function mount(over: Partial<Parameters<typeof PrintMenu>[0]> = {}) {
-  const props = { open: true, anchor: { top: 108, left: 300, right: 340 }, onChoose: vi.fn(), onClose: vi.fn(), ...over };
+  const props = { open: true, withComments: true, anchor: { top: 108, left: 300, right: 340 }, onChoose: vi.fn(), onClose: vi.fn(), ...over };
   container = document.createElement('div');
   document.body.appendChild(container);
   act(() => render(<PrintMenu {...props} />, container!));
@@ -26,20 +26,33 @@ describe('PrintMenu', () => {
     expect(container!.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('offers Print and the two note layouts, each with an icon', () => {
+  it('offers the two note layouts first, then the pages alone, each with an icon and what it prints', () => {
     const { items } = mount();
-    expect(items().map((i) => i.textContent)).toEqual([t.printPlain, t.printWithNotes, t.printNotesAtEnd]);
+    expect(items().map((i) => i.querySelector('[data-print-name]')!.textContent)).toEqual([t.print.beside.name, t.print.end.name, t.print.plain.name]);
+    expect(items().map((i) => i.querySelector('[data-print-detail]')!.textContent)).toEqual([t.print.beside.detail, t.print.end.detail, t.print.plain.detail]);
     expect(items().every((i) => i.querySelector('svg'))).toBe(true);
+  });
+
+  it('with no comment it says how to get notes in the margin, and only the pages print', () => {
+    const { props, items } = mount({ withComments: false });
+    expect(items().map((i) => i.querySelector('[data-print-name]')!.textContent)).toEqual([t.print.beside.name, t.print.plain.name]);
+    expect(items()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(items()[0].textContent).toContain(t.print.noComments);
+    act(() => { items()[0].click(); });
+    expect(props.onChoose).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    act(() => { items()[1].click(); });
+    expect(props.onChoose).toHaveBeenCalledWith('none');
   });
 
   it('choosing an item closes the menu and says which notes go with it', () => {
     const { props, items } = mount();
-    act(() => { items()[1].click(); });
+    act(() => { items()[0].click(); });
     expect(props.onClose).toHaveBeenCalledTimes(1);
     expect(props.onChoose).toHaveBeenCalledWith('beside');
-    act(() => { items()[2].click(); });
+    act(() => { items()[1].click(); });
     expect(props.onChoose).toHaveBeenLastCalledWith('end');
-    act(() => { items()[0].click(); });
+    act(() => { items()[2].click(); });
     expect(props.onChoose).toHaveBeenLastCalledWith('none');
   });
 
@@ -160,5 +173,63 @@ describe('PrintDropdown hover', () => {
     expect(menu()).not.toBeNull();
     act(() => { trigger().click(); vi.advanceTimersByTime(10); });
     expect(menu()).toBeNull();
+  });
+});
+
+describe('PrintDropdown from the keyboard', () => {
+  const press = (key: string) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  const rowItems = () => [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+  const trigger = () => container!.querySelector('button')!;
+  /** A key press on a button reaches it as a click with no detail; a pointer's click counts its presses. */
+  function open(detail: number) {
+    setScreen({ pointer: 'fine' });
+    const onChoose = vi.fn();
+    const Row = () => {
+      const [isOpen, setOpen] = useState(false);
+      return <PrintDropdown open={isOpen} onOpenChange={setOpen} withComments onChoose={onChoose} />;
+    };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => render(<Row />, container!));
+    trigger().focus();
+    act(() => { trigger().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })); });
+    return onChoose;
+  }
+
+  it('opens on its first choice, and the arrows walk them', () => {
+    open(0);
+    expect(document.activeElement).toBe(rowItems()[0]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(rowItems()[1]);
+    press('ArrowUp');
+    press('ArrowUp');
+    expect(document.activeElement).toBe(rowItems()[2]);
+  });
+
+  it('Escape closes it and hands focus back to the button', () => {
+    open(0);
+    press('Escape');
+    expect(rowItems()).toEqual([]);
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('Tab closes it from the button, so the browser goes on to the next control and not to the end of the page', () => {
+    open(0);
+    press('Tab');
+    expect(rowItems()).toEqual([]);
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('a choice hands focus back to the button too', () => {
+    const onChoose = open(0);
+    act(() => { rowItems()[1].click(); });
+    expect(onChoose).toHaveBeenCalledWith('end');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('a pointer click leaves focus where it was', () => {
+    open(1);
+    expect(rowItems()).toHaveLength(3);
+    expect(document.activeElement).toBe(trigger());
   });
 });

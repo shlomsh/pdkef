@@ -3,6 +3,16 @@ import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import { hebrewHighlightMessages } from './lib/hebrew/messages.ts';
 import type { CapsuleLabels } from './components/capsule/capsuleItems.ts';
 
+/** What a way to print is called, and what comes out of the printer. */
+interface PrintChoice { name: string; detail: string }
+export interface PrintMessages {
+  beside: PrintChoice;
+  end: PrintChoice;
+  plain: PrintChoice;
+  /** In place of the margin layout's detail while the paper has no comment. */
+  noComments: string;
+}
+
 /**
  * Highlight's strings, one table per locale. The island renders the table it is given, over the English one
  * (state/highlightMessagesContext.tsx); a localized edition follows the languages page.
@@ -74,9 +84,7 @@ export interface HighlightMessages {
   /** The hint beside the file name while the marker is armed on touch. */
   armedAction: string;
   /** READ-06: the ways Print offers. */
-  printPlain: string;
-  printWithNotes: string;
-  printNotesAtEnd: string;
+  print: PrintMessages;
   /** The heading on the first sheet of notes at the end of a print. */
   printNotesHeading: string;
   /** The phone's bottom note pane. `count` is "{index} of {count}", `page` is "Page {number}". */
@@ -90,7 +98,7 @@ export interface HighlightMessages {
   shareError: string;
   shareReady: string;
   capsule: CapsuleLabels;
-  /** The chip at the end of the file line that opens full screen (READ-29): its name, and the phone's shorter word. */
+  /** The button that opens full screen: its tooltip, and the word on it. */
   fullscreen: { label: string; short: string };
 }
 
@@ -149,9 +157,12 @@ export const englishHighlightMessages: HighlightMessages = {
   tapHint: 'Tap a highlight to change it',
   marker: 'Marker',
   armedAction: 'Swipe to highlight',
-  printPlain: 'Print',
-  printWithNotes: 'Print with my notes',
-  printNotesAtEnd: 'Print with notes at the end',
+  print: {
+    beside: { name: 'Notes in the margin', detail: 'Each comment prints beside its passage' },
+    end: { name: 'Notes at the end', detail: 'Full-size pages, then a list of your comments' },
+    plain: { name: 'Pages only', detail: 'Just your highlights' },
+    noComments: 'Comment on a highlight, and it prints beside it',
+  },
   printNotesHeading: 'Notes',
   notes: { region: 'Notes', previous: 'Previous note', next: 'Next note', close: 'Close notes', count: '{index} of {count}', page: 'Page {number}', deleted: 'Note deleted', undo: 'Undo', notSaved: 'Comment not saved' },
   downloadDone: 'Saved as {name}.',
@@ -166,7 +177,7 @@ export const englishHighlightMessages: HighlightMessages = {
     exit: 'Exit full screen',
     undo: 'Undo',
     redo: 'Redo',
-    print: 'Print',
+    print: 'Print with notes',
     download: 'Download',
     share: 'Share',
     more: 'More',

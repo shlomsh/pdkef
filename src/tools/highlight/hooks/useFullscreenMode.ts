@@ -24,9 +24,9 @@ export function useFullscreenMode(workspaceRef: { current: HTMLElement | null })
 }
 
 /**
- * Leaving full screen unmounts the capsule, so focus falls to the page; a keyboard reader gets the Full screen chip
+ * Leaving full screen unmounts the capsule, so focus falls to the page; a keyboard reader gets the Full screen button
  * back.
- * Only a keyboard reader: moved by script after a click or tap, it would light the chip's focus ring for someone who
+ * Only a keyboard reader: moved by script after a click or tap, it would light the button's focus ring for someone who
  * never pressed Tab. A way out nobody pressed in the page (Esc out of real fullscreen, which the browser keeps to
  * itself, so no keydown arrives) counts as the keyboard's. A layout effect, so the tile row's wrapper has un-hidden by
  * then. Returns the flag full screen's own toggle sets.
@@ -51,7 +51,7 @@ function useFocusBack(workspaceRef: { current: HTMLElement | null }, fullscreen:
     const active = document.activeElement;
     if (active && active !== document.body) return;
     const root = workspaceRef.current?.parentElement;
-    root?.querySelector<HTMLElement>('[data-fullscreen-toggle]')?.focus({ preventScroll: true });
+    root?.querySelector<HTMLElement>('[data-fullscreen-button]')?.focus({ preventScroll: true });
   }, [workspaceRef, fullscreen]);
   return pressed;
 }

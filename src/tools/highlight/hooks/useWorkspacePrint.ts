@@ -18,13 +18,11 @@ export function useWorkspacePrint({ workspaceRef, printLabel, ...source }: Param
     setAnchor(rect ? { top: rect.bottom + 8, left: rect.left, right: rect.right } : undefined);
     setOpen(true);
   };
+  const withComments = hasComments(source.elements);
   return {
     sheets: print.sheets,
-    withComments: hasComments(source.elements),
-    // With no comment there is one way to print, so Print prints; the menu is only for a choice.
-    printNow: () => print.print('none'),
     openUnderButton,
     setOpen,
-    menu: { anchor, open, onChoose: print.print, onClose: () => setOpen(false) },
+    menu: { anchor, open, withComments, onChoose: print.print, onClose: () => setOpen(false) },
   };
 }

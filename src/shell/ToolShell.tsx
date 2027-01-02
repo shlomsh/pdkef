@@ -173,7 +173,7 @@ export function useToolShell() {
  * you work (see ToolHero.astro). Keep the attribute even if nothing local reads
  * it.
  */
-export default function ToolShell({ editor = false, inlineStatus = false, statusBeside = false, flush = false, status = null, aside = null, children }: { editor?: boolean; inlineStatus?: boolean; statusBeside?: boolean; flush?: boolean; status?: ComponentChildren; /** The tool's own quiet item at the end of the file line (Feedback, and Highlight's Full screen). */ aside?: ComponentChildren; children?: ComponentChildren }) {
+export default function ToolShell({ editor = false, inlineStatus = false, statusBeside = false, flush = false, status = null, aside = null, children }: { editor?: boolean; inlineStatus?: boolean; statusBeside?: boolean; flush?: boolean; status?: ComponentChildren; /** The tool's own quiet item at the end of the file line (Feedback). */ aside?: ComponentChildren; children?: ComponentChildren }) {
   const { fileLabel, fileRename, fileMeta, metaExtra, note, file, draftSaveState = 'idle', multiple, messages = englishShellMessages } = useToolShell();
   const draftStatus = draftSaveState === 'saved'
     ? { label: messages.draftSaved, className: styles.saved, state: 'saved' }

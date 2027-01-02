@@ -46,14 +46,14 @@ describe('ReadingCapsule', () => {
   it('lists its controls in the contract order', () => {
     const { bar } = setup();
     const names = [...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Page 3 of 12', 'Zoom', 'Marker', 'Undo', 'Redo', 'Print', 'Download', 'Feedback', 'Exit full screen']);
+    expect(names).toEqual(['Page 3 of 12', 'Zoom', 'Marker', 'Undo', 'Redo', 'Print with notes', 'Download', 'Feedback', 'Exit full screen']);
     expect(bar.textContent).toContain('lease.pdf');
     expect(bar.textContent!.indexOf('lease.pdf')).toBeLessThan(bar.textContent!.indexOf('3 / 12'));
   });
 
   it('leaves Print out without onPrint', () => {
     const { bar } = setup({ onPrint: undefined });
-    expect(bar.querySelector('[aria-label="Print"]')).toBeNull();
+    expect(bar.querySelector('[aria-label="Print with notes"]')).toBeNull();
   });
 
   it('folds file name, Redo, Print and Download into More under 600px', () => {
@@ -62,7 +62,7 @@ describe('ReadingCapsule', () => {
     expect(names).toEqual(['Page 3 of 12', 'Zoom', 'Marker', 'Undo', 'More', 'Exit full screen']);
     click(byLabel('More'));
     const items = [...q('[role="menu"]')!.children].map((c) => c.textContent);
-    expect(items).toEqual(['lease.pdf', 'Redo', 'Print', 'Download', 'Feedback']);
+    expect(items).toEqual(['lease.pdf', 'Redo', 'Print with notes', 'Download', 'Feedback']);
   });
 
   it('shows More only for two or more actions; a lone one is its own button', () => {
