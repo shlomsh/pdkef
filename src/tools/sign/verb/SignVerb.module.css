@@ -2,6 +2,8 @@
    sketch's (docs/tool-hero-sketch/sign-redact-verbs.html, S2) at 1:1 in --u. Words are generated
    content so the static markup has no text. */
 .pg {
+  /* how far the typing runs: the name plus a little room, so the caret stands just after it */
+  --name: calc(70 * var(--u));
   position: absolute;
   left: 50%;
   top: 50%;
@@ -64,7 +66,14 @@
 .x {
   position: absolute;
   font-family: var(--font-sans);
+}
+
+/* Set on the words themselves: each is an <i>, slanted by default, in a sheet that centres its text. */
+.fl,
+.typed,
+.xg {
   font-style: normal;
+  text-align: start;
 }
 
 /* FULL NAME */
@@ -93,7 +102,7 @@
 .clip {
   left: calc(16 * var(--u));
   top: calc(70 * var(--u));
-  width: calc(70 * var(--u));
+  width: var(--name);
   height: calc(14 * var(--u));
   overflow: hidden;
   /* In RTL the mirrored box already puts the line's start on the right; an inherited rtl would pin the
@@ -103,7 +112,7 @@
 
 .typed {
   display: block;
-  width: calc(70 * var(--u));
+  width: var(--name);
   white-space: nowrap;
   font-size: calc(10 * var(--u));
   line-height: calc(14 * var(--u));
@@ -116,7 +125,7 @@
 }
 
 .caret {
-  left: calc(86 * var(--u));
+  left: calc(16 * var(--u) + var(--name));
   top: calc(71.5 * var(--u));
   width: calc(1.2 * var(--u));
   height: calc(11 * var(--u));
@@ -154,12 +163,20 @@
   direction: rtl;
 }
 
+:global([dir='rtl']) .pg {
+  --name: calc(38 * var(--u));
+}
+
 :global([dir='rtl']) .fl::before {
   content: 'שם מלא';
 }
 
 :global([dir='rtl']) .typed::before {
   content: 'נועה לוי';
+}
+
+:global(:lang(id)) .pg {
+  --name: calc(60 * var(--u));
 }
 
 :global(:lang(id)) .fl::before {
