@@ -14,7 +14,7 @@ interface HistoryButtonsProps {
   onUndo: () => void;
   onRedo: () => void;
   labels: HistoryButtonsMessages;
-  /** Arrows instead of words (Merge at every width): in Hebrew the one word for Undo also reads as Cancel. */
+  /** Arrows instead of words (Merge at every width). */
   icons?: boolean;
 }
 

@@ -299,7 +299,7 @@ export const hebrewMergeMessages: MergeMessages = {
   protectedUnlockIt: 'הסרת נעילה',
   protectedHandoffFailed: 'לא הצלחנו לפתוח את הקובץ בכלי הסרת הנעילה. פתחו את הכלי ובחרו אותו שם.',
   errorNotMerged: 'האיחוד נעצר לפני שהסתיים. הקבצים שלכם לא השתנו.',
-  undo: 'ביטול',
+  undo: 'ביטול פעולה',
   redo: 'ביצוע מחדש',
   undoLabel: 'ביטול השינוי האחרון',
   redoLabel: 'ביצוע מחדש של השינוי שבוטל',
