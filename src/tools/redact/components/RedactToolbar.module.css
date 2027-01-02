@@ -38,9 +38,8 @@
    Download: it is not counted, and its width comes off the row. A phone held sideways is as wide but has no height for a
    second row, so it keeps one line. */
 @media (min-width: 481px) and (max-width: 919px) and (min-height: 501px) {
-  .bar.bar.bar { --per-row: 5; --arrow: 0px; }
+  .bar.bar.bar { --per-row: 5; }
   .bar.bar.bar:has(> :nth-child(11 of :not([data-drive-arrow]))) { --per-row: 6; }
-  .bar.bar.bar:has(> [data-drive-arrow]) { --arrow: 1.75rem; }
   .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
 }
 
@@ -58,9 +57,19 @@
 @media (max-width: 480px), (max-width: 919px) and (min-height: 501px) {
   .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 2px; }
   .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(-n + 6) { flex: 0 0 calc((100% - 5 * var(--toolbar-gap)) / 6); }
-  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(n + 7):not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow, 0px) - 6 * var(--toolbar-gap)) / 7); }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) > :nth-child(n + 7):not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - 6 * var(--toolbar-gap)) / 7); }
 }
 @media (max-width: 374px) { .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))) { --toolbar-gap: 0px; } }
+/* Seven controls and the Drive arrow need 336px at 44px each, and the row has 313px at 360px. So no gaps, and under 383px
+   the six before Download give up a few pixels of width, never height: a third line would part the arrow from Download, and
+   moving a control up would part Undo from Redo. */
+@media (max-width: 480px) {
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))):has(> [data-drive-arrow]) { --toolbar-gap: 0px; row-gap: 2px; }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))):has(> [data-drive-arrow]) > :nth-child(n + 7):not([data-drive-arrow]) { flex: 1 1 30px; }
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))):has(> [data-drive-arrow]) > :nth-child(n + 7):has(+ [data-drive-arrow]) { flex: 0 0 max(44px, (100% - var(--arrow)) / 7); }
+  /* Two words break between them where a wide font leaves one line no room, as Full screen's do. */
+  .bar.bar.bar:has(> :nth-child(13 of :not([data-drive-arrow]))):has(> [data-drive-arrow]) > :nth-child(n + 7) > span:last-child { white-space: normal; text-align: center; margin-inline: -0.125rem; }
+}
 
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted
    ground of an open menu, and a firmer ring while Peek is held. */
@@ -95,6 +104,12 @@
 @media (max-width: 480px), (max-width: 919px) and (max-height: 500px) {
   .bar.bar.bar button { container-type: inline-size; padding-inline: 0.125rem; }
   .bar.bar.bar button > span:last-child { font-size: min(var(--type-ui-small), calc((100cqi - 2px) / 5.2)); }
+}
+/* The Drive arrow takes its width off the others, so beside it the word follows its control on a tablet too. At 360px a
+   control is 40px wide; its word is shorter than Download's, so it keeps a readable size. */
+@media (max-width: 919px) {
+  .bar.bar.bar:has(> [data-drive-arrow]) button { container-type: inline-size; padding-inline: 0.125rem; }
+  .bar.bar.bar:has(> [data-drive-arrow]) button > span:last-child { font-size: max(0.44rem, min(var(--type-ui-small), calc((100cqi - 2px) / 5.2))); }
 }
 
 /* The video link after the first-use tip: there only when the row holds both on one line. The two are

@@ -20,6 +20,11 @@
     "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
   },
   {
+    "path": "src/tools/redact/components/RedactToolbar.module.css",
+    "value": "max(0.44rem, min(var(--type-ui-small), calc((100cqi - 2px) / 5.2)))",
+    "reason": "A word beside the Drive arrow follows its control's width like the rule above, never under 7px: at 360px a control is 40px wide"
+  },
+  {
     "path": "src/tools/sign/components/SignatureDialog.module.css",
     "value": "2.2rem",
     "reason": "A preview of the signature itself"
@@ -106,7 +111,7 @@
   },
   {
     "path": "src/editor-ui/SignToolbar.module.css",
-    "value": "min(var(--type-ui-small), calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2))",
+    "value": "min(var(--type-ui-small), calc(((100cqi - var(--arrow) - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2))",
     "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
   }
 ]

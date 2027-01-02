@@ -43,8 +43,10 @@
    Every real toolbar today has at least nine counted children: Redact nine
    and Sign eleven or twelve, so five per row is Redact's even split and six
    is Sign's. */
-.toolbar { --controls-per-row: 4; }
-.toolbar:has(> :nth-child(9 of :not(.desktop-download))) { --controls-per-row: 5; }
+/* The Drive arrow is part of Download: it is not counted here, and --arrow is the width it takes off the row (919px block).
+   The width queries below do count it, so a row with the arrow wraps one step sooner, before it is out of room. */
+.toolbar { --controls-per-row: 4; --arrow: 0px; }
+.toolbar:has(> :nth-child(9 of :not(.desktop-download, [data-drive-arrow]))) { --controls-per-row: 5; }
 /* The Date tool (SignToolbar.tsx) added an 11th real child to Sign - half of
    11 rounded up is 6, not 5, so this needs its own override, later in source
    order than the 9-of rule above so it wins the cascade on a toolbar matched
@@ -56,14 +58,14 @@
    this group takes it to four. Redact counts nine and stops at the 9-of rule
    above. `:nth-child(n of ...)` counts DOM children whatever their rendering,
    so Sign counts the same at every width. */
-.toolbar:has(> :nth-child(11 of :not(.desktop-download))) { --controls-per-row: 6; }
+.toolbar:has(> :nth-child(11 of :not(.desktop-download, [data-drive-arrow]))) { --controls-per-row: 6; }
 /* Thirteen and up: no toolbar reaches these counts since SIGN-49 (Sign is
    eleven or twelve). The 13-of and 15-of overrides, and the 630px, 679px and
    728px queries below, are kept as the ladder for a toolbar that grows to
    that many controls; Redact tops out at ten and Highlight sets its own row.
    Seven per row is the even split for thirteen or fourteen, eight for fifteen. */
-.toolbar:has(> :nth-child(13 of :not(.desktop-download))) { --controls-per-row: 7; }
-.toolbar:has(> :nth-child(15 of :not(.desktop-download))) { --controls-per-row: 8; }
+.toolbar:has(> :nth-child(13 of :not(.desktop-download, [data-drive-arrow]))) { --controls-per-row: 7; }
+.toolbar:has(> :nth-child(15 of :not(.desktop-download, [data-drive-arrow]))) { --controls-per-row: 8; }
 
 .dropdown { position: relative; display: flex; }
 .toolbar .dropdown > .button { width: 100%; flex: 1 1 auto; }
@@ -367,7 +369,7 @@
    class of problem: the bases are equal, the growth is equal, so the widths are
    equal whatever the markup underneath. Basing them on --btn-min-size means the
    touch floor is the starting point rather than an afterthought. */
-@media (max-width: 919px) { .toolbar { flex-wrap: wrap; justify-content: center; align-items: stretch; --toolbar-gap: .3rem; --toolbar-padding: .4rem; --btn-padding: .5rem; } .toolbar > * { flex: 1 1 var(--btn-min-size); } .toolbar .dropdown { display: flex; } .desktop-download { display: none; } }
+@media (max-width: 919px) { .toolbar { flex-wrap: wrap; justify-content: center; align-items: stretch; --toolbar-gap: .3rem; --toolbar-padding: .4rem; --btn-padding: .5rem; } .toolbar > * { flex: 1 1 var(--btn-min-size); } .toolbar .dropdown { display: flex; } .desktop-download { display: none; } .toolbar:has(> [data-drive-arrow]) { --arrow: 1.75rem; } }
 
 /* Below 920px, the only regime where the toolbar wraps. Twelve visible 44px
    targets plus gaps need ~581px of line and a 360px phone offers ~263px, so the
@@ -439,15 +441,15 @@
      matched by both (any true-ten-visible toolbar also has a ninth child) it does
      not matter which rule wins the cascade - they agree by construction. */
   @container toolbar (max-width: 349px) {
-    .toolbar > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   @container toolbar (max-width: 447px) {
-    .toolbar:has(> :nth-child(9)) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(9)) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   @container toolbar (max-width: 495px) {
-    .toolbar:has(> :nth-child(10 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(10 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* 532.0px is where eleven controls stop fitting one line at the touch floor
@@ -459,7 +461,7 @@
      flex-basis from the toolbar's own --controls-per-row, so a toolbar matched
      by several of them gets one answer. */
   @container toolbar (max-width: 532px) {
-    .toolbar:has(> :nth-child(11 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(11 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* SIGN-44: 727.2px is where fifteen controls stop fitting one line
@@ -467,7 +469,7 @@
      with Share before SIGN-49 moved Comment into More. Rounded up to 728px for the same
      reason as the 679px rule below. */
   @container toolbar (max-width: 728px) {
-    .toolbar:has(> :nth-child(15 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(15 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* SIGN-46: 678.4px is where fourteen controls stop fitting one line
@@ -475,7 +477,7 @@
      with Share before SIGN-49 moved Highlight into More. Rounded up to 679px for the same
      reason as the 630px rule below: the content box lands on x.2. */
   @container toolbar (max-width: 679px) {
-    .toolbar:has(> :nth-child(14 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(14 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* 2026-10-20: 629.6px is where thirteen controls stop fitting one line
@@ -484,7 +486,7 @@
      floored, for the reason the 581px rule below gives: the content box lands
      on x.2 and a floor would leave a band where the cap has not engaged. */
   @container toolbar (max-width: 630px) {
-    .toolbar:has(> :nth-child(13 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(13 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* 580.8px is where twelve controls stop fitting one line at the touch floor
@@ -519,7 +521,7 @@
      content, and a balanced 6+6 from 643px down, guarded at 643px and 610px by
      e2e/tool-toolbars/toolbar-touch-targets.spec.js). */
   @container toolbar (max-width: 581px) {
-    .toolbar:has(> :nth-child(12 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
+    .toolbar:has(> :nth-child(12 of :not(.desktop-download))) > * { flex-grow: 0; flex-basis: max(var(--btn-min-size), (100% - var(--arrow) - (var(--controls-per-row) - 1) * var(--toolbar-gap)) / var(--controls-per-row)); }
   }
 
   /* Once even the two-row split stops fitting - five-per-row controls need
@@ -769,7 +771,9 @@
    its words rather than overflowing. More's chevron leaves the flow and
    sits in the corner, so it does not stack as a third line under the word. */
 @media (max-width: 480px) {
-  .toolbar .button { position: relative; flex-direction: column; gap: 2px; line-height: 1.1; padding-inline: 0.125rem; font-size: min(var(--type-ui-small), calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2)); }
+  /* Six 44px controls and the Drive arrow fit 313px, the row at 360px, only with the gaps closed. */
+  .toolbar:has(> [data-drive-arrow]) { --toolbar-gap: 2px; }
+  .toolbar .button { position: relative; flex-direction: column; gap: 2px; line-height: 1.1; padding-inline: 0.125rem; font-size: min(var(--type-ui-small), calc(((100cqi - var(--arrow) - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2)); }
   .toolbar .label, .toolbar .button[data-icon-only] .label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: normal; text-align: center; border-width: 0; }
   .toolbar .chevron { position: absolute; inset-block-start: 3px; inset-inline-end: 3px; margin: 0; }
 }
@@ -797,10 +801,18 @@
    a 0.5px inset ring (SIGN-51): Chromium floors a border's width to whole CSS pixels at any zoom, a shadow it does not, so
    a 1.5px border drew 1px. --ring is the frame's colour, --ring-edges the sides it rings. */
 .toolbar[data-finish="strip"] .button.download, .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { --ring: var(--color-border-strong); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); font-weight: 700; }
-/* All four sides even beside a Drive arrow that wrapped away. Never on hover, where it would outrank the joined pair and move the row 1px. */
-.toolbar[data-finish="strip"] .button.download { border-inline-end-width: 1px; }
 .toolbar[data-finish="strip"] .button.download:hover:not(:disabled) { background: var(--color-primary-soft); }
 .toolbar[data-finish="strip"] .button.download:disabled, .toolbar[data-finish="strip"] .button.download:disabled:hover { --ring: var(--color-border); color: var(--color-muted); background: var(--color-surface); border-color: var(--ring); box-shadow: var(--ring-edges, inset 0 0 0 0.5px var(--ring)); }
+
+/* Download and the Drive arrow are one outlined control at every width: Download gives up its end border and corners, the
+   arrow takes them, with a 1px divider between. Each half rings its outer sides only, so the seam stays the quiet divider;
+   right to left mirrors it. */
+.toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+.toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]):dir(rtl) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
+.toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
+.toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
+.toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:hover { background: var(--color-primary-soft); border-color: var(--ring); border-inline-start-color: var(--color-border); }
+.toolbar.toolbar[data-finish="strip"] > .download:disabled + [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border); }
 
 @media (min-width: 920px) {
   /* One height per kind of control: a tool, what is about the file, Download. Highlight sets all three the same. */
@@ -814,17 +826,9 @@
   .toolbar[data-finish="strip"] > :where([data-fullscreen-button]):has(+ [data-replace]) { margin-inline-start: auto; }
   .toolbar[data-finish="strip"] .button.download { min-height: var(--strip-export); height: var(--strip-export); padding: 0 16px; }
   .toolbar[data-finish="strip"] .dropdown > .button { width: 100%; }
-  /* Download and the Drive arrow are one outlined control: Download gives up its end
-     border and corners, the arrow takes them, with a 1px divider between. Each half rings
-     its outer sides only, so the seam stays the quiet divider; right to left mirrors it.
-     The arrow centres in the row as Download does: DriveSaveMenu's own `align-self: stretch`
+  /* The arrow centres in the row as Download does: DriveSaveMenu's own `align-self: stretch`
      put it at the row's top, 1px above Download (QUAL-62). */
-  .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
-  .toolbar[data-finish="strip"] .button.download:has(+ [data-drive-arrow]):dir(rtl) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border-strong); width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: var(--strip-export); min-height: var(--strip-export); background: var(--color-surface); border: 1px solid var(--ring); border-inline-start-color: var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px; box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset -0.5px 0 var(--ring); }
-  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:dir(rtl) { box-shadow: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset 0.5px 0 var(--ring); }
-  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow]:hover { background: var(--color-primary-soft); border-color: var(--ring); border-inline-start-color: var(--color-border); }
-  .toolbar.toolbar[data-finish="strip"] > .download:disabled + [data-drive-arrow][data-drive-arrow] { --ring: var(--color-border); }
+  .toolbar.toolbar[data-finish="strip"] > [data-drive-arrow][data-drive-arrow] { width: 34px; min-width: 34px; flex: 0 0 34px; align-self: center; height: var(--strip-export); min-height: var(--strip-export); }
   /* Dividers: 1px x 24px, 8px each side of the 2px gap. The group's first control
      takes the extra start margin and draws the line in it. */
   .toolbar[data-finish="strip"] > [data-group-start], .toolbar[data-finish="strip"] > .share, .toolbar[data-finish="strip"] > .download:not(.share + .download) { position: relative; margin-inline-start: 15px; }

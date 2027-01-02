@@ -51,29 +51,27 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   gave 5+5+2. Flex, not grid: grid packs a
   partial last row into the leading columns. **Only some counts can be balanced at the 44px floor**,
   because greedy flex fills each line to the cap: ten lands 4+4+2 or 3+3+3+1 and thirteen lands
-  6+6+1 or 4+4+4+1, while nine, eleven and twelve all land evenly. That is what decides when an
-  optional control stands down, not taste. The counted set is
+  6+6+1 or 4+4+4+1, while nine, eleven and twelve all land evenly. The counted set is
   `:nth-child(N of :not(.desktop-download):not([role="radiogroup"]))`: Sign counts **twelve** with Share
   and **eleven** without (SIGN-49: Highlight, Comment and the three shapes live in the More menu, and
   Feedback is not a Sign control, so nothing on Sign carries `data-optional-control` and nothing stands
   down). Redact has Erase file besides: twelve, and thirteen with Share, which below 920px stand 6 over 7
-  (`RedactToolbar.module.css`). No
-  stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
+  (`RedactToolbar.module.css`). Measured 2026-11-12: Sign with Share is one line from a
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every
   control is >= 44px from 360px. The eleven-control rule fires at 532px, not 531px: the box is
   fractional (531.2px at a 594px window) and 531 stranded 10+1. Redact is one line only from
   920px: from 481 to 919px it is two even rows (PDK-209, Shlomi 2026-12-22), because its words did not fit
-  one line on a tablet: six a row, five for a picture (no Delete, no Find), a Drive arrow beside Download and not
-  counted. A phone held sideways (500px tall or less) keeps one line. Guard: `redact-toolbar-labels-fit.spec.js`. The 13-of to 15-of rules and the
-  337px/387px queries in `SignToolbar.module.css` served the thirteen-to-fifteen Sign of SIGN-44/46 and
-  are inert now; keep them as the ladder for a toolbar that grows. Guard:
-  `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
-  control.
+  one line on a tablet: six a row, five for a picture (no Delete, no Find). A phone held sideways (500px tall or less) keeps one line. Guard: `redact-toolbar-labels-fit.spec.js`. The 13-of to 15-of rules and the
+  337px/387px queries in `SignToolbar.module.css` are inert; keep them for a toolbar that grows. Guard:
+  `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width.
   Highlight's row is one line at every width: Marker, Undo, Redo, Full screen, Replace, Print, Share where the
   browser has it, Download. Every control is one height (40px with a mouse from 920px, 46px on a phone, 44px between). At 480px and below Print stands down (full screen's menu keeps it). Guards:
   `src/tools/highlight/e2e/tool-row-phone.spec.js` and `tool-row-desktop.spec.js`. Feedback on Redact and Highlight is
   `FeedbackButton` in the file line's `aside`, the bug alone, because the rows are full; Highlight's goes at 480px and
   below, where the pen hint needs the room.
+- **The Drive arrow is part of Download, never a control of its own** (mouse or trackpad only, so under 920px it means a
+  narrow window): not counted, its width (`--arrow`) off the row, one outline at every width. Redact with Share gives up
+  width under 383px, to 40px a control at 360px, never height. Guard: `e2e/tool-toolbars/toolbar-drive-arrow.spec.js`.
 - **On a phone (480px and down) both toolbars show a word under every control**, Undo and Redo
   included, from one shared block at the end of `SignToolbar.module.css`, sized by RED-61's
   formula below; a two-word label wraps between words. Sign's guard is
@@ -114,8 +112,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   Print, Share, Download.
 - **The row is quiet**: tools, Replace and Share are ghost controls in all three tools (Highlight's own
   framed tiles went 2027-01-02: build on the strip, never a finish per tool). Highlight's Full screen is the one
-  filled control at rest, in paper, since reading is that tool's job; and Download is the one outlined control, joined in one outline with the
-  Drive arrow when Drive is connected. Its 1.5px frame is a 1px border plus a 0.5px inset ring, each
+  filled control at rest, in paper, since reading is that tool's job; and Download is the one outlined control. Its 1.5px frame is a 1px border plus a 0.5px inset ring, each
   half of the Download/arrow pair ringing only its outer sides: Chromium floors a border's width to whole
   CSS pixels (SIGN-51, READ-28; guard `e2e/tool-toolbars/toolbar-finish-groups.spec.js`). Teal fill on a toolbar button means one thing, an armed tool:
   Redact's open Find and held Peek take the tinted ground instead. Export is never filled in the toolbar (QUAL-27, Shlomi 2026-10-20): the completion row under

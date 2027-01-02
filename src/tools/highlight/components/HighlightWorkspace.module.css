@@ -70,13 +70,6 @@
   .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :not([data-drive-arrow]) { flex: 1 1 var(--btn-min-size); min-width: 0; }
   .toolRow.toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :has(+ [data-drive-arrow]) { flex: 1 0 auto; min-width: 44px; padding-inline: 2px; }
 }
-/* Under the desktop widths too the arrow never leaves Download's side here, so the two draw one outline (DriveSaveMenu's own hooks). */
-@media (max-width: 919px) {
-  .toolRow.toolRow.toolRow[data-editor-toolbar] { --seam: 0.5px; --drive-arrow-border: var(--color-border-strong); --drive-arrow-divider: var(--color-border); --drive-arrow-hover-bg: var(--color-primary-soft); --drive-arrow-radius: 10px; --drive-arrow-shadow: inset 0 0.5px var(--color-border-strong), inset 0 -0.5px var(--color-border-strong), inset calc(var(--seam) * -1) 0 var(--color-border-strong); }
-  .toolRow.toolRow.toolRow[data-editor-toolbar]:dir(rtl) { --seam: -0.5px; }
-  .toolRow.toolRow.toolRow[data-editor-toolbar] > [data-drive-arrow]:hover { border-color: var(--color-border-strong); border-inline-start-color: var(--color-border); }
-  .toolRow.toolRow.toolRow[data-editor-toolbar] > button:has(+ [data-drive-arrow]) { --ring-edges: inset 0 0.5px var(--ring), inset 0 -0.5px var(--ring), inset var(--seam) 0 var(--ring); border-inline-end-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
-}
 /* Feedback stands down on a phone, whose file line has no room for it: the pen hint would lose its words. */
 .feedback { display: contents; }
 @media (max-width: 480px) { .feedback { display: none; } :global([data-shell-aside]):has(> .feedback) { display: none; } }
