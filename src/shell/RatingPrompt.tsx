@@ -1,4 +1,4 @@
-import type { ComponentChild, ComponentChildren, ComponentProps } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import FeedbackLink from './feedback/FeedbackLink.tsx';
 import styles from './RatingPrompt.module.css';
@@ -9,10 +9,10 @@ import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import RatingModal, { type LowRating, type RatingModalMessages } from './RatingModal.tsx';
+import RatingModal, { type RatingModalMessages } from './RatingModal.tsx';
 import { STAR_PATH } from './RatingStars.tsx';
 import type ReviewWindow from './ReviewWindow.tsx';
-import type { ReviewDid, ReviewStart, ReviewWindowMessages } from './ReviewWindow.tsx';
+import type { ReviewDid, ReviewWindowMessages } from './ReviewWindow.tsx';
 import RatingVotedLine, { type VotedLineMessages } from './RatingVotedLine.tsx';
 
 type RatingMessages = Pick<
@@ -24,7 +24,7 @@ type RatingMessages = Pick<
   ReviewWindowMessages;
 
 // Same value as GITHUB_REPO_URL in src/data/organizationSchema.js; src/shell does not import src/data.
-export const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
+const GITHUB_REPO_URL = 'https://github.com/shlomsh/pdkef';
 const SHOW_DELAY_MS = 1500;
 const FOLLOW_UP_SETTLE_MS = 500;
 
@@ -132,20 +132,6 @@ function CommentForm({ tool, stars, messages, settling, onSent }: {
   );
 }
 
-/** The review window, and the reason dialog that takes over from it for one to four stars. `given`: such stars picked before it opened, so it starts at the reason. */
-export function ReviewAsk({ Window, from, given = null, reasonModal, ...props }: { Window: typeof ReviewWindow; from: ReviewStart; given?: Stars | null; reasonModal: (low: LowRating) => ComponentChild } & Omit<ComponentProps<typeof ReviewWindow>, 'start' | 'onLow'>) {
-  const [start, setStart] = useState(from);
-  const [low, setLow] = useState<Stars | null>(given);
-  const [reason, setReason] = useState('');
-  if (low === null) return <Window {...props} start={start} onLow={setLow} />;
-  const back = (to: ReviewStart, typed = '') => {
-    setStart(to);
-    setReason(typed);
-    setLow(null);
-  };
-  return <>{reasonModal({ stars: low, words: reason, onBack: (typed) => back('stars', typed), onFive: () => back('five') })}</>;
-}
-
 /**
  * SEO-46: a quiet support ask under a finished download. Appears ~1.5s after the first download
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
@@ -217,26 +203,20 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
     }
   };
 
-  const modal = { tool, messages, storage: localStore(), githubUrl: GITHUB_REPO_URL };
-
   if (phase === 'voted') {
     return (
       <RatingVotedLine
         messages={messages} storage={localStore()}
-        changeModal={(change, onClose) => <RatingModal {...modal} change={change} share={{ state: share, link: pageUrl(), onShare }} onClose={onClose} />}
+        changeModal={(change, onClose) => (
+          <RatingModal change={change} messages={messages} storage={localStore()} githubUrl={GITHUB_REPO_URL} share={{ state: share, link: pageUrl(), onShare }} onClose={onClose} />
+        )}
       />
     );
   }
 
-  const close = () => setPhase('closed');
-
   if (review) {
-    return (
-      <ReviewAsk
-        Window={review} tool={tool} from={phase === 'words' ? 'again' : 'stars'} messages={messages} storage={localStore()} lead={lead}
-        reasonModal={(low) => <RatingModal {...modal} low={low} onClose={close} />} onDid={onReview} onClose={close}
-      />
-    );
+    const Window = review;
+    return <Window tool={tool} start={phase === 'words' ? 'again' : 'stars'} messages={messages} storage={localStore()} lead={lead} onDid={onReview} onClose={() => setPhase('closed')} />;
   }
 
   const commentForm = commented ? (

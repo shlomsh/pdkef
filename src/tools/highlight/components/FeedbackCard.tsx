@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import MoodLogo from '#shell/MoodLogo.tsx';
-import RatingModal from '#shell/RatingModal.tsx';
-import { GITHUB_REPO_URL, ReviewAsk } from '#shell/RatingPrompt.tsx';
 import ReviewWindow, { MOOD_MS, StarPicker } from '#shell/ReviewWindow.tsx';
 import { leftAlone, rememberInvited } from '#lib/telemetry/feedbackReport.ts';
 import { markAsked, rate, shouldAsk } from '#lib/telemetry/ratingReport.ts';
@@ -95,12 +93,10 @@ export default function FeedbackCard({ file, made, announce }: {
 
   if (step === 'hidden') return null;
   if (step === 'after') {
-    const close = () => setStep('hidden');
     return (
-      <ReviewAsk
-        Window={ReviewWindow} tool={TOOL} from="five" given={picked === 5 ? null : picked} messages={shell} storage={localStorage}
-        reasonModal={(low) => <RatingModal tool={TOOL} messages={shell} storage={localStorage} githubUrl={GITHUB_REPO_URL} onClose={close} low={low} />}
-        onDid={(did) => { if (did.action === 'send_review') say({ action: 'send_words', hidden: did.hidden }); }} onClose={close}
+      <ReviewWindow
+        tool={TOOL} start={picked === 5 ? 'five' : 'reason'} given={picked} messages={shell} storage={localStorage}
+        onDid={(did) => { if (did.action === 'send_review') say({ action: 'send_words', hidden: did.hidden }); }} onClose={() => setStep('hidden')}
       />
     );
   }

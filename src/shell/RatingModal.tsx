@@ -1,28 +1,20 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars, VoteKey } from '#lib/telemetry/ratingSchema.ts';
-import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
-import { markRated, rate, reportRatingChange, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { STARS } from '#lib/telemetry/ratingSchema.ts';
+import { markRated, reportRatingChange, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ShellMessages } from './shellMessages';
 import { useModalDialog } from './useModalDialog.ts';
 import RatingWords, { type RatingWordsMessages } from './RatingWords.tsx';
 import dialogStyles from './Dialog.module.css';
 import { STAR_PATH } from './RatingStars.tsx';
-import FeedbackLink from './feedback/FeedbackLink.tsx';
 import styles from './RatingModal.module.css';
 
 export type RatingModalMessages = Pick<
   ShellMessages,
-  | 'ratingModalTitle' | 'ratingModalIntro' | 'ratingNotNow' | 'ratingExplainTitle' | 'ratingExplainBody' | 'ratingExplainLabel' | 'ratingExplainHint'
-  | 'ratingBack' | 'ratingSendFailed' | 'ratingWordsUnclear' | 'ratingChangeFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
-  | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingCommentSend' | 'ratingStarOne' | 'ratingStarOther'
-  | 'ratingHelpPrompt' | 'ratingReportBug' | 'ratingSuggestIdea'
+  | 'ratingModalTitle' | 'ratingModalIntro' | 'ratingNotNow' | 'ratingChangeFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
+  | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingStarOne' | 'ratingStarOther'
 > & RatingWordsMessages;
-
-/** A low rating needs a real reason: this many characters once trimmed, about a short sentence. Send stays off below it. */
-const MIN_REASON_LENGTH = 20;
-
-type Step = 'pick' | 'explain' | 'thanks';
 
 /** PDK-143: the vote this browser already cast, being changed from the quiet line on a later visit. */
 export interface RatingChange {
@@ -31,183 +23,75 @@ export interface RatingChange {
   stars: Stars;
 }
 
-/** One to four stars picked in the review window (ReviewWindow.tsx), or in Highlight's corner card: this dialog asks for the reason. */
-export interface LowRating {
-  stars: Stars;
-  /** A reason typed before going back to change the stars. */
-  words: string;
-  /** Back to the review window's stars, with what was typed. */
-  onBack: (words: string) => void;
-  /** Five after all, already sent: the review window takes the words. */
-  onFive: () => void;
-}
-
-/** Telling others, offered beside the five-star thanks. */
-interface ShareOffer {
-  state: 'idle' | 'copied' | 'link';
-  link: string;
-  onShare: (event: Event) => void;
-}
-
-/** The five buttons that pick a rating, showing the one given: filled up to it, pressed on it. */
-function StarRow({ size, wide = false, stars, starLabel, onPick }: { size: number; wide?: boolean; stars: Stars; starLabel: (n: number) => string; onPick: (n: Stars) => void }) {
-  return (
-    <div class={wide ? `${styles.stars} ${styles.wide}` : styles.stars}>
-      {STARS.map((n) => (
-        <button
-          key={n}
-          type="button"
-          class={styles.star}
-          aria-label={starLabel(n)}
-          aria-pressed={n === stars}
-          data-filled={n <= stars ? 'true' : undefined}
-          onClick={() => onPick(n)}
-        >
-          <svg width={size} height={size} viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-            <path d={STAR_PATH} />
-          </svg>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Changing a vote: its stars filled in over the ask, so the stars are the first thing to press and not the text, and a line if the change did not go through. */
+/** The vote's stars filled in over the ask, so the stars are the first thing to press and not the text, and a line if the change did not go through. */
 function PickStep({ messages, stars, failed, starLabel, onPick }: {
   messages: RatingModalMessages; stars: Stars; failed: boolean; starLabel: (n: number) => string; onPick: (n: Stars) => void;
 }) {
   return (
     <>
-      <StarRow size={46} wide stars={stars} starLabel={starLabel} onPick={onPick} />
+      <div class={styles.stars}>
+        {STARS.map((n) => (
+          <button
+            key={n}
+            type="button"
+            class={styles.star}
+            aria-label={starLabel(n)}
+            aria-pressed={n === stars}
+            data-filled={n <= stars ? 'true' : undefined}
+            onClick={() => onPick(n)}
+          >
+            <svg width="46" height="46" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+              <path d={STAR_PATH} />
+            </svg>
+          </button>
+        ))}
+      </div>
       <p class={styles.text}>{messages.ratingModalIntro}</p>
       {failed && <p class={styles.error} role="alert">{messages.ratingChangeFailed}</p>}
     </>
   );
 }
 
-/** One to four stars: what happened. The notice under the box is why the last Send did not go (not words, or not delivered). */
-function ExplainStep({ messages, stars, starLabel, onPick, words, longEnough, problem, onWords, onSubmit }: {
-  messages: RatingModalMessages; stars: Stars; starLabel: (n: number) => string; onPick: (n: Stars) => void;
-  words: string; longEnough: boolean; problem: 'unclear' | 'failed' | null; onWords: (value: string) => void; onSubmit: (event: Event) => void;
-}) {
-  return (
-    <form id="rating-explain" onSubmit={onSubmit}>
-      <StarRow size={28} stars={stars} starLabel={starLabel} onPick={onPick} />
-      <p class={styles.text}>{messages.ratingExplainBody}</p>
-      <textarea
-        class={styles.words}
-        name="words"
-        rows={4}
-        maxLength={500}
-        value={words}
-        aria-label={messages.ratingExplainLabel}
-        placeholder={messages.ratingExplainLabel}
-        onInput={(event) => onWords((event.currentTarget as HTMLTextAreaElement).value)}
-      />
-      {!longEnough && <p class={styles.hint}>{messages.ratingExplainHint}</p>}
-      {problem && <p class={styles.error} role="alert">{problem === 'unclear' ? messages.ratingWordsUnclear : messages.ratingSendFailed}</p>}
-    </form>
-  );
-}
-
-/** Beside the reason: a bug goes to the private form (PDK-299), which carries the technical details, and an idea to GitHub, where a person can be answered. */
-function ReasonHelp({ tool, githubUrl, messages }: { tool: RatingTool; githubUrl: string; messages: RatingModalMessages }) {
-  return (
-    <div class={styles.help}>
-      <p class={styles.helpText}>{messages.ratingHelpPrompt}</p>
-      <div class={styles.helpLinks}>
-        <FeedbackLink tool={tool} moment="button" kind="problem" className={styles.helpLink}>{messages.ratingReportBug}</FeedbackLink>
-        <a class={styles.helpLink} href={`${githubUrl}/discussions/categories/ideas`} target="_blank" rel="noopener noreferrer">{messages.ratingSuggestIdea}</a>
-      </div>
-    </div>
-  );
-}
-
-function titleOf(step: Step, stars: Stars, messages: RatingModalMessages): string {
-  if (step === 'pick') return messages.ratingModalTitle;
-  if (step === 'explain') return messages.ratingExplainTitle;
-  return stars === 5 ? messages.ratingThanksHighModal : messages.ratingThanksTitle;
-}
-
 /**
- * What follows stars given elsewhere, as a modal; the stars themselves are asked for in the review window or RatingPrompt's inline row.
- * With `low`, one to four stars just picked: it asks what happened and sends the rating and the words together, so a low vote
- * always arrives with its reason. The picked stars stay in view and can be changed, and five goes back to the review window for the words.
- * With `change`, an earlier vote: its stars are shown, and a different pick sends one change and goes straight to the thanks, which for five may take words too.
+ * PDK-143: changing an earlier vote, as a modal. A first vote is asked for in the review window or RatingPrompt's inline row.
+ * Its stars are shown, and a different pick sends one change and goes straight to the thanks, which for five may take words too.
  * Not now, Escape and the backdrop all leave without sending anything.
  * `showModal()` through useModalDialog, so it also shows over a fullscreen editor.
  */
-export default function RatingModal({
-  tool,
-  messages,
-  storage,
-  githubUrl,
-  share,
-  onClose,
-  change,
-  low,
-}: {
-  tool: RatingTool;
+export default function RatingModal({ change, messages, storage, githubUrl, share, onClose }: {
+  change: RatingChange;
   messages: RatingModalMessages;
   storage: RatingStorage | null;
   githubUrl: string;
+  /** Telling others, offered beside the five-star thanks. */
+  share: { state: 'idle' | 'copied' | 'link'; link: string; onShare: (event: Event) => void };
   onClose: () => void;
-} & ({ change: RatingChange; share: ShareOffer; low?: undefined } | { low: LowRating; change?: undefined; share?: undefined })) {
+}) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [step, setStep] = useState<Step>(low ? 'explain' : 'pick');
-  const [stars, setStars] = useState<Stars>((change ?? low).stars);
-  const [words, setWords] = useState(low?.words ?? '');
+  /** The new stars, once sent. */
+  const [changed, setChanged] = useState<Stars | null>(null);
   const [failed, setFailed] = useState(false);
-  const [unclear, setUnclear] = useState(false);
   useModalDialog(dialogRef, true, onClose, { escape: 'cancel' });
 
-  const pickChange = (c: RatingChange, n: Stars) => {
-    if (n === c.stars) return;
-    // Not sent (offline): say so and leave the device as it was, so it never shows stars the server does not have.
-    if (!reportRatingChange(c.tool, c.key, { stars: n })) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    markRated(storage, c.tool, n, c.key);
-    setStars(n);
-    setStep('thanks');
-  };
-
   const pick = (n: Stars) => {
-    if (change) return pickChange(change, n);
-    if (n < 5) return setStars(n);
-    rate(storage, tool, n);
-    low.onFive();
-  };
-
-  const send = (event: Event) => {
-    event.preventDefault();
-    const text = words.trim();
-    if (text.length < MIN_REASON_LENGTH) return;
-    // Long enough but not words: ask for a few real ones, and send neither the words nor the vote.
-    if (!isMeaningfulComment(text)) {
-      setUnclear(true);
-      return;
-    }
-    // The words go first: if they cannot be sent the rating stays unsent too, so a low vote never lands without its reason.
-    if (!reportRatingComment(tool, stars, text, false, voteKey(storage))) {
+    if (n === change.stars) return;
+    // Not sent (offline): say so and leave the device as it was, so it never shows stars the server does not have.
+    if (!reportRatingChange(change.tool, change.key, { stars: n })) {
       setFailed(true);
       return;
     }
-    rate(storage, tool, stars);
-    setFailed(false);
-    setStep('thanks');
+    markRated(storage, change.tool, n, change.key);
+    setChanged(n);
   };
 
   // Typed words not sent yet: a press on the backdrop must not lose them. Escape and the buttons still leave.
   const unsent = useRef(false);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   // The pressed star is gone on the next step: focus goes to its title, not to the page behind.
-  useEffect(() => { if (step !== 'pick') titleRef.current?.focus(); }, [step]);
+  useEffect(() => { if (changed) titleRef.current?.focus(); }, [changed]);
 
-  const longEnough = words.trim().length >= MIN_REASON_LENGTH;
   const starLabel = (n: number) => (n === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(n) }));
+  const thanks = changed === 5 ? messages.ratingThanksHighModal : messages.ratingThanksTitle;
   return (
     <dialog
       ref={dialogRef}
@@ -218,11 +102,11 @@ export default function RatingModal({
     >
       <div class={dialogStyles.header}>
         {/* showModal() focuses the first focusable element: the heading takes it, so no star looks picked. */}
-        <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{titleOf(step, stars, messages)}</h3>
+        <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{changed ? thanks : messages.ratingModalTitle}</h3>
       </div>
-      {change && step === 'thanks' && stars === 5 ? (
+      {changed === 5 ? (
         <RatingWords
-          tool={change.tool} stars={stars} starsLabel={starLabel(5)} messages={messages} storage={storage} onClose={onClose}
+          tool={change.tool} stars={changed} starsLabel={starLabel(5)} messages={messages} storage={storage} onClose={onClose}
           onUnsent={(waiting) => { unsent.current = waiting; }}
           shareLine={(
             <div class={styles.quiet}>
@@ -241,28 +125,14 @@ export default function RatingModal({
       ) : (
         <>
           <div class={`${dialogStyles.body} ${styles.body}`}>
-            {step === 'pick' && <PickStep messages={messages} stars={stars} failed={failed} starLabel={starLabel} onPick={pick} />}
-            {step === 'explain' && (
-              <ExplainStep
-                messages={messages} stars={stars} starLabel={starLabel} onPick={pick} words={words} longEnough={longEnough}
-                problem={unclear ? 'unclear' : failed ? 'failed' : null}
-                onWords={(value) => { setWords(value); setFailed(false); setUnclear(false); }}
-                onSubmit={send}
-              />
-            )}
-            {step === 'explain' && <ReasonHelp tool={tool} githubUrl={githubUrl} messages={messages} />}
-            {step === 'thanks' && <p class={styles.text} role="status">{messages.ratingThanksLowModal}</p>}
+            {changed
+              ? <p class={styles.text} role="status">{messages.ratingThanksLowModal}</p>
+              : <PickStep messages={messages} stars={change.stars} failed={failed} starLabel={starLabel} onPick={pick} />}
           </div>
           <div class={dialogStyles.footer}>
-            {step === 'pick' && <button type="button" class={styles.leave} onClick={onClose}>{messages.ratingNotNow}</button>}
-            {step === 'explain' && (
-              <>
-                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={onClose}>{messages.ratingNotNow}</button>
-                <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => low?.onBack(words)}>{messages.ratingBack}</button>
-                <button type="submit" form="rating-explain" class={`${dialogStyles.button} ${dialogStyles.primary} ${styles.send}`} disabled={!longEnough}>{messages.ratingCommentSend}</button>
-              </>
-            )}
-            {step === 'thanks' && <button type="button" class={`${dialogStyles.button} ${dialogStyles.primary}`} onClick={onClose}>{messages.ratingDone}</button>}
+            {changed
+              ? <button type="button" class={`${dialogStyles.button} ${dialogStyles.primary}`} onClick={onClose}>{messages.ratingDone}</button>
+              : <button type="button" class={styles.leave} onClick={onClose}>{messages.ratingNotNow}</button>}
           </div>
         </>
       )}

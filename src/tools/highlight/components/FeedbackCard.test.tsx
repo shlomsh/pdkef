@@ -142,7 +142,8 @@ describe("Highlight's feedback card", () => {
     work();
     tap('2 stars');
     wait(1000);
-    expect(document.querySelector('#rating-explain')).not.toBeNull();
+    expect(step()).toBe('reason');
+    expect(document.querySelectorAll('dialog button[data-filled]')).toHaveLength(2);
     expect(localStorage.getItem(MY_STARS_KEY)).toBeNull();
   });
 });

@@ -181,15 +181,16 @@ export interface ShellMessages {
   ratingCommentLabel: string;
   ratingCommentSend: string;
   ratingCommentThanks: string;
-  /** The dialog for the reason behind a low rating, and for changing an earlier one (src/shell/RatingModal.tsx). */
+  /** The rating windows: the stars and the reason for a low rating (src/shell/ReviewWindow.tsx), and changing an earlier one (src/shell/RatingModal.tsx). */
   ratingModalTitle: string;
   ratingModalIntro: string;
   ratingNotNow: string;
   ratingExplainTitle: string;
   ratingExplainBody: string;
+  /** Under the reason's box: what Send sends. */
+  ratingExplainPrivate: string;
   ratingExplainLabel: string;
   ratingExplainHint: string;
-  ratingBack: string;
   ratingSendFailed: string;
   /** The words typed are not meaningful (isMeaningfulComment): asks for meaningful feedback instead of sending them. */
   ratingWordsUnclear: string;
@@ -238,9 +239,7 @@ export interface ShellMessages {
   reviewShown: string;
   reviewHidden: string;
   reviewClose: string;
-  ratingHelpPrompt: string;
   ratingReportBug: string;
-  ratingSuggestIdea: string;
   /** Aria label of one star button, e.g. "3 stars". */
   ratingStarOne: string;
   ratingStarOther: string;
@@ -344,10 +343,10 @@ export const englishShellMessages: ShellMessages = {
   ratingModalIntro: 'Stars help other people find PDkef. A few words help make it better.',
   ratingNotNow: 'Not now',
   ratingExplainTitle: 'Thank you for being honest',
-  ratingExplainBody: "I'm sorry it wasn't a great time. What happened, and what would have made it better? Only your stars and these words are sent, never your file.",
+  ratingExplainBody: "I'm sorry it wasn't a great time. What happened, and what would have made it better?",
+  ratingExplainPrivate: 'Only your stars and these words are sent, never your file.',
   ratingExplainLabel: 'What happened?',
   ratingExplainHint: 'A sentence or two is plenty. It helps me see what to fix.',
-  ratingBack: 'Back',
   ratingSendFailed: "That didn't go through just now. Your words are still here, so you can try again.",
   ratingWordsUnclear: 'We would appreciate meaningful feedback.',
   ratingChangeFailed: "That didn't go through just now. You can try again.",
@@ -386,9 +385,7 @@ export const englishShellMessages: ShellMessages = {
   reviewShown: 'This is how it may look on our site:',
   reviewHidden: 'Our team will read it. Nobody else will see it.',
   reviewClose: 'Close',
-  ratingHelpPrompt: 'A bug report goes privately to the team, no account needed. Ideas live on GitHub, where people can answer you.',
   ratingReportBug: 'Report a bug',
-  ratingSuggestIdea: 'Suggest an idea',
   ratingStarOne: '1 star',
   ratingStarOther: '{count} stars',
   saveToDrive: {
@@ -493,10 +490,10 @@ export const hebrewShellMessages: ShellMessages = {
   ratingModalIntro: 'כוכבים עוזרים לאנשים אחרים למצוא את PDkef. כמה מילים עוזרות לשפר אותו.',
   ratingNotNow: 'לא עכשיו',
   ratingExplainTitle: 'תודה על הכנות',
-  ratingExplainBody: 'מצטער שזה לא היה נעים. מה קרה, ומה היה עושה את זה טוב יותר? נשלחים רק הכוכבים והמילים האלה, אף פעם לא הקובץ שלכם.',
+  ratingExplainBody: 'מצטער שזה לא היה נעים. מה קרה, ומה היה עושה את זה טוב יותר?',
+  ratingExplainPrivate: 'נשלחים רק הכוכבים והמילים האלה, אף פעם לא הקובץ שלכם.',
   ratingExplainLabel: 'מה קרה?',
   ratingExplainHint: 'משפט או שניים מספיקים. זה עוזר לי להבין מה לתקן.',
-  ratingBack: 'חזרה',
   ratingSendFailed: 'זה לא יצא הפעם. המילים שלכם עדיין כאן, אפשר לנסות שוב.',
   ratingWordsUnclear: 'נשמח למשוב משמעותי.',
   ratingChangeFailed: 'זה לא יצא הפעם. אפשר לנסות שוב.',
@@ -536,9 +533,7 @@ export const hebrewShellMessages: ShellMessages = {
   reviewShown: 'כך זה עשוי להיראות באתר שלנו:',
   reviewHidden: 'הצוות שלנו יקרא את זה. אף אחד אחר לא יראה.',
   reviewClose: 'סגירה',
-  ratingHelpPrompt: 'דיווח על באג מגיע לצוות באופן פרטי, בלי חשבון. לרעיונות יש מקום ב-GitHub, ושם אפשר לקבל תשובה.',
   ratingReportBug: 'דיווח על באג',
-  ratingSuggestIdea: 'הצעת רעיון',
   ratingStarOne: 'כוכב אחד',
   ratingStarOther: '{count} כוכבים',
   saveToDrive: {
@@ -642,10 +637,10 @@ const indonesianShellMessages: ShellMessages = {
   ratingModalIntro: 'Bintang membantu orang lain menemukan PDkef. Beberapa kata membantu membuatnya lebih baik.',
   ratingNotNow: 'Nanti saja',
   ratingExplainTitle: 'Terima kasih sudah jujur',
-  ratingExplainBody: 'Maaf pengalamannya kurang baik. Apa yang terjadi, dan apa yang bisa membuatnya lebih baik? Hanya bintang dan kata-kata ini yang dikirim, tidak pernah file Anda.',
+  ratingExplainBody: 'Maaf pengalamannya kurang baik. Apa yang terjadi, dan apa yang bisa membuatnya lebih baik?',
+  ratingExplainPrivate: 'Hanya bintang dan kata-kata ini yang dikirim, tidak pernah file Anda.',
   ratingExplainLabel: 'Apa yang terjadi?',
   ratingExplainHint: 'Satu atau dua kalimat sudah cukup. Ini membantu saya melihat apa yang perlu diperbaiki.',
-  ratingBack: 'Kembali',
   ratingSendFailed: 'Tadi tidak terkirim. Tulisan Anda masih ada di sini, jadi Anda bisa mencoba lagi.',
   ratingWordsUnclear: 'Kami akan menghargai masukan yang bermakna.',
   ratingChangeFailed: 'Tadi tidak terkirim. Anda bisa mencoba lagi.',
@@ -684,9 +679,7 @@ const indonesianShellMessages: ShellMessages = {
   reviewShown: 'Beginilah tampilannya nanti jika muncul di situs kami:',
   reviewHidden: 'Tim kami akan membacanya. Tidak ada orang lain yang akan melihatnya.',
   reviewClose: 'Tutup',
-  ratingHelpPrompt: 'Laporan bug dikirim secara pribadi ke tim, tanpa akun. Ide bisa ditulis di GitHub, dan di sana Anda bisa mendapat balasan.',
   ratingReportBug: 'Laporkan bug',
-  ratingSuggestIdea: 'Usulkan ide',
   ratingStarOne: '1 bintang',
   ratingStarOther: '{count} bintang',
   saveToDrive: {

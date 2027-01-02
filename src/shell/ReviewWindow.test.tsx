@@ -7,7 +7,7 @@ import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import { answerNetwork, server } from '../test/support/network.ts';
 import RatingPrompt, { resetRatingPromptForTests } from './RatingPrompt.tsx';
-import ReviewWindow, { type ReviewDid } from './ReviewWindow.tsx';
+import ReviewWindow, { MOOD_MS, type ReviewDid } from './ReviewWindow.tsx';
 import { hebrewShellMessages } from './shellMessages';
 
 answerNetwork();
@@ -102,31 +102,6 @@ describe("Redact's review window (PDK-303)", () => {
       expect(await sent()).toHaveLength(1);
     });
 
-    it('two stars send nothing yet and open the reason with two stars filled; Back returns to the stars and keeps what was typed', async () => {
-      open();
-      act(() => stars()[1].click());
-      wait(900);
-      type('The boxes were hard to draw.');
-      expect(container.querySelector('#rating-explain')).not.toBeNull();
-      expect(container.querySelectorAll('[data-filled]')).toHaveLength(2);
-      expect(await sent()).toEqual([]);
-      act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Back')!.click());
-      expect(step()).toBe('stars');
-      expect(mood()).toBeUndefined();
-      act(() => stars()[0].click());
-      wait(900);
-      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('The boxes were hard to draw.');
-    });
-
-    it('five stars after all, picked on the reason, are sent once and bring the words', async () => {
-      open();
-      act(() => stars()[1].click());
-      wait(900);
-      act(() => stars()[4].click());
-      expect(step()).toBe('five');
-      expect((await sent()).map((e) => e.properties.stars)).toEqual([5]);
-    });
-
     it('a mouse over the stars fills them and moves the hoopoe, and leaving puts both back', () => {
       open();
       act(() => { stars()[2].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); });
@@ -135,6 +110,145 @@ describe("Redact's review window (PDK-303)", () => {
       act(() => { stars()[2].parentElement!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); });
       expect(mood()).toBeUndefined();
       expect(container.querySelectorAll('[data-filled]')).toHaveLength(0);
+    });
+  });
+
+  describe('one to four stars', () => {
+    const REASON = 'The page order came out wrong.';
+    const give = (n: number) => {
+      open();
+      act(() => stars()[n - 1].click());
+      wait(MOOD_MS);
+    };
+    const filled = () => container.querySelectorAll('button[data-filled]').length;
+    const alert = () => container.querySelector('[role="alert"]')?.textContent;
+
+    it('send nothing yet and ask what happened, with the stars given still there and the hoopoe answering them', async () => {
+      give(2);
+      expect(step()).toBe('reason');
+      expect(container.querySelector('#rating-modal-title')!.textContent).toBe('Thank you for being honest');
+      expect(document.activeElement?.id).toBe('rating-modal-title');
+      expect(filled()).toBe(2);
+      expect(stars().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false', 'false']);
+      expect(mood()).toBe('2');
+      expect(dialog()!.textContent).toContain('Only your stars and these words are sent, never your file.');
+      expect(container.querySelector('[data-rating-note]')).toBeNull();
+      expect(await sent()).toEqual([]);
+    });
+
+    it.each([1, 2, 3, 4])('%i are sent with the reason, which is never for the site, and it says thank you', async (n) => {
+      give(n);
+      expect(send().disabled).toBe(true);
+      type('   ');
+      expect(send().disabled).toBe(true);
+      type(`  ${REASON} `);
+      act(() => send().click());
+      const events = await sent();
+      expect(events.map((e) => e.name)).toEqual(['tool_rating_comment', 'tool_rating']);
+      expect(events[0].properties).toEqual({ tool: 'redact', stars: n, comment: REASON, key: events[1].properties.key });
+      expect(events[1].properties).toMatchObject({ tool: 'redact', stars: n });
+      expect(step()).toBe('told');
+      expect(dialog()!.textContent).toContain("Thank you for telling me. I'll use it to make PDkef better.");
+      expect(container.querySelector('textarea, form, [data-rating-note]')).toBeNull();
+      expect(localStorage.getItem('pdkef:my-stars')).toBe(String(n));
+      expect(did).toHaveLength(1); // only that it opened: a reason is not a review
+    });
+
+    it.each([
+      ['a word or two', 'Too short', 'A sentence or two is plenty. It helps me see what to fix.'],
+      ['letters that are not words', 'asdfasdfasdfasdfasdfasdf', 'We would appreciate meaningful feedback.'],
+    ])('%s: nothing is sent and it says what helps, until there is a real reason', async (_, text, line) => {
+      give(1);
+      type(text);
+      act(() => send().click());
+      expect(alert()).toBe(line);
+      expect(await sent()).toEqual([]);
+      expect(localStorage.getItem('pdkef:my-stars')).toBeNull();
+      type(REASON);
+      expect(alert()).toBeUndefined();
+      act(() => send().click());
+      expect(await sent()).toHaveLength(2);
+    });
+
+    it('a reason that cannot go stays in the box, and the stars are not sent either', () => {
+      give(3);
+      type(REASON);
+      rec.restore();
+      rec = installBeaconRecorder({ returns: false });
+      act(() => send().click());
+      expect(rec.calls.length).toBeGreaterThan(0); // the send was tried, and refused
+      expect(step()).toBe('reason');
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe(REASON);
+      expect(alert()).toContain('Your words are still here');
+      expect(localStorage.getItem('pdkef:my-stars')).toBeNull();
+    });
+
+    it('can be changed to other low stars, which keep the reason and go with it', async () => {
+      give(1);
+      type(REASON);
+      act(() => stars()[2].click());
+      expect(filled()).toBe(3);
+      expect(mood()).toBe('3');
+      expect(await sent()).toEqual([]);
+      act(() => send().click());
+      expect((await sent()).map((e) => e.properties.stars)).toEqual([3, 3]);
+    });
+
+    it('can be changed to five, sent once, which bring the words on an empty note', async () => {
+      give(1);
+      type('I pressed one instead of five');
+      act(() => {
+        const five = stars()[4];
+        five.click();
+        // Chrome says so as the pressed star leaves the page, before the next render's handlers are on.
+        five.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(step()).toBe('five');
+      expect(mood()).toBe('5');
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('');
+      expect((await sent()).map((e) => [e.name, e.properties.stars])).toEqual([['tool_rating', 5]]);
+    });
+
+    it('a mouse over other stars tries them on, and leaving puts the stars given back', () => {
+      give(2);
+      act(() => { stars()[3].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); });
+      expect(filled()).toBe(4);
+      act(() => { stars()[3].parentElement!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); });
+      expect(filled()).toBe(2);
+      expect(mood()).toBe('2');
+    });
+
+    it.each<[string, () => void]>([
+      ['the X', () => byLabel('Close').click()],
+      ['Escape', () => { dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); }],
+    ])('can be walked away from with %s: nothing is sent or remembered; a press outside waits while there are words', async (_, leave) => {
+      give(2);
+      type('half written');
+      outside();
+      expect(step()).toBe('reason');
+      act(leave);
+      expect(dialog()).toBeNull();
+      expect(await sent()).toEqual([]);
+      expect(localStorage.getItem('pdkef:my-stars')).toBeNull();
+    });
+
+    it('a bug goes to the private form over this window, and back to what was written', () => {
+      give(2);
+      type('It lost my page');
+      act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Report a bug')!.click());
+      expect(document.querySelector('#feedback-title')?.textContent).toBe('Help us make this right');
+      act(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Not now' && b.closest('[aria-labelledby="feedback-title"]'))!.click());
+      expect(document.querySelector('#feedback-title')).toBeNull();
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('It lost my page');
+    });
+
+    it('read in Hebrew with the Hebrew words', () => {
+      const he = hebrewShellMessages;
+      open(he);
+      act(() => byLabel(he.ratingStarOther.replace('{count}', '2')).click());
+      wait(MOOD_MS);
+      for (const line of [he.ratingExplainTitle, he.ratingExplainBody, he.ratingExplainPrivate, he.ratingReportBug, he.ratingCommentSend]) expect(dialog()!.textContent).toContain(line);
+      expect(container.querySelector<HTMLTextAreaElement>('textarea')!.placeholder).toBe(he.ratingExplainHint);
     });
   });
 
