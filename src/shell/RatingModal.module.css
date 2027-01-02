@@ -29,7 +29,7 @@ dialog.modal {
   gap: 0.25rem;
 }
 
-/* The first question: larger stars across the dialog, the one thing to press. */
+/* Changing a vote: larger stars across the dialog, the one thing to press. */
 .wide {
   justify-content: space-between;
 }

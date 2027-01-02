@@ -99,7 +99,7 @@ describe('BasePdfTool', () => {
     localStorage.clear();
   });
 
-  it('asks for stars in the review window where a tool hands one in, and in the plain one elsewhere', () => {
+  it('asks for stars in the review window where a tool hands one in, and in the quiet inline row elsewhere', () => {
     vi.useFakeTimers();
     try {
       for (const review of [ReviewWindow, undefined]) {
@@ -108,8 +108,8 @@ describe('BasePdfTool', () => {
         mount({ analyticsTool: 'sign', hasFiles: true, review });
         act(() => recordAction('download'));
         act(() => { vi.advanceTimersByTime(2000); });
-        expect(dialogNamed(container, 'rating-modal-title')?.getAttribute('data-review-step')).toBe(review ? 'stars' : null);
-        expect(dialogNamed(container, 'rating-modal-title')).not.toBeNull();
+        expect(dialogNamed(container, 'rating-modal-title')?.getAttribute('data-review-step')).toBe(review ? 'stars' : undefined);
+        expect(container.querySelectorAll('button[aria-label$=" star"], button[aria-label$=" stars"]')).toHaveLength(5);
         act(() => render(null, container));
         container.remove();
       }

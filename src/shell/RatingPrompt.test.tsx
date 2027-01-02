@@ -41,6 +41,14 @@ describe('RatingPrompt', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('asks in the quiet inline row, never a dialog, for any tool that hands in no review window', () => {
+    act(() => render(<RatingPrompt tool="merge" downloaded={true} />, container));
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+    expect(stars()).toHaveLength(5);
+  });
+
   it('appears only after the delay and marks the device asked', () => {
     mount(true);
     expect(container.innerHTML).toBe('');
@@ -60,7 +68,7 @@ describe('RatingPrompt', () => {
     const asked = async () => eventsFrom(await rec.bodies()).filter((event) => event.name === 'rating_asked');
 
     it.each(['compress', 'redact'] as const)('sends one event when the ask opens (%s)', async (tool) => {
-      const prompt = () => act(() => render(<RatingPrompt tool={tool} downloaded={true} />, container));
+      const prompt = () => act(() => render(<RatingPrompt tool={tool} downloaded={true} review={tool === 'redact' ? ReviewWindow : undefined} />, container));
       prompt();
       expect(await asked()).toHaveLength(0);
       act(() => { vi.advanceTimersByTime(1500); });
@@ -115,9 +123,9 @@ describe('RatingPrompt', () => {
       expect(askedAt()).toBeNull();
     });
 
-    it('a modal tool gets the same line and no dialog', () => {
-      localStorage.setItem('pdkef:my-stars', '5');
-      act(() => render(<RatingPrompt tool="sign" downloaded={true} />, container));
+    it('a tool with the review window gets the same line and no dialog', () => {
+      localStorage.setItem('pdkef:my-stars', '4');
+      act(() => render(<RatingPrompt tool="sign" downloaded={true} review={ReviewWindow} />, container));
       act(() => { vi.advanceTimersByTime(1500); });
       expect(voted()).not.toBeNull();
       expect(container.querySelector('dialog')).toBeNull();
