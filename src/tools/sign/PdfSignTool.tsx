@@ -4,6 +4,7 @@ import type {
   SignToolType,
 } from '#editor/model/editorModel.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
+import ReviewWindow from '#shell/ReviewWindow.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import SignVerb from './verb/SignVerb.tsx';
 import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
@@ -274,6 +275,7 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'sign' }}
       owns={{ shell: true }}
+      review={ReviewWindow}
       shellMessages={shellMessages}
     >
       {needsUnlock && (

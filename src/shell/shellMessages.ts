@@ -224,7 +224,7 @@ export interface ShellMessages {
   ratingWordsClose: string;
   /** After "Send just to me"; ratingWordsNowShown is the other one. */
   ratingWordsKeptPrivate: string;
-  /** The review window of Redact and Merge (src/shell/ReviewWindow.tsx, PDK-303): stars, then words. `Five` is right after the stars, `Again` on a later visit. */
+  /** The review window (src/shell/ReviewWindow.tsx, PDK-303): stars, then words. `Five` is right after the stars, `Again` on a later visit. */
   reviewAskSub: string;
   reviewFiveTitle: string;
   reviewFiveQuestion: string;

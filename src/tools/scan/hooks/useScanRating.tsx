@@ -1,4 +1,5 @@
 import RatingPrompt, { useDownloaded } from '#shell/RatingPrompt.tsx';
+import ReviewWindow from '#shell/ReviewWindow.tsx';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import { useMediaQuery } from '#lib/hooks/useMediaQuery.ts';
 
@@ -6,6 +7,6 @@ import { useMediaQuery } from '#lib/hooks/useMediaQuery.ts';
 export function useScanRating() {
   const downloaded = useDownloaded();
   const wide = useMediaQuery('(min-width: 1024px)');
-  const rating = <RatingPrompt tool="scan-to-pdf" downloaded={downloaded} messages={englishShellMessages} />;
+  const rating = <RatingPrompt tool="scan-to-pdf" downloaded={downloaded} messages={englishShellMessages} review={ReviewWindow} />;
   return { rating, wide };
 }

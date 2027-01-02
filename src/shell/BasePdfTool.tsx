@@ -24,6 +24,7 @@ import { isFileDrag, nextDragDepth } from './fileDragDepth.ts';
 import { dropHasDirectory, filesFromDataTransfer, filesFromPaste } from './dropFiles.js';
 import { takeInputFiles, useAdoptPrePickedFiles } from './prePickedFiles.ts';
 import RatingPrompt, { useDownloaded } from './RatingPrompt.tsx';
+import type ReviewWindow from './ReviewWindow.tsx';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
@@ -137,6 +138,8 @@ interface BasePdfToolProps {
     /** RED-66: the tool mounts its own RatingPrompt beside its done state, so the shell mounts none. */
     rating?: boolean;
   };
+  /** The review window (PDK-303), for a tool whose rating the shell asks for. Handed in, so no other page carries it. */
+  review?: typeof ReviewWindow;
   /** The shell's own strings (dropzone, file actions, confirmations) for a
    * localized page; every key not given keeps its English default. */
   shellMessages?: Partial<ShellMessages>;
@@ -166,6 +169,7 @@ function BasePdfTool({
   clearAll,
   analytics,
   owns,
+  review,
   shellMessages,
 }: BasePdfToolProps) {
   const { multiple = true, pickMany = false, accept = 'application/pdf', dropAnywhere = true, needsPdfjs = true } = intake ?? {};
@@ -467,7 +471,7 @@ function BasePdfTool({
 
       {/* SEO-46: the once-per-device rating ask, under whatever the tool's done state shows.
           A tool that sets `ownsRating` (Redact, RED-66) mounts it beside its hand-offs instead. */}
-      {analyticsTool && !ownsRating && <RatingPrompt tool={analyticsTool} downloaded={downloaded} messages={sm} />}
+      {analyticsTool && !ownsRating && <RatingPrompt tool={analyticsTool} downloaded={downloaded} messages={sm} review={review} />}
 
       {/* MEM-03: replacing a single loaded file always asks now - not to
           protect work about to be lost (nothing is; the current file moves

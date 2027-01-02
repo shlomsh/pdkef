@@ -2,6 +2,8 @@
 import { hydrate, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach } from 'vitest';
+import ReviewWindow from './ReviewWindow.tsx';
+import { resetRatingPromptForTests } from './RatingPrompt.tsx';
 import BasePdfTool from './BasePdfTool.tsx';
 import { useToolShell } from './ToolShell.tsx';
 // Assert state classes on purpose (Dropzone's is-dragover, ToolShell's icon-loaded); the tool card, drop overlay, identity, meta and note have no role, label or text, so they are found by class.
@@ -95,6 +97,26 @@ describe('BasePdfTool', () => {
     act(() => recordAction('download'));
     expect(everSucceeded()).toBe(true);
     localStorage.clear();
+  });
+
+  it('asks for stars in the review window where a tool hands one in, and in the plain one elsewhere', () => {
+    vi.useFakeTimers();
+    try {
+      for (const review of [ReviewWindow, undefined]) {
+        localStorage.clear();
+        resetRatingPromptForTests();
+        mount({ analyticsTool: 'sign', hasFiles: true, review });
+        act(() => recordAction('download'));
+        act(() => { vi.advanceTimersByTime(2000); });
+        expect(dialogNamed(container, 'rating-modal-title')?.getAttribute('data-review-step')).toBe(review ? 'stars' : null);
+        expect(dialogNamed(container, 'rating-modal-title')).not.toBeNull();
+        act(() => render(null, container));
+        container.remove();
+      }
+    } finally {
+      vi.useRealTimers();
+      localStorage.clear();
+    }
   });
 
   it('renders initial state without files', () => {

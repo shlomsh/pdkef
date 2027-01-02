@@ -125,7 +125,7 @@ const headOf = (step: Step, m: ReviewWindowMessages): [title: string, line: stri
 } satisfies Record<Step, [string, string]>)[step];
 
 /**
- * PDK-303: the question Redact and Merge ask after a download or a share. Stars first, then, after five of them, a few words on the paper they would be
+ * PDK-303: the question Redact, Sign, Merge and Scan ask after a download or a share. Stars first, then, after five of them, a few words on the paper they would be
  * pinned on; someone who gave five stars on an earlier visit starts at the words. Five stars are sent as they are picked; one to
  * four are handed to `onLow`, which asks what happened before anything is sent. The words may be shown on the site (each
  * is still approved by hand) unless "Please don't show this" is ticked. The X, Escape and a press outside all
