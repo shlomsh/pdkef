@@ -190,3 +190,20 @@ test('the story has no video element until someone scrolls', async ({ page }) =>
   await toShare(page, 0.1);
   await expect(page.locator('.rs-clip')).toHaveCount(1);
 });
+
+// PDK-311: a browser can hold an older copy of the page than the script, from when the clip stood
+// outside a template. The story is a decoration and bundled with the tool, so it must not stop it.
+test('the tool starts when the page is older than the story script', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let templates = 0;
+  await page.route('**/redact/', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<template>(<video class="rs-clip"[\s\S]*?<\/video>)<\/template>/, (_, video) => { templates += 1; return video; });
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/redact/');
+  await waitForIsland(page);
+  expect(templates).toBe(1);
+  expect(errors).toEqual([]);
+});

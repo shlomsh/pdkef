@@ -237,7 +237,9 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
   const story = document.querySelector<HTMLElement>('[data-redact-story]');
   const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
-  if (story) {
+  // This script is bundled with the tools', and can meet an older page kept by the browser, without the template:
+  // a throw here would take the tool down with it (PDK-311).
+  if (story?.querySelector('template')) {
     const track = find<HTMLElement>('.rs-track');
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');
