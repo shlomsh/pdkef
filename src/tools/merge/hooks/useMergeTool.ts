@@ -3,7 +3,7 @@ import type { PracticeOffer } from '#shell/practice/PracticeButton.tsx';
 import { useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { ComponentProps, ComponentType } from 'preact';
 import { hasDraftHint } from '#lib/drafts/draftStore.ts';
-import { isGrouped, isInListOrder } from '../lib/mergePlan.ts';
+import { isGrouped } from '../lib/mergePlan.ts';
 import { outputPageCount } from '#lib/pages/pagePlan.ts';
 import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
 import type BasePdfTool from '#shell/BasePdfTool.tsx';
@@ -23,6 +23,7 @@ import { readRememberedOptions } from '../components/rememberedOptions.ts';
 import { useRailSortables } from './useRailSortables.ts';
 import { useFileDropTargets } from './useFileDropTargets.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
+import { isMixed, useGroupedChip } from './useGroupedChip.ts';
 import { useTransientHints } from './useTransientHints.ts';
 import { useInstallPrompt } from './useInstallPrompt.ts';
 import { useLockedProbe } from './useLockedProbe.ts';
@@ -30,7 +31,7 @@ import { useLazySurfaces, useRestoreSettling, type LazySurfaceOptions } from './
 import { useMergeLifecycle } from './useMergeLifecycle.ts';
 import { useMergeHandlers } from './useMergeHandlers.ts';
 import { readAgain } from '../lib/readAgain.ts';
-import { draftStatusLabelOf, failedFileOf, shortageLineOf, runSizeOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
+import { draftStatusLabelOf, failedFileOf, shortageLineOf, runSizeOf, mergeSignatureOf, outputTitleOf, readyFilesOf, orderMenuOf } from '../lib/mergeView.ts';
 import type MergeHints from '../components/MergeHints.tsx';
 import type { MergeWorkspaceProps } from '../components/MergeWorkspace.tsx';
 import type { MergeDraftPersistenceProps } from '../components/MergeDraftPersistence.tsx';
@@ -147,7 +148,8 @@ export function useMergeTool({
   useRestoreSettling({ hasFiles, status: state.status, workspaceReady, restoreScrollPendingRef });
   const mergeSignature = mergeSignatureOf(entries);
   const fileIds = useMemo(() => entries.map((e) => e.id), [mergeSignature]);
-  const listOrdered = useMemo(() => isInListOrder(plan, fileIds), [plan, fileIds]);
+  const mixed = useMemo(() => hasFiles && isMixed({ entries, plan }), [plan, fileIds]);
+  const { showGroupedChip, onRegrouped } = useGroupedChip(plan);
   const readyFiles = useMemo(() => readyFilesOf(entries), [mergeSignature]);
   const title = outputTitleOf(entries, customOutputName);
   const fileName = title ? `${title}.pdf` : 'merged.pdf';
@@ -172,8 +174,8 @@ export function useMergeTool({
   const { tap, showStrip, reset: resetDownloadFlow } = downloadFlow;
 
   const {
-    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
-  } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, t, isOnline, chunkFailureTarget });
+    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onOrderChange, forgetPendingPlanIndexes,
+  } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, onRegrouped, t, isOnline, chunkFailureTarget });
   useRailSortables({ listRef, chipListRef, hasFiles, canReorderFiles, onReorder: applyFileReorder });
   const { requestInstall } = useInstallPrompt(state, dispatch, prepared.status);
 
@@ -185,7 +187,6 @@ export function useMergeTool({
     onRowKeyDown, onPageNumbersChange, renameOutput, onDraftStateChange, onRenderedCountChange, scrollToCaption,
   } = useMergeHandlers({ dispatch, canReorderFiles, moveFileEntry, documentRef });
 
-  const rearranged = hasFiles && (!grouped || !listOrdered);
   // Heading and Download-element counts: the merge OUTPUT (skipped pages
   // excluded), never the raw plan length - a skipped page still gets a
   // "1 skipped" addendum, never inflates the page count itself (PART 2:
@@ -227,12 +228,12 @@ export function useMergeTool({
     hints: { rejectedFiles: state.rejectedFiles, duplicates: state.duplicates, onAddAnyway: (files) => addFiles(files, { force: true }), t },
     hasFiles,
     workspace: {
-      entries, plan, sortMode, sortOptions: sortOptionsOf(t), state, dispatch, canUndo, canRedo, onUndo: handleUndo, onRedo: handleRedo,
+      entries, plan, order: entries.length >= 2 ? orderMenuOf(entries, sortMode, { mixed, grouped }, t) : null, onOrderChange, showGroupedChip, state, dispatch, canUndo, canRedo, onUndo: handleUndo, onRedo: handleRedo,
       onPlanChange, announce: setAnnouncement, PageGrid, workspaceReady, layoutRef: setLayoutEl, linkRootRef: setLinkRootEl, documentRef, chipListRef, listRef, stripRef,
-      grouped, rearranged, showSortControls: entries.length >= 2 && !rearranged, canReorderFiles, title, fileName,
+      grouped, canReorderFiles, title, fileName,
       detail: downloadDetail(prepared, outputCount, sm, t.dir), outputCount, downloadFlow, prepared,
       lockedView, needsUnlock, probeSettled, failedEntry, failedReason, shortage, otherError, unlockHref, draftStatusLabel: state.draftModuleFailed ? t.draftSaverOff : draftStatusLabelOf(state.draftSaveState, sm),
-      onRemove: removeEntry, onTryAgain: () => { if (!readAgain(entries, amendModel, inspectEntry)) prepared.prepareNow(); }, onRowKeyDown, onRowClick: scrollToCaption, onSortChange, onResetOrder: resetPageOrder, onStartAgain: reset,
+      onRemove: removeEntry, onTryAgain: () => { if (!readAgain(entries, amendModel, inspectEntry)) prepared.prepareNow(); }, onRowKeyDown, onRowClick: scrollToCaption,
       onRename: renameOutput, onPageNumbersChange, onRenderedCountChange, onFirstKeyboardFocus, onInstall: requestInstall, t, sm,
     },
     announcement,

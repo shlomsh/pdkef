@@ -3,12 +3,12 @@ import { LockKeyhole, File as FileIcon, FilePlus, Trash2 } from 'lucide-preact';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import FileName from '#shell/FileName.tsx';
 import SortMenu from '#shell/SortMenu.tsx';
-import DraftRetentionHint from '#shell/DraftRetentionHint.tsx';
 import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import railStyles from './MergeRail.module.css';
 import { tagStyle } from './tagStyle.ts';
-import type { SortOption } from './MergePhoneControls.tsx';
-import type { FileEntry, SortMode } from '../lib/mergeModel.ts';
+import { useMoreBelow } from '../hooks/useMoreBelow.ts';
+import type { FileEntry } from '../lib/mergeModel.ts';
+import type { OrderMenu } from '../lib/mergeView.ts';
 import type { MergeMessages } from '../messages';
 import type { ShellMessages } from '#shell/shellMessages.ts';
 
@@ -16,20 +16,12 @@ interface MergeRailContentProps {
   entries: FileEntry[];
   listRef: RefObject<HTMLUListElement>;
   canReorderFiles: boolean;
-  rearranged: boolean;
-  showSortControls: boolean;
-  sortMode: SortMode;
-  sortOptions: SortOption[];
-  /** The label of the draft chip ("Draft saved"...), or null for none. */
-  draftStatusLabel: string | null;
-  draftHint: string | null;
-  showPickedUpSentence: boolean;
-  isRestoredWorkspace: boolean;
+  /** The order menu; null while there is one file and nothing to order. */
+  order: OrderMenu | null;
+  onOrderChange: (value: string) => void;
   onRemove: (id: number) => void;
   onRowKeyDown: (event: KeyboardEvent, id: number) => void;
   onRowClick: (id: number) => void;
-  onSortChange: (value: string) => void;
-  onResetOrder: () => void;
   onAdd: () => void;
   onClear: () => void;
   t: MergeMessages;
@@ -37,11 +29,18 @@ interface MergeRailContentProps {
 }
 
 export default function MergeRailContent({
-  entries, listRef, canReorderFiles, rearranged, showSortControls, sortMode, sortOptions, draftStatusLabel, draftHint,
-  showPickedUpSentence, isRestoredWorkspace, onRemove, onRowKeyDown, onRowClick, onSortChange, onResetOrder, onAdd, onClear, t, sm,
+  entries, listRef, canReorderFiles, order, onOrderChange, onRemove, onRowKeyDown, onRowClick, onAdd, onClear, t, sm,
 }: MergeRailContentProps) {
+  useMoreBelow(listRef);
   return (
     <>
+      <div class={railStyles['list-head']} data-list-head>
+        <span class={railStyles['list-count']}>
+          {entries.length === 1 ? t.fileSummaryOne : formatMessage(t.fileSummaryMany, { count: entries.length })}
+        </span>
+        {order && <SortMenu label={t.sortFilesLabel} ariaLabel={t.sortLabel} {...order} onChange={onOrderChange} hideLabel alignEnd />}
+      </div>
+
       <ul class={railStyles['file-list']} ref={listRef} aria-describedby="reorder-hint">
         {entries.map((entry, index) => (
           <li
@@ -112,52 +111,10 @@ export default function MergeRailContent({
         ))}
       </ul>
 
-      {rearranged ? (
-        <div class={railStyles['rearranged-note']} data-rearranged-note role="status">
-          <span>{t.pagesRearranged}</span>
-          <button type="button" class={railStyles['reset-order']} onClick={onResetOrder}>
-            {t.resetOrder}
-          </button>
-        </div>
-      ) : showSortControls && (
-        <div class={railStyles['list-controls']}>
-          <SortMenu label={t.sortFilesLabel} ariaLabel={t.sortLabel} value={sortMode} options={sortOptions} onChange={onSortChange} />
-        </div>
-      )}
-
-      {/* Shlomi (2026-09-13): "Draft saved" (or the restore
-          sentence) on its own line, end-aligned, so its width never
-          moves Add files / Clear all below it and the Hebrew
-          edition mirrors it for free (text-align: end is a logical
-          property). */}
-      {/* QUAL-10: a restored workspace keeps this row after the
-          sentence's five seconds are up (blank, then "Draft saved"
-          on the first real edit), so its going never pulls the rows
-          below it up. A fresh pick has no row until its first save. */}
-      {(showPickedUpSentence || draftStatusLabel || isRestoredWorkspace) && (
-        <div
-          data-testid="draft-status-row"
-          class={railStyles['draft-status-row']}
-        >
-          {showPickedUpSentence ? (
-            <>
-              {t.pickedUp} <button type="button" class={workspaceStyles['quiet-button']} onClick={onClear}>{t.startFresh}</button>
-            </>
-          ) : draftStatusLabel ? (
-            <>
-              <span>{draftStatusLabel}</span>
-              {draftHint && <DraftRetentionHint label={draftHint} align="end" />}
-            </>
-          ) : ' '}
-        </div>
-      )}
-
       <div class={workspaceStyles['quiet-row']} data-quiet-row>
-        {/* Shlomi (2026-09-13): the two actions are bordered
-            buttons now, so the "·" that used to separate them as
-            text links is gone; the row's gap does the separating. */}
+        {/* Clear all empties the list, so it is the quiet one of the two, away from Add files. */}
         <button type="button" class={workspaceStyles['quiet-button']} onClick={onAdd}><FilePlus size={16} aria-hidden="true" />{sm.addLabel}</button>
-        <button type="button" class={workspaceStyles['quiet-button']} onClick={onClear}><Trash2 size={16} aria-hidden="true" />{sm.clearLabel}</button>
+        <button type="button" class={railStyles['clear-all']} onClick={onClear}><Trash2 size={16} aria-hidden="true" />{sm.clearLabel}</button>
       </div>
     </>
   );

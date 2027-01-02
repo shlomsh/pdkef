@@ -24,6 +24,10 @@ describe('MergeHeading', () => {
         skippedCount={0}
         stillRendering={false}
         renderedCount={0}
+        draftStatusLabel={null}
+        draftHint={englishShellMessages.draftRetentionInfo}
+        showPickedUp={false}
+        onStartFresh={() => {}}
         onRename={() => {}}
         onRenamingChange={() => {}}
         t={englishMergeMessages}
@@ -35,18 +39,46 @@ describe('MergeHeading', () => {
     return container.querySelector('#page-grid-heading') as HTMLElement;
   };
 
-  it('names the output and counts its pages in the page-grid heading', () => {
+  const find = (selector: string) => container.querySelector(selector) as HTMLElement;
+  const draftStatus = () => find('[data-testid="draft-status"]');
+
+  it('names the output in the page-grid heading and counts its pages on the line under it', () => {
     const heading = mount({ skippedCount: 2 });
     expect(heading.tagName).toBe('H2');
     expect(heading.textContent).toContain('Your merged PDF');
-    expect(heading.textContent).toContain('4 pages');
-    expect(heading.textContent).toContain('2 pages skipped');
+    expect(heading.textContent).not.toContain('pages');
+    expect(find('[data-output-count]').textContent).toBe('4 pages');
+    expect(find('[data-skipped-count]').textContent).toContain('2 pages skipped');
+    mount();
+    expect(find('[data-skipped-count]')).toBeNull();
   });
 
   it('says how many cells are rendered only while rendering, starting from none', () => {
-    expect(mount({ stillRendering: true, renderedCount: 0 }).textContent).toContain('0 rendered');
-    expect(mount({ stillRendering: true, renderedCount: 3 }).textContent).toContain('3 rendered');
-    expect(mount({ stillRendering: false, renderedCount: 4 }).textContent).not.toContain('rendered');
+    mount({ stillRendering: true, renderedCount: 0 });
+    expect(container.textContent).toContain('0 rendered');
+    mount({ stillRendering: true, renderedCount: 3 });
+    expect(container.textContent).toContain('3 rendered');
+    mount({ stillRendering: false, renderedCount: 4 });
+    expect(container.textContent).not.toContain('rendered');
+  });
+
+  it('says "Draft not saved" with no retention hint, and shows the hint beside "Draft saved"', () => {
+    mount({ draftStatusLabel: 'Draft not saved', draftHint: null });
+    expect(draftStatus().textContent).toBe('Draft not saved');
+    expect(draftStatus().querySelector('[tabindex="0"][aria-describedby]')).toBeNull();
+    mount({ draftStatusLabel: 'Draft saved' });
+    expect(draftStatus().textContent).toContain('Draft saved');
+    expect(draftStatus().querySelector('[tabindex="0"][aria-describedby]')).not.toBeNull();
+  });
+
+  it('shows no draft status for a fresh pick, and the restore sentence with Start fresh for a restored one', () => {
+    const onStartFresh = vi.fn();
+    mount({ onStartFresh });
+    expect(draftStatus()).toBeNull();
+    mount({ showPickedUp: true, onStartFresh });
+    expect(draftStatus().textContent).toContain('Picked up where you left off');
+    act(() => (draftStatus().querySelector('button') as HTMLButtonElement).click());
+    expect(onStartFresh).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the merged_ prefix and the .pdf unit around a Hebrew name', () => {

@@ -76,7 +76,7 @@ interface PageGridProps {
   under `[data-page-grid]`; the grid module does not know about them.
 - `onRegisterUndo` goes (decision 2): every `onPlanChange` call is one history step in the tool.
 - `PageGridMessages` is the slice of `MergeMessages` the grid reads (`pageItemLabel`, `skippedState`,
-  `skippedBadge`, `rotatePage`, `skipPage`, `includePage`, `openPreview`, `pageSkipped`,
+  `rotatePage`, `skipPage`, `includePage`, `openPreview`, `pageSkipped`,
   `pageIncluded`, `pageRotated`, `pageMoved`, the `preview*` strings, `captionPages`, `stripHint`,
   the `tip*` strings). `MergeMessages` extends it; Edit Pages passes the English set.
 

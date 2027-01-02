@@ -271,7 +271,7 @@ describe('the island from the first file to the download', () => {
     expect(link()?.getAttribute('data-state')).toBe('ready');
     expect(link()?.getAttribute('download')).toBe('merged_Invoice 2024-03-01.pdf');
     expect(link()?.textContent).toContain('4 pages');
-    expect(q('#page-grid-heading')?.textContent).toContain('4 pages');
+    expect(q('[data-output-count]')?.textContent).toBe('4 pages');
     expect(host.textContent).not.toContain('Merge 2 PDFs');
     await act(async () => { buttonNamed('Share')?.click(); });
     expect(share).toHaveBeenCalledOnce();
@@ -287,7 +287,7 @@ describe('the island from the first file to the download', () => {
     expect(link()?.getAttribute('download')).toBe('merged_אישור שנתי.pdf');
   });
 
-  it('a tap on the preparing Download is busy until the file lands, then offers Start again (M08)', async () => {
+  it('a tap on the preparing Download is busy until the file lands, then reads as saved (M08)', async () => {
     const clicks = vi.spyOn(HTMLAnchorElement.prototype, 'click');
     start();
     await add([await twoPages('a.pdf'), await twoPages('b.pdf')]);
@@ -298,12 +298,11 @@ describe('the island from the first file to the download', () => {
     await act(async () => { box()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
     expect(box()?.getAttribute('aria-busy')).toBe('true');
     expect(box()?.textContent).toContain('Preparing');
-    expect(host.textContent).not.toContain('Start again');
     document.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(async () => { build.release(); });
     await waitUntil(() => link() !== null, { dueFakeTimers: true });
     expect(clicks).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain('Start again');
+    expect(box()?.getAttribute('data-state')).toBe('saved');
   });
 
   it('says every page is skipped on the Download element, not that it is preparing (M16)', async () => {
@@ -386,13 +385,18 @@ describe('the island from the first file to the download', () => {
     const cells = () => Array.from(host.querySelectorAll('ul[data-page-grid] > li[data-key]'));
     await waitUntil(() => cells().length === 4, { dueFakeTimers: true });
     await act(async () => { cells()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); });
-    expect(host.textContent).toContain('Pages moved across files');
+    const order = () => q('[data-list-head] button[aria-haspopup="listbox"]')?.textContent;
+    expect(order()).toBe('Custom order');
+    expect(q('[data-undo-chip]')).toBeNull();
     expect(host.querySelectorAll('ul[aria-describedby="reorder-hint"] > li [role="button"]')).toHaveLength(2);
     expect(Sortable.get(list)?.option('disabled')).toBe(false);
     const railOptions = create.mock.calls.find(([element]) => element === list)?.[1] as Sortable.Options;
     await act(async () => { railOptions.onEnd?.({ oldIndex: 0, newIndex: 1 } as Sortable.SortableEvent); });
     expect(names()).toEqual(['b.pdf', 'a.pdf']);
-    expect(host.textContent).not.toContain('Pages moved across files');
+    // Files moved by hand are still their own order, with nothing left mixed.
+    expect(q('[data-list-head] button[aria-haspopup="listbox"]')?.getAttribute('aria-label')).toBe('Sort: Custom order');
+    expect(q('[data-undo-chip] span')?.textContent).toBe('Pages grouped by file');
+    expect(q('[data-undo-chip] button')?.textContent).toBe('Undo');
   });
 
   it('renames in the heading: one contenteditable name, no input chrome, and Enter puts it in the download name (M67)', async () => {
@@ -435,10 +439,10 @@ describe('the island from the first file to the download', () => {
     start();
     await add([await twoPages('a.pdf'), await twoPages('b.pdf')]);
     // The save is scheduled once the files are read; only then does the clock have it to run.
-    await waitUntil(() => q('[data-testid="draft-status-row"]') !== null, { dueFakeTimers: true });
+    await waitUntil(() => q('[data-testid="draft-status"]') !== null, { dueFakeTimers: true });
     await advance(DEFAULT_QUIET.maxMs);
-    await waitUntil(() => expect(q('[data-testid="draft-status-row"]')?.textContent).toContain('Draft not saved'), { dueFakeTimers: true });
-    const row = q('[data-testid="draft-status-row"]') as HTMLElement;
+    await waitUntil(() => expect(q('[data-testid="draft-status"]')?.textContent).toContain('Draft not saved'), { dueFakeTimers: true });
+    const row = q('[data-testid="draft-status"]') as HTMLElement;
     expect(host.textContent).not.toContain('Draft saved');
     expect(row.querySelector('[role="tooltip"]')?.textContent).toContain('Download your work before you close this tab');
   });

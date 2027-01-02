@@ -1,13 +1,10 @@
 import PageNumbersRow from '#shell/pageWorkspace/PageNumbersRow.tsx';
 import DownloadElement from '#shell/DownloadElement.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
-import railStyles from './MergeRail.module.css';
 import type { MergeMessages } from '../messages';
 import type { ShellMessages } from '#shell/shellMessages.ts';
 import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
 import type { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
-import type { BeforeInstallPromptEvent } from '../state/mergeState.ts';
 
 interface MergeRailPinnedProps {
   fileCount: number;
@@ -25,21 +22,16 @@ interface MergeRailPinnedProps {
   hasFailedEntry: boolean;
   isOutputNameBeingRenamed: boolean;
   onChooseFiles: () => void;
-  onStartAgain: () => void;
-  showInstallLine: boolean;
-  installPrompt: BeforeInstallPromptEvent | null;
-  onIos: boolean;
-  onInstall: () => void;
   t: MergeMessages;
   sm: ShellMessages;
 }
 
 export default function MergeRailPinned({
   fileCount, addPageNumbers, onPageNumbersChange, lockedView, downloadFlow, prepared, fileName, detail, renderedCount, renderTotal,
-  outputCount, hasFailedEntry, isOutputNameBeingRenamed, onChooseFiles, onStartAgain, showInstallLine, installPrompt, onIos, onInstall, t, sm,
+  outputCount, hasFailedEntry, isOutputNameBeingRenamed, onChooseFiles, t, sm,
 }: MergeRailPinnedProps) {
   const {
-    downloadState, downloadedOnce, shareReady, handoffBusy, handoffFailed, requestHandoff, onDownloadTap, onRowPreparingTap, handleShare,
+    downloadState, shareReady, handoffBusy, requestHandoff, onDownloadTap, onRowPreparingTap, handleShare,
   } = downloadFlow;
   return (
     <>
@@ -87,31 +79,6 @@ export default function MergeRailPinned({
           onWarm={prepared.prepareNow}
           labels={{ share: t.shareLabel, compress: t.handoffCompress, sign: t.handoffSign }}
         />
-      )}
-
-      {downloadedOnce && (
-        <button type="button" class={railStyles['start-again']} onClick={onStartAgain}>
-          {t.startAgain}
-        </button>
-      )}
-
-      {handoffFailed && (
-        <p class={`${pdfToolStyles['hint-message']} ${pdfToolStyles.danger}`} role="status">{t.handoffFailed}</p>
-      )}
-
-      {downloadState === 'saved' && showInstallLine && (
-        <p class={railStyles['install-line']} data-install-line>
-          {t.installLine}{' '}
-          {installPrompt ? (
-            t.installWithPrompt.split('{install}').map((part, index) =>
-              index === 0 ? part : (
-                <>
-                  <button type="button" class={pdfToolStyles['quiet-link']} onClick={onInstall}>{t.installLink}</button>
-                  {part}
-                </>
-              ))
-          ) : onIos ? t.installIos : t.installOther}
-        </p>
       )}
     </>
   );

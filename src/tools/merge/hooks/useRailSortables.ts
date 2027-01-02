@@ -99,7 +99,7 @@ export function useRailSortables({ listRef, chipListRef, hasFiles, canReorderFil
 
   // Whole-file reorder remains available after individual pages have crossed
   // file boundaries. Dropping a file deliberately regroups its pages (the
-  // same recovery behaviour as choosing a file sort order or Reset order).
+  // same recovery behaviour as choosing a file order or "Group pages by file").
   useEffect(() => {
     sortableRef.current?.option('disabled', !canReorderFiles);
     chipSortableRef.current?.option('disabled', !canReorderFiles);

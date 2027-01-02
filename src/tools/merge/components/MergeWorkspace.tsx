@@ -1,27 +1,32 @@
 import type { ComponentChildren, ComponentProps, ComponentType, RefObject } from 'preact';
 import type { Dispatch } from 'preact/hooks';
 import ToolShellBridge from '#shell/ToolShellBridge.tsx';
+import UndoChip from '#shell/UndoChip.tsx';
+import { draftHintOf } from '#shell/DraftRetentionHint.tsx';
 import PageWorkspace from '#shell/pageWorkspace/PageWorkspace.tsx';
 import type { PageGridProps } from '#shell/pageGrid/PageGrid.tsx';
 import type { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import type { ShellMessages } from '#shell/shellMessages.ts';
 import { readSourceBytes } from '../lib/sourceBytes.ts';
-import type { FileEntry, SortMode } from '../lib/mergeModel.ts';
+import type { FileEntry } from '../lib/mergeModel.ts';
 import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
 import type { MergeMessages } from '../messages';
 import type { MergeAction, MergeState } from '../state/mergeState.ts';
-import type { FailedFile } from '../lib/mergeView.ts';
+import type { FailedFile, OrderMenu } from '../lib/mergeView.ts';
 import MergeChipBar, { MergePhoneDownload, MergeRestoreNote } from './MergeChipBar.tsx';
-import MergePhoneControls, { type SortOption } from './MergePhoneControls.tsx';
+import MergePhoneControls from './MergePhoneControls.tsx';
 import { MergeHeading, MergeHeaderStatus } from './MergeHeading.tsx';
-import { MergeRailContentSlot, MergeRailPinnedSlot } from './MergeRailSlots.tsx';
+import { MergeRailContentSlot, MergeRailNoteSlot, MergeRailPinnedSlot } from './MergeRailSlots.tsx';
 import MergeNotices from './MergeNotices.tsx';
 
 export interface MergeWorkspaceProps extends FailedFile {
   entries: FileEntry[];
   plan: PageGridProps['plan'];
-  sortMode: SortMode;
-  sortOptions: SortOption[];
+  /** The order menu; null while there is one file and nothing to order. */
+  order: OrderMenu | null;
+  onOrderChange: (value: string) => void;
+  /** Mixed pages were just put back by file: offer the order they had. */
+  showGroupedChip: boolean;
   state: MergeState;
   dispatch: Dispatch<MergeAction>;
   canUndo: boolean;
@@ -40,8 +45,6 @@ export interface MergeWorkspaceProps extends FailedFile {
   listRef: RefObject<HTMLUListElement>;
   stripRef: RefObject<HTMLUListElement>;
   grouped: boolean;
-  rearranged: boolean;
-  showSortControls: boolean;
   canReorderFiles: boolean;
   title: string;
   fileName: string;
@@ -62,9 +65,6 @@ export interface MergeWorkspaceProps extends FailedFile {
   onTryAgain: () => void;
   onRowKeyDown: (event: KeyboardEvent, id: number) => void;
   onRowClick: (id: number) => void;
-  onSortChange: (value: string) => void;
-  onResetOrder: () => void;
-  onStartAgain: () => void;
   onRename: (next: string) => void;
   onPageNumbersChange: (event: Event) => void;
   onRenderedCountChange: (count: number) => void;
@@ -100,12 +100,8 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
           )}
           phoneControls={(
             <MergePhoneControls
-              fileCount={entries.length}
-              rearranged={p.rearranged}
-              sortMode={p.sortMode}
-              sortOptions={p.sortOptions}
-              onSortChange={p.onSortChange}
-              onResetOrder={p.onResetOrder}
+              order={p.order}
+              onOrderChange={p.onOrderChange}
               canUndo={p.canUndo}
               canRedo={p.canRedo}
               onUndo={p.onUndo}
@@ -136,6 +132,10 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               renderedCount={state.renderedCount}
               onRename={p.onRename}
               onRenamingChange={(renaming) => p.dispatch({ type: 'RENAMING_CHANGED', renaming })}
+              draftStatusLabel={p.draftStatusLabel}
+              draftHint={state.draftModuleFailed ? null : draftHintOf(state.draftSaveState, sm)}
+              showPickedUp={state.showPickedUpSentence}
+              onStartFresh={requestClear}
               t={t}
               sm={sm}
             />
@@ -162,6 +162,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
             />
           )}
           railContent={<MergeRailContentSlot p={p} requestReplace={requestReplace} requestClear={requestClear} />}
+          railNote={<MergeRailNoteSlot p={p} />}
           railPinned={<MergeRailPinnedSlot p={p} requestReplace={requestReplace} />}
         >
           <MergeNotices
@@ -194,6 +195,8 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               onFirstKeyboardFocus={p.onFirstKeyboardFocus}
             />
           )}
+
+          {p.showGroupedChip && <UndoChip message={t.pagesGrouped} undoLabel={t.bringOrderBack} onUndo={p.onUndo} />}
         </PageWorkspace>
       )}
     </ToolShellBridge>

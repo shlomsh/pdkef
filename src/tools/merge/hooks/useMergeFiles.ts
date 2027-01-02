@@ -3,7 +3,6 @@ import type { Dispatch } from 'preact/hooks';
 import { reportEdit } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
-import { moveEntry } from '#lib/pages/pageOrder.js';
 import { renderThumbnail } from '#lib/pdf/thumbnails.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -17,24 +16,21 @@ import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
 import { useArrivals } from './useArrivals.ts';
+import { useFileOrder } from './useFileOrder.ts';
 import { useMovedReporter } from './useMovedReporter.ts';
 import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 import { reportableCause } from '../lib/reportableCause.ts';
-import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
+import { toEntry, type FileEntry, type Model } from '../lib/mergeModel.ts';
 import {
   applyInspection,
   dropEntry,
   fileIndexForPlanDrop,
   insertReplacing,
   movedEntriesReadded,
-  moveEntryTo,
   recordPendingPlanIndexes,
-  regroupPlan,
   removeFile,
   settlePendingPlanIndexes,
-  sortFiles,
-  withFileOrder,
 } from '../lib/mergePlan.ts';
 import type { MergeAction } from '../state/mergeState.ts';
 import type { MergeMessages } from '../messages';
@@ -51,6 +47,8 @@ interface Options {
   announce: (message: string) => void;
   /** Reads (and clears) where a native file drag last pointed. */
   takeDropPosition: () => { fileIndex: number; planIndex: number };
+  /** A step put each file's pages together: the document before it and after. */
+  onRegrouped?: (before: Model, after: Model) => void;
   t: MergeMessages;
 }
 
@@ -134,13 +132,13 @@ const withThumbnail = (snapshot: Model, id: number, thumbnail: FileEntry['thumbn
 });
 
 /**
- * Every way the file list changes: adding, inspecting, removing, reordering
- * and sorting. Document edits go through the history stack: a user edit is a
+ * Every way the file list changes: adding, inspecting, removing, and the
+ * order it is in (useFileOrder). Document edits go through the history stack: a user edit is a
  * `commit`, a late arrival (a count or thumbnail resolving, files coming in)
  * is an `amend`, so Undo can never take it away. The decisions themselves
  * are pure functions in mergePlan.ts.
  */
-export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, t, isOnline = browserOnline, chunkFailureTarget }: Options) {
+export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, onRegrouped, t, isOnline = browserOnline, chunkFailureTarget }: Options) {
   const { entries, plan } = model;
   /* MERGE-10: the plan index a file dropped onto the grid wants, recorded per
      new entry and consumed when its page count arrives, because the pages
@@ -245,41 +243,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
     reportEdit('merge');
   }, [commitModel, announce, t.fileRemoved]);
 
-  // Reordering a file regroups the plan around the new file order (MERGE-09).
-  const applyFileReorder = useCallback((oldIndex: number, newIndex: number) => {
-    if (oldIndex === newIndex) return;
-    commitModel((current) => withFileOrder(current, moveEntryTo(current.entries, oldIndex, newIndex), 'added'));
-    recordAction('reorder');
-    reportEdit('merge');
-  }, [commitModel]);
-
-  const moveFileEntry = useCallback((id: number, delta: number) => {
-    commitModel((current) => {
-      const next: FileEntry[] = moveEntry(current.entries, id, delta);
-      if (next === current.entries) return current;
-      const newIndex = next.findIndex((e) => e.id === id);
-      const moved = next[newIndex];
-      announce(formatMessage(t.fileMovedTo, { name: moved.file.name, position: newIndex + 1, total: next.length }));
-      return withFileOrder(current, next, 'added');
-    });
-    recordAction('reorder');
-    reportEdit('merge');
-  }, [commitModel, announce, t.fileMovedTo]);
-
-  const onSortChange = useCallback((value: string) => {
-    const mode = value as SortMode;
-    commitModel((current) => withFileOrder(current, sortFiles(entries, mode), mode));
-    announce(t.filesReordered);
-    reportEdit('merge');
-    recordAction('sort');
-  }, [entries, commitModel, announce, t.filesReordered]);
-
-  const resetPageOrder = useCallback(() => {
-    commitModel((current) => ({ ...current, plan: regroupPlan(current.plan, current.entries.map((e) => e.id)) }));
-    announce(t.filesReordered);
-    recordAction('sort');
-    reportEdit('merge');
-  }, [commitModel, announce, t.filesReordered]);
+  const { applyFileReorder, moveFileEntry, onOrderChange } = useFileOrder({ commitModel, announce, onRegrouped, t });
 
   /** Forgets files still waiting for a grid position (Clear all, hand-off). */
   const forgetPendingPlanIndexes = useCallback(() => {
@@ -287,6 +251,6 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   }, []);
 
   return {
-    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
+    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onOrderChange, forgetPendingPlanIndexes,
   };
 }

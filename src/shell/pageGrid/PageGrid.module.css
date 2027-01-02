@@ -242,10 +242,10 @@
   cursor: grabbing !important;
 }
 
-/* A skipped page stays visible, dimmed, dashed, its number struck, with the
-   word "skipped" under it (never an overlay hidden by the thumbnail), so one
-   tap brings it back. Nothing is deleted from the source. */
-/* The word stays at full strength: dimmed with the rest it was unreadable on the stage. */
+/* A skipped page stays visible, dimmed, dashed, its number struck and the eye
+   crossed out over it, so one tap brings it back. Nothing is deleted from the
+   source. No word under it: that added a line to every card and moved the rows
+   below on the first hide. */
 .page[data-skipped] :is(.cell-tag, .thumb-box, .number) {
   opacity: 0.55;
 }
@@ -403,7 +403,9 @@
   counter-increment: page;
 }
 
-:global(html[data-page-dragging]) .grid > .page[data-skipped]:not(:global(.sortable-fallback)) .skipped-word {
+:global(html[data-page-dragging]) .grid > .page[data-skipped]:not(:global(.sortable-fallback))::after {
+  content: '';
+  position: absolute;
   counter-increment: page -1;
 }
 
@@ -418,23 +420,6 @@
 
 :global(html[data-page-dragging]) .grid > :global(.sortable-fallback) .number {
   visibility: hidden;
-}
-
-.skipped-word {
-  margin-top: -0.25rem;
-  font-size: var(--type-ui-small);
-  color: var(--color-danger-ink);
-  visibility: hidden;
-}
-
-.skipped-word[data-visible] {
-  visibility: visible;
-}
-
-/* MERGE-24: the slot is reserved only once some page is skipped, so an ordinary
-   merge does not carry 18px of white under every row. */
-.grid:not(:has(.skipped-word[data-visible])) .skipped-word {
-  display: none;
 }
 
 /* Below 1024px the card is as tall as its pages (no first-screen floor), so the

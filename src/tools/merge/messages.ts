@@ -49,7 +49,6 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   /* MERGE-24: the quiet Download in the phone and tablet file bar; one word, as in Sign's toolbar. */
   downloadShort: string;
   preparing: string;
-  startAgain: string;
   /* MERGE-04: the failed file is named, with one action. */
   errorUnreadable: string;
   errorEncrypted: string;
@@ -79,10 +78,14 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   /* MERGE-07: duplicate nudge. */
   alreadyAdded: string;
   addAnyway: string;
-  /* MERGE-09: once a page crosses a file boundary the list can no longer be
-   * dragged as whole files; this note and its one action replace the sort row. */
-  pagesRearranged: string;
-  resetOrder: string;
+  /* MERGE-09: once a page crosses a file boundary the order menu says so, and its first
+   * choice puts each file's pages back together. */
+  sortCustom: string;
+  pagesMixed: string;
+  groupPages: string;
+  /** The chip after a step that put mixed pages back together, and its way back. */
+  pagesGrouped: string;
+  bringOrderBack: string;
   /** The phone's Add files chip, short; its accessible name stays "Add files". */
   addShort: string;
   /** The phone tool row's Clear all, short; its accessible name stays "Clear all files". */
@@ -163,7 +166,6 @@ export const englishMergeMessages: MergeMessages = {
   downloadLabel: 'Download merged PDF',
   downloadShort: 'Download',
   preparing: 'Preparing…',
-  startAgain: 'Start again',
   errorUnreadable: '"{name}" could not be read. It may be damaged.',
   errorEncrypted: '"{name}" is password-protected. Remove the password first, on your device, then add it again.',
   unlockLink: 'Open Unlock',
@@ -185,15 +187,17 @@ export const englishMergeMessages: MergeMessages = {
   redoneAnnouncement: 'Redid last change.',
   alreadyAdded: '"{name}" is already in the list.',
   addAnyway: 'Add anyway',
-  pagesRearranged: 'Pages moved across files',
-  resetOrder: 'Reset order',
+  sortCustom: 'Custom order',
+  pagesMixed: 'Pages are mixed across files',
+  groupPages: 'Group pages by file',
+  pagesGrouped: 'Pages grouped by file',
+  bringOrderBack: 'Undo',
   addShort: 'Add',
   clearShort: 'Clear all',
   stripHint: 'Drag a page to reorder, or focus a page and press the left or right arrow keys to move it, R to rotate it, Delete to skip it.',
   touchDragHint: 'Touch and hold a file or page, then drag to reorder.',
   pageItemLabel: 'Page {number} of {total}, from {file}{state}',
   skippedState: ', skipped',
-  skippedBadge: 'Skipped',
   skippedCountOne: '1 page skipped',
   skippedCountOther: '{count} pages skipped',
   rotatePage: 'Rotate page {number}',
@@ -282,7 +286,6 @@ export const hebrewMergeMessages: MergeMessages = {
   downloadLabel: 'הורדת ה-PDF המאוחד',
   downloadShort: 'הורדה',
   preparing: 'מכינים…',
-  startAgain: 'להתחיל מחדש',
   errorUnreadable: 'לא הצלחנו לקרוא את "{name}". ייתכן שהקובץ פגום.',
   errorEncrypted: '"{name}" מוגן בסיסמה. הסירו קודם את הסיסמה, על המכשיר שלכם, ואז הוסיפו אותו שוב.',
   unlockLink: 'לפתיחת כלי ההסרה',
@@ -304,15 +307,17 @@ export const hebrewMergeMessages: MergeMessages = {
   redoneAnnouncement: 'השינוי בוצע מחדש',
   alreadyAdded: '"{name}" כבר ברשימה.',
   addAnyway: 'להוסיף בכל זאת',
-  pagesRearranged: 'העמודים סודרו מחדש בין הקבצים, אז הקבצים כבר לא זזים כיחידה אחת.',
-  resetOrder: 'איפוס הסדר',
+  sortCustom: 'סדר ידני',
+  pagesMixed: 'עמודים מקבצים שונים מעורבבים',
+  groupPages: 'קיבוץ העמודים לפי קובץ',
+  pagesGrouped: 'העמודים קובצו לפי קובץ',
+  bringOrderBack: 'החזרת הסידור הקודם',
   addShort: 'הוספה',
-  clearShort: 'ניקוי',
+  clearShort: 'הסרה',
   stripHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על חץ שמאלה או ימינה כדי להזיז אותו, R כדי לסובב, Delete כדי לדלג עליו.',
   touchDragHint: 'לחצו והחזיקו קובץ או עמוד, ואז גררו כדי לשנות את הסדר.',
   pageItemLabel: 'עמוד {number} מתוך {total}, מתוך {file}{state}',
   skippedState: ', נסתר',
-  skippedBadge: 'נסתר',
   skippedCountOne: 'עמוד אחד נסתר',
   skippedCountOther: '{count} עמודים נסתרים',
   rotatePage: 'סיבוב עמוד {number}',

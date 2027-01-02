@@ -1,8 +1,9 @@
 import { MergeFileError } from './merge.js';
-import { mergedTitle } from './mergePlan.ts';
+import { mergedTitle, sortFiles } from './mergePlan.ts';
 import { reportableCause } from './reportableCause.ts';
 import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import type { LockedProbe } from '../state/mergeState.ts';
+import type { SortMenuOption } from '#shell/SortMenu.tsx';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { FileEntry, SortMode } from './mergeModel.ts';
 import type { MergeMessages } from '../messages';
@@ -41,7 +42,35 @@ export function draftStatusLabelOf(draftSaveState: MergeDraftSaveState, sm: Shel
           : null;
 }
 
-export function sortOptionsOf(t: MergeMessages): { value: SortMode; label: string }[] {
+/** The order menu's own choice, beside the sort modes: each file's pages together again, the files where they are. */
+export const GROUP_PAGES = 'group';
+
+/** What the rail's and the phone row's order menu both show. */
+export interface OrderMenu {
+  value: string;
+  options: SortMenuOption[];
+  placeholder: string;
+  hint?: string;
+}
+
+/**
+ * An order made by hand is none of the sort modes, so the menu says "Custom
+ * order" and ticks nothing. `mixed`: the pages do not follow the file list;
+ * `grouped`: even so, each file's pages stand together.
+ */
+export function orderMenuOf(entries: FileEntry[], sortMode: SortMode, { mixed, grouped }: { mixed: boolean; grouped: boolean }, t: MergeMessages): OrderMenu {
+  // A whole file moved by hand leaves the mode at 'added' (withFileOrder), out of the order files were added in.
+  const movedByHand = sortMode === 'added' && sortFiles(entries, 'added').some((e, i) => e.id !== entries[i].id);
+  const sorts = sortOptionsOf(t);
+  return {
+    value: mixed || movedByHand ? '' : sortMode,
+    options: mixed ? [{ value: GROUP_PAGES, label: t.groupPages, separated: true }, ...sorts] : sorts,
+    placeholder: t.sortCustom,
+    hint: mixed && !grouped ? t.pagesMixed : undefined,
+  };
+}
+
+function sortOptionsOf(t: MergeMessages): { value: SortMode; label: string }[] {
   return [
     { value: 'added', label: t.sortAsAdded },
     { value: 'reversed', label: t.sortReversed },

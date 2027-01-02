@@ -296,7 +296,7 @@ export function useMergeDraft({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, restoreHydrationComplete]);
 
-  // The island calls this from Clear all / Start again; the hook never clears the record on its own
+  // The island calls this from Clear all; the hook never clears the record on its own
   // when entries drops to zero. MEM-01/02: deleteDraft clears only Merge's work on the entry it points
   // at and drops the pointer; the entry and other tools' work stay in recents.
   // PDK-195: after a refused save the pointer may still name the set open before, so only the pointer goes.

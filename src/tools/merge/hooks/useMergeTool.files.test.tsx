@@ -8,6 +8,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { movePlanEntry, rotateEntry, skipAll, updateEntry, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
 import { mergePdfs, MergeFileError } from '../lib/merge.js';
+import { UNDO_WINDOW_MS } from '#shell/useUndoWindow.ts';
 import { HeldFile } from '../../../test/support/heldFile.ts';
 import { MovedLater } from '../../../test/support/movedLater.ts';
 import { holdNextCall } from '../../../test/support/heldCall.ts';
@@ -366,10 +367,10 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
   it('sorting regroups the plan to match, Reverse being its own option', async () => {
     await addAndRead([await pdf('b.pdf'), await pdf('a.pdf'), await pdf('c.pdf')]);
 
-    await act(async () => v().workspace.onSortChange('nameAsc'));
+    await act(async () => v().workspace.onOrderChange('nameAsc'));
     expect(names()).toEqual(['a.pdf', 'b.pdf', 'c.pdf']);
 
-    await act(async () => v().workspace.onSortChange('reversed'));
+    await act(async () => v().workspace.onOrderChange('reversed'));
     expect(names()).toEqual(['c.pdf', 'b.pdf', 'a.pdf']);
 
     await built();
@@ -378,17 +379,17 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
 
   it('undoing a sort brings back the file order and the sort choice together', async () => {
     await addAndRead([await pdf('b.pdf'), await pdf('a.pdf'), await pdf('c.pdf')]);
-    await act(async () => v().workspace.onSortChange('nameAsc'));
+    await act(async () => v().workspace.onOrderChange('nameAsc'));
     expect(names()).toEqual(['a.pdf', 'b.pdf', 'c.pdf']);
-    expect(v().workspace.sortMode).toBe('nameAsc');
+    expect(v().workspace.order?.value).toBe('nameAsc');
 
     await undo();
     expect(names()).toEqual(['b.pdf', 'a.pdf', 'c.pdf']);
-    expect(v().workspace.sortMode).toBe('added');
+    expect(v().workspace.order?.value).toBe('added');
 
     await redo();
     expect(names()).toEqual(['a.pdf', 'b.pdf', 'c.pdf']);
-    expect(v().workspace.sortMode).toBe('nameAsc');
+    expect(v().workspace.order?.value).toBe('nameAsc');
   });
 
   it('remembers Add page numbers on device, stamps 1 to 4 and applies it on a fresh mount (MERGE-11)', async () => {
@@ -538,18 +539,75 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
 
   it('keeps whole-file reorder available after pages are rearranged, and regroups the pages on it', async () => {
     await addAndRead([await pdf('a.pdf'), await pdf('b.pdf')]);
-    expect(v().workspace.rearranged).toBe(false);
+    expect(v().workspace.order?.hint).toBeUndefined();
 
     // A page moves across the file boundary.
     await edit((plan) => movePlanEntry(plan, 1, 2));
     expect(planOf().slice(0, 3)).toEqual(['a:0:0:-', 'b:0:0:-', 'a:1:0:-']);
-    expect(v().workspace.rearranged).toBe(true);
+    expect(v().workspace.order?.hint).toBeDefined();
     expect(v().workspace.canReorderFiles).toBe(true);
 
     await act(async () => v().workspace.onRowKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }), idOf('a.pdf')));
     expect(names()).toEqual(['b.pdf', 'a.pdf']);
     expect(planOf()).toEqual(['b:0:0:-', 'b:1:0:-', 'a:0:0:-', 'a:1:0:-']);
-    expect(v().workspace.rearranged).toBe(false);
+    expect(v().workspace.order?.hint).toBeUndefined();
+  });
+
+  describe('the chip after mixed pages are put back by file', () => {
+    const MIXED = ['a:0:0:-', 'b:0:0:-', 'a:1:0:-', 'b:1:0:-'];
+    const GROUPED_A_FIRST = ['a:0:0:-', 'a:1:0:-', 'b:0:0:-', 'b:1:0:-'];
+    const mix = () => edit((plan) => movePlanEntry(plan, 1, 2));
+    const chooseOrder = (value: string) => act(async () => v().workspace.onOrderChange(value));
+    const chip = () => v().workspace.showGroupedChip;
+
+    beforeEach(async () => {
+      await addAndRead([await pdf('a.pdf'), await pdf('b.pdf')]);
+    });
+
+    it.each([
+      ['Group pages by file', () => chooseOrder('group')],
+      ['a sort', () => chooseOrder('nameAsc')],
+      ['a whole-file move', () => act(async () => v().workspace.onRowKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }), idOf('a.pdf')))],
+    ])('shows after %s, and Undo brings the mixed order back', async (_, regroup) => {
+      await mix();
+      expect(planOf()).toEqual(MIXED);
+      expect(chip()).toBe(false);
+      await regroup();
+      expect(chip()).toBe(true);
+      await undo();
+      expect(planOf()).toEqual(MIXED);
+      expect(chip()).toBe(false);
+    });
+
+    it('groups the pages with the files where they are', async () => {
+      await mix();
+      expect(v().workspace.order?.value).toBe('');
+      await chooseOrder('group');
+      expect(names()).toEqual(['a.pdf', 'b.pdf']);
+      expect(planOf()).toEqual(GROUPED_A_FIRST);
+      expect(v().workspace.order?.value).toBe('added');
+    });
+
+    it('stays away when nothing was mixed', async () => {
+      await chooseOrder('reversed');
+      expect(chip()).toBe(false);
+    });
+
+    it('goes with the Undo window', async () => {
+      await mix();
+      await chooseOrder('group');
+      await advance(UNDO_WINDOW_MS - 10);
+      expect(chip()).toBe(true);
+      await advance(10);
+      expect(chip()).toBe(false);
+    });
+
+    it('goes with the next edit', async () => {
+      await mix();
+      await chooseOrder('group');
+      await edit((plan) => rotateEntry(plan, plan[0].key, 90));
+      expect(chip()).toBe(false);
+    });
   });
 
   describe('renaming the output file name', () => {

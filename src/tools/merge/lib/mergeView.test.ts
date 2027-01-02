@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { englishMergeMessages } from '../messages';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import { MergeFileError } from './merge.js';
-import { draftStatusLabelOf, failedFileOf, lockedStateOf, mergeSignatureOf, outputTitleOf, readyFilesOf, shortageLineOf, sortOptionsOf } from './mergeView.ts';
+import { draftStatusLabelOf, failedFileOf, lockedStateOf, mergeSignatureOf, outputTitleOf, readyFilesOf, shortageLineOf, orderMenuOf } from './mergeView.ts';
 import type { FileEntry } from './mergeModel.ts';
 import type { LockedProbe } from '../state/mergeState.ts';
 
@@ -66,9 +66,39 @@ describe('draftStatusLabelOf', () => {
   });
 });
 
-describe('sortOptionsOf', () => {
-  it('lists the six sort modes in order', () => {
-    expect(sortOptionsOf(englishMergeMessages).map((o) => o.value)).toEqual(['added', 'reversed', 'nameAsc', 'nameDesc', 'dateAsc', 'dateDesc']);
+describe('orderMenuOf', () => {
+  const t = englishMergeMessages;
+  const MODES = ['added', 'reversed', 'nameAsc', 'nameDesc', 'dateAsc', 'dateDesc'];
+
+  it('shows the mode and the six sort modes while the order is the mode\'s own', () => {
+    const menu = orderMenuOf([entry(0), entry(1)], 'nameAsc', { mixed: false, grouped: true }, t);
+    expect(menu.value).toBe('nameAsc');
+    expect(menu.options.map((o) => o.value)).toEqual(MODES);
+    expect(menu.hint).toBeUndefined();
+    expect(menu.placeholder).toBe('Custom order');
+  });
+  it('is a custom order offering to group once pages are mixed', () => {
+    const menu = orderMenuOf([entry(0), entry(1)], 'added', { mixed: true, grouped: false }, t);
+    expect(menu.value).toBe('');
+    expect(menu.options[0]).toEqual({ value: 'group', label: 'Group pages by file', separated: true });
+    expect(menu.options.slice(1).map((o) => o.value)).toEqual(MODES);
+    expect(menu.hint).toBe('Pages are mixed across files');
+  });
+  it('does not call pages mixed while each file\'s pages stand together in another order than the list', () => {
+    const menu = orderMenuOf([entry(0), entry(1)], 'added', { mixed: true, grouped: true }, t);
+    expect(menu.value).toBe('');
+    expect(menu.options[0].value).toBe('group');
+    expect(menu.hint).toBeUndefined();
+  });
+  it('is a custom order with nothing to group once files were moved by hand', () => {
+    const menu = orderMenuOf([entry(1), entry(0)], 'added', { mixed: false, grouped: true }, t);
+    expect(menu.value).toBe('');
+    expect(menu.options.map((o) => o.value)).toEqual(MODES);
+    expect(menu.hint).toBeUndefined();
+  });
+  it('always shows Reversed as itself', () => {
+    expect(orderMenuOf([entry(0), entry(1)], 'reversed', { mixed: false, grouped: true }, t).value).toBe('reversed');
+    expect(orderMenuOf([entry(1), entry(0)], 'reversed', { mixed: false, grouped: true }, t).value).toBe('reversed');
   });
 });
 

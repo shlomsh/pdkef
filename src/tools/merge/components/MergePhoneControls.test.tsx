@@ -3,10 +3,14 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MergePhoneControls from './MergePhoneControls.tsx';
 import { englishMergeMessages } from '../messages.ts';
-import { sortOptionsOf } from '../lib/mergeView.ts';
+import { orderMenuOf } from '../lib/mergeView.ts';
+import { toEntry } from '../lib/mergeModel.ts';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 
 type ControlsProps = Parameters<typeof MergePhoneControls>[0];
+
+const files = ['a.pdf', 'b.pdf'].map((name) => toEntry(new File(['x'], name)));
+const menu = (mixed = false) => orderMenuOf(files, 'added', { mixed, grouped: !mixed }, englishMergeMessages);
 
 describe('MergePhoneControls', () => {
   let container: HTMLElement;
@@ -22,12 +26,8 @@ describe('MergePhoneControls', () => {
   const mount = (props: Partial<ControlsProps> = {}) => {
     act(() => render(
       <MergePhoneControls
-        fileCount={2}
-        rearranged={false}
-        sortMode="added"
-        sortOptions={sortOptionsOf(englishMergeMessages)}
-        onSortChange={() => {}}
-        onResetOrder={() => {}}
+        order={menu()}
+        onOrderChange={() => {}}
         canUndo={false}
         canRedo={false}
         onUndo={() => {}}
@@ -45,7 +45,6 @@ describe('MergePhoneControls', () => {
   // What each control is, in document order.
   const order = (controls: HTMLElement) => Array.from(controls.children).flatMap((el) => {
     if (el.querySelector('[aria-haspopup="listbox"]')) return ['sort'];
-    if (el.hasAttribute('data-rearranged-note')) return ['reset-order'];
     if (el.querySelector('[aria-label="Undo last change"]')) return ['undo', 'redo'];
     if (el.getAttribute('aria-hidden') === 'true') return [];
     return [el.getAttribute('aria-label') ?? el.textContent?.trim()];
@@ -58,12 +57,18 @@ describe('MergePhoneControls', () => {
     expect(order(mount())).toEqual(['sort', 'undo', 'redo', 'Add files', 'Clear all files']);
   });
 
-  it('keeps Sort and adds Reset order once pages were rearranged', () => {
-    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'undo', 'redo', 'Add files', 'Clear all files', 'reset-order']);
+  it('offers no Sort with nothing to order, and keeps Clear all files at the end', () => {
+    expect(order(mount({ order: null }))).toEqual(['undo', 'redo', 'Add files', 'Clear all files']);
   });
 
-  it('offers no Sort or Reset order for a single file, and keeps Clear all files at the end', () => {
-    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['undo', 'redo', 'Add files', 'Clear all files']);
+  it('says "Custom order" once pages are mixed, and offers to group them', () => {
+    const onOrderChange = vi.fn();
+    const controls = mount({ order: menu(true), onOrderChange });
+    const trigger = controls.querySelector('button[aria-haspopup="listbox"]') as HTMLButtonElement;
+    expect(trigger.textContent).toBe('Custom order');
+    act(() => trigger.click());
+    act(() => (document.querySelector('[role="option"][data-value="group"]') as HTMLButtonElement).click());
+    expect(onOrderChange).toHaveBeenCalledWith('group');
   });
 
   it('shows Add files as an icon, named in full, and calls its handler', () => {
@@ -98,11 +103,7 @@ describe('MergePhoneControls', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it('calls Reset order and carries no page-numbers checkbox', () => {
-    const onResetOrder = vi.fn();
-    const controls = mount({ rearranged: true, onResetOrder });
-    act(() => (controls.querySelector('[data-rearranged-note] button') as HTMLButtonElement).click());
-    expect(onResetOrder).toHaveBeenCalledTimes(1);
-    expect(controls.querySelector('input[type="checkbox"]')).toBeNull();
+  it('carries no page-numbers checkbox', () => {
+    expect(mount().querySelector('input[type="checkbox"]')).toBeNull();
   });
 });

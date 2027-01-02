@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  width: max-content;
   max-width: calc(100vw - 32px);
   padding: 4px 4px 4px 16px;
   border: 1px solid var(--color-border-strong);
@@ -16,7 +17,11 @@
   color: var(--color-text);
   box-shadow: var(--shadow-pop);
   font-size: var(--type-ui);
-  white-space: nowrap;
+}
+
+/* On a narrow phone the message takes a second line; the way back never breaks. */
+.chip > span {
+  min-width: 0;
 }
 
 [dir='rtl'] .chip {
@@ -27,6 +32,8 @@
 .undo {
   min-width: 44px;
   min-height: 44px;
+  flex: none;
+  white-space: nowrap;
   padding: 0 14px;
   border: 0;
   border-radius: 999px;

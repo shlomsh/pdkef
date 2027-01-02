@@ -112,16 +112,6 @@ export default function PageGridCell({
         {entry.skipped && <HiddenMark className={styles['hidden-mark']} size={28} />}
       </span>
       <span class={styles.number} data-page-number>{position}</span>
-      {/* Every card reserves the same state line. Previously only a skipped
-          card rendered this flex child, making that card taller; because
-          cards are bottom-aligned, its thumbnail jumped upward. */}
-      <span
-        class={styles['skipped-word']}
-        data-visible={entry.skipped || undefined}
-        aria-hidden={!entry.skipped}
-      >
-        {entry.skipped ? t.skippedBadge.toLowerCase() : '\u00a0'}
-      </span>
       <PageCellActions>
         <PageCellButton
           label={formatMessage(t.rotatePage, { number: position })}

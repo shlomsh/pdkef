@@ -78,7 +78,7 @@ test('the assembled grid: every page, rotate, skip and keyboard reorder land in 
   await page.locator('input[type="file"]').setInputFiles(files);
 
   await expect(cards(page)).toHaveCount(10);
-  await expect(page.locator('[class*="doc-heading-count"]', { hasText: '10 pages' })).toBeVisible();
+  await expect(page.locator('[data-output-count]', { hasText: '10 pages' })).toBeVisible();
 
   // Wait for every thumbnail and the settled fit (MERGE-24): a page shape that
   // arrives late can still refit the desktop grid and move a card from under
@@ -98,6 +98,15 @@ test('the assembled grid: every page, rotate, skip and keyboard reorder land in 
   const card3 = cards(page).nth(2);
   const card2ThumbBefore = await card2.locator('[class*="thumb-box"]').boundingBox();
   const card3ThumbBefore = await card3.locator('[class*="thumb-box"]').boundingBox();
+  // Hiding a page moves and resizes no card, on its own row or any other.
+  const cardBoxes = () => cards(page).evaluateAll((items) => {
+    const grid = items[0].parentElement.getBoundingClientRect();
+    return items.map((item) => {
+      const box = item.getBoundingClientRect();
+      return [box.x - grid.x, box.y - grid.y, box.width, box.height].map(Math.round);
+    });
+  });
+  const boxesBefore = await cardBoxes();
   await card3.hover();
   await card3.getByRole('button', { name: 'Hide page 3 from the merged PDF', exact: true }).click({ force: true });
   await expect(card3).toHaveAttribute('data-skipped', 'true');
@@ -108,10 +117,11 @@ test('the assembled grid: every page, rotate, skip and keyboard reorder land in 
   expect(Math.abs(card2ThumbBefore.y - card3ThumbBefore.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(card2ThumbAfter.y - card3ThumbAfter.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(card3ThumbAfter.y - card3ThumbBefore.y)).toBeLessThanOrEqual(1);
-  await expect(page.locator('[class*="doc-heading-count"]', { hasText: '9 pages' })).toBeVisible();
+  expect(await cardBoxes()).toEqual(boxesBefore);
+  await expect(page.locator('[data-output-count]', { hasText: '9 pages' })).toBeVisible();
   // "1 page skipped" - the count uses the same singular/plural pageCountOne
   // string as everywhere else, not a bare number.
-  await expect(page.locator('[class*="doc-heading-count"]', { hasText: '1 page skipped' })).toBeVisible();
+  await expect(page.locator('[data-skipped-count]', { hasText: '1 page skipped' })).toBeVisible();
 
   // Keyboard: focus card 1 (file0's only page) and move it forward one slot.
   const card1Key = await cards(page).nth(0).getAttribute('data-key');
@@ -195,11 +205,9 @@ test('dropping a file onto the grid inserts its pages there and flags the rearra
   await expect(cards(page).nth(1)).toHaveAttribute('aria-label', /inserted\.pdf/, { timeout: 10_000 });
   await expect(cards(page)).toHaveCount(6);
 
-  // Landing inside a file's run (not at its boundary) rearranges the file
-  // list, which surfaces the note in place of the sort control. The note
-  // exists twice in the DOM (the desktop rail and the phone popover, one of
-  // them CSS-hidden), so this asks for the visible one.
-  await expect(page.getByText('Pages moved across files', { exact: false }).locator('visible=true')).toBeVisible();
+  // Landing inside a file's run (not at its boundary) mixes its pages with
+  // another file's, and the order menu says so.
+  await expect(page.locator('[data-list-head]').getByRole('button', { name: /Custom order\. Pages are mixed across files/ })).toBeVisible();
 });
 
 // A landscape-oriented source page (width > height) rotated 90deg is a final

@@ -21,7 +21,6 @@ export interface PageGridMessages {
   previewTitle: string;
   rotatePage: string;
   skipPage: string;
-  skippedBadge: string;
   /** The heading's whole phrase, so a language with number agreement can inflect it. */
   skippedCountOne: string;
   skippedCountOther: string;
@@ -225,7 +224,7 @@ export interface ShellMessages {
   ratingWordsClose: string;
   /** After "Send just to me"; ratingWordsNowShown is the other one. */
   ratingWordsKeptPrivate: string;
-  /** Redact's review window (src/shell/ReviewWindow.tsx, PDK-303): stars, then words. `Five` is right after the stars, `Again` on a later visit. */
+  /** The review window of Redact and Merge (src/shell/ReviewWindow.tsx, PDK-303): stars, then words. `Five` is right after the stars, `Again` on a later visit. */
   reviewAskSub: string;
   reviewFiveTitle: string;
   reviewFiveQuestion: string;
@@ -452,8 +451,8 @@ export const hebrewShellMessages: ShellMessages = {
   slowOpenFile: 'זה לוקח יותר זמן מהרגיל. הקובץ עדיין נפתח.',
   slowOpenLargeFile: 'זה קובץ גדול, ולכן הפתיחה לוקחת יותר זמן במכשיר הזה. הקובץ עדיין נפתח. סגירת לשוניות אחרות יכולה לעזור.',
   slowOpenNotKept: 'לא הצלחנו לשמור את הקובץ לקראת הרענון. רעננו את הדף ובחרו אותו שוב.',
-  clearLabel: 'ניקוי כל הקבצים',
-  clearShort: 'ניקוי',
+  clearLabel: 'הסרת כל הקבצים',
+  clearShort: 'הסרה',
   clearTitle: 'הסרת כל הקבצים והתחלה מחדש',
   saveReadyTitle: 'הקובץ שלכם מוכן',
   saveReadyBody: 'לחצו על שמירה, ובחרו אם לשמור את {file} בקבצים או לשלוח אותו לאפליקציה אחרת.',
@@ -468,8 +467,8 @@ export const hebrewShellMessages: ShellMessages = {
   replaceUnsaved: 'הפעולה הזו סוגרת את {current}. השינויים כאן לא נשמרים, ולכן הם יאבדו.',
   theCurrentPdf: 'ה-PDF הנוכחי',
   severalFiles: '{count} קבצים',
-  clearDialogTitle: 'לנקות את כל הקבצים?',
-  clearConfirm: 'ניקוי הכול',
+  clearDialogTitle: 'להסיר את כל הקבצים?',
+  clearConfirm: 'הסרת הכול',
   clearBody: 'הרשימה{of} תתרוקן, והסדר שקבעתם יימחק. שום דבר לא נמחק מהמכשיר שלכם.',
   clearOf: ' של {summary}',
   pageCountOne: '1 עמוד',
