@@ -85,12 +85,9 @@ describe('HighlightWorkspace', () => {
     expect(bar).not.toBeNull();
     expect(bar.closest('[data-shell-controls]')).not.toBeNull();
     const names = [...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names).toEqual(['Marker', 'Undo', 'Redo', 'Replace file', 'Print', 'Download']);
-    // READ-29: Full screen is the Paper chip at the end of the file line, not a tile, and the pull cord is gone.
-    const chip = container!.querySelector<HTMLButtonElement>('[data-tool-shell] [data-shell-aside] button[data-fullscreen-toggle]')!;
-    expect(chip.getAttribute('aria-label')).toBe('Read full screen');
-    expect(bar.contains(chip)).toBe(false);
-    expect(container!.querySelector('[data-fullscreen-part="cord"]')).toBeNull();
+    expect(names).toEqual(['Marker', 'Undo', 'Redo', 'Full screen', 'Replace file', 'Print with notes', 'Download']);
+    // Full screen is a tile of the row, and the file line no longer carries it.
+    expect(container!.querySelector('[data-shell-aside] [data-fullscreen-button]')).toBeNull();
     expect(container!.querySelector('[role="toolbar"][aria-label="Full screen"]')).toBeNull();
     act(() => render(null, container!));
     const full = mount({ fullscreen: true, pseudoFullscreen: false });
@@ -99,16 +96,17 @@ describe('HighlightWorkspace', () => {
     expect(hiddenBar.closest('[hidden]')).not.toBeNull();
   });
 
-  it('the Full screen chip turns full screen on, and in full screen it stays mounted but hidden (READ-29)', () => {
+  it('the Full screen tile turns full screen on, and in full screen it stays mounted but hidden (READ-29)', () => {
     const toggle = vi.fn();
     mount({ fullscreen: false, pseudoFullscreen: false }, [], toggle);
-    const chip = container!.querySelector<HTMLButtonElement>('[data-fullscreen-toggle]')!;
-    expect(chip.textContent).toContain('Read full screen');
-    act(() => chip.click());
+    const tile = container!.querySelector<HTMLButtonElement>('[data-editor-toolbar] > [data-fullscreen-button]')!;
+    expect(tile.getAttribute('title')).toBe('Read full screen');
+    expect(tile.textContent).toBe('Full screen');
+    act(() => tile.click());
     expect(toggle).toHaveBeenCalledTimes(1);
     act(() => render(null, container!));
     mount({ fullscreen: true, pseudoFullscreen: false });
-    expect(container!.querySelector('[data-fullscreen-toggle]')!.closest('[hidden]')).not.toBeNull();
+    expect(container!.querySelector('[data-fullscreen-button]')!.closest('[hidden]')).not.toBeNull();
   });
 
   it('the tile row fades back only after full screen has been on (READ-29)', () => {
@@ -120,10 +118,10 @@ describe('HighlightWorkspace', () => {
     expect(site().hasAttribute('data-fullscreen-returned')).toBe(true);
   });
 
-  it('outside full screen the toolbar wears the tile finish (READ-28)', () => {
+  it('outside full screen the toolbar wears the finish Sign and Redact share', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
     const bar = container!.querySelector('[data-editor-toolbar][role="toolbar"]')!;
-    expect(bar.getAttribute('data-finish')).toBe('tile');
+    expect(bar.getAttribute('data-finish')).toBe('strip');
     act(() => render(null, container!));
   });
 
@@ -150,10 +148,9 @@ describe('HighlightWorkspace', () => {
     expect(container!.querySelector('[data-pen-hint]')).toBeNull();
   });
 
-  it('the regular view offers Feedback on the file line, before Full screen as in Redact, that opens the private form; full screen shows none', () => {
+  it('the regular view offers Feedback on the file line, that opens the private form; full screen shows none', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
     const button = container!.querySelector<HTMLButtonElement>('[data-shell-aside] [data-feedback-button]')!;
-    expect(button.parentElement!.nextElementSibling?.hasAttribute('data-fullscreen-toggle')).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('Feedback');
     act(() => button.click());
     expect(document.body.textContent).toContain('tool=highlight-pdf moment=button');
@@ -163,22 +160,21 @@ describe('HighlightWorkspace', () => {
     expect([...container!.querySelectorAll('[data-feedback-button]')].filter((b) => !b.closest('[hidden]'))).toEqual([]);
   });
 
-  it('every control in the row carries its word: six controls leave the room Sign\'s thirteen do not (READ-04)', () => {
+  it('the tools and the file actions carry their words; Undo and Redo are a pair of arrows', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
     const bar = container!.querySelector<HTMLElement>('[data-editor-toolbar]')!;
-    const tile = (name: string) => [...bar.querySelectorAll<HTMLElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name)!;
-    for (const name of ['Marker', 'Undo', 'Redo', 'Replace file', 'Print', 'Download']) {
-      expect(tile(name).hasAttribute('data-icon-only'), name).toBe(false);
-      expect(tile(name).querySelector(`.${toolbarStyles.label}`)?.textContent, name).toBeTruthy();
-    }
-    expect(tile('Print').parentElement).toBe(bar);
+    const tiles = [...bar.querySelectorAll<HTMLElement>('button')];
+    const arrows = tiles.filter((b) => b.hasAttribute('data-icon-only'));
+    expect(arrows.map((b) => b.textContent)).toEqual(['Undo', 'Redo']);
+    expect(arrows[0].nextElementSibling).toBe(arrows[1]);
+    for (const tile of tiles) expect(tile.querySelector(`.${toolbarStyles.label}`)?.textContent).toBeTruthy();
   });
 
   it('a labelled button gets no tooltip that repeats its word; Undo and Redo show their keys; Replace keeps the fuller sentence', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
     const bar = container!.querySelector<HTMLElement>('[data-editor-toolbar]')!;
     const byText = (name: string) => [...bar.querySelectorAll<HTMLElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name)!;
-    for (const name of ['Print', 'Download']) expect(byText(name).hasAttribute('title'), name).toBe(false);
+    for (const name of ['Print with notes', 'Download']) expect(byText(name).hasAttribute('title'), name).toBe(false);
     expect(byText('Replace file').getAttribute('title')).toBe('Replace the current file');
     expect(byText('Undo').getAttribute('title')).toBe('Ctrl+Z');
     expect(byText('Redo').getAttribute('title')).toBe('Ctrl+Shift+Z');
@@ -332,39 +328,39 @@ describe('HighlightWorkspace notes (R28, R29)', () => {
     restore();
   });
 
-  it('prints at once when there is only one way to print: no comment means no menu, in the row or in full screen', () => {
-    const chevrons: (Element | null)[] = [];
+  it('with no comment Print still opens its menu, which says how notes get on the paper, in the row and in full screen', () => {
     for (const fullscreen of [false, true]) {
       vi.mocked(PrintSheets).mockClear();
       const ws = mount({ fullscreen, pseudoFullscreen: false });
-      const trigger = (fullscreen ? ws : container!.querySelector('[data-editor-toolbar]')!).querySelector<HTMLElement>('button[aria-label="Print"]')!;
-      expect(trigger.hasAttribute('aria-haspopup')).toBe(false);
+      const trigger = (fullscreen ? ws : container!.querySelector('[data-editor-toolbar]')!).querySelector<HTMLElement>('button[aria-label="Print with notes"]')!;
       act(() => { trigger.click(); });
+      const items = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')];
+      expect(items.map((i) => i.getAttribute('aria-disabled'))).toEqual(['true', null]);
+      act(() => { items[0].click(); });
+      expect(vi.mocked(PrintSheets)).not.toHaveBeenCalled();
+      act(() => { items[1].click(); });
       expect(printedWith()).toBe('none');
-      chevrons.push(trigger.querySelector(`.${toolbarStyles.chevron}`));
-      expect(container!.querySelector('[role="menu"]')).toBeNull();
       act(() => render(null, container!));
     }
-    expect(chevrons).toEqual([null, null]);
   });
 
   it('opens the print menu 8 px under the capsule in full screen, and under its own tile in the row', () => {
     mount({ fullscreen: false, pseudoFullscreen: false }, [mark, note]);
-    const trigger = container!.querySelector<HTMLElement>('[data-editor-toolbar] button[aria-label="Print"]')!;
+    const trigger = container!.querySelector<HTMLElement>('[data-editor-toolbar] button[aria-label="Print with notes"]')!;
     expect(trigger.getAttribute('aria-haspopup')).toBeTruthy();
     expect(trigger.querySelector(`.${toolbarStyles.chevron}`)).not.toBeNull();
     expect(trigger.parentElement!.classList.contains(toolbarStyles.dropdown)).toBe(true);
     act(() => { trigger.click(); });
     const items = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')];
-    expect(items.map((i) => i.textContent)).toEqual(['Print', 'Print with my notes', 'Print with notes at the end']);
+    expect(items.map((i) => i.querySelector('[data-print-name]')!.textContent)).toEqual(['Notes in the margin', 'Notes at the end', 'Pages only']);
     expect(items.every((i) => i.querySelector('svg'))).toBe(true);
     vi.mocked(PrintSheets).mockClear();
-    act(() => { (items[2] as HTMLElement).click(); });
+    act(() => { (items[1] as HTMLElement).click(); });
     expect(printedWith()).toBe('end');
     act(() => render(null, container!));
     for (const fullscreen of [true]) {
       const ws = mount({ fullscreen, pseudoFullscreen: false }, [mark, note]);
-      const button = ws.querySelector<HTMLElement>('button[aria-label="Print"]')!;
+      const button = ws.querySelector<HTMLElement>('button[aria-label="Print with notes"]')!;
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout, so the button's box is given numbers
       vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ left: 300, right: 340, bottom: 100 } as DOMRect);
       act(() => { button.click(); });

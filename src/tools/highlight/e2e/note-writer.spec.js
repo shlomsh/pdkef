@@ -144,7 +144,7 @@ test.describe('the phone note sheet, writing', () => {
     await expect(pane).toBeVisible();
     // The chip is pressed where it is, as a finger does: Playwright's click would scroll it into view first, and full
     // screen keeps the place it is entered from.
-    await page.locator('[data-fullscreen-toggle]').first().evaluate((button) => button.click());
+    await page.locator('[data-fullscreen-button]').first().evaluate((button) => button.click());
     await expect(page.locator('[data-fullscreen]')).toBeAttached();
     // The page crossfades into its place for a second (QUAL-59): measured before that, it is somewhere it is leaving.
     await page.locator('[data-fullscreen-part="board"]').evaluate((board) => Promise.allSettled(board.getAnimations().map((a) => a.finished)));

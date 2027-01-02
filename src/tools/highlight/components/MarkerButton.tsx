@@ -114,7 +114,7 @@ export default function MarkerButton({ marker, armed = false, onTap, onDisarm, o
       <button
         ref={refs.setReference}
         {...getReferenceProps()}
-        type="button" class={buttonClass ?? styles.button} aria-pressed={!!armed} aria-expanded={mark ? open : undefined} aria-controls={mark && open ? panelId : undefined}
+        type="button" class={buttonClass ? `${buttonClass}${armed ? ` ${toolbarStyles.active}` : ''}` : styles.button} aria-pressed={!!armed} aria-expanded={mark ? open : undefined} aria-controls={mark && open ? panelId : undefined}
         aria-label={t.marker} title={t.marker} data-armed={armed ? '' : undefined}
         onClick={() => {
           // A mark's panel is open: the button releases it. Otherwise a click arms the marker and the next one puts it away.

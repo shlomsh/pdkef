@@ -45,6 +45,8 @@ const canon = (names) => names.map((n) => (/^more/i.test(n) ? 'More' : /^undo/i.
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-groups.pdf', starts: ['More', 'Undo'] },
   { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo', 'Next file'] },
+  // Print opens Highlight's export group, so Share and Download stand in it with no line of their own.
+  { name: 'Highlight', path: '/highlight-pdf/', fixture: 'highlight-groups.pdf', starts: ['Undo'], exportStart: 'Print with notes' },
 ];
 
 async function expectDividersAtEachViewport(page, tool, exportStart) {
@@ -54,7 +56,7 @@ async function expectDividersAtEachViewport(page, tool, exportStart) {
     await test.step(`at ${viewport.width}px`, async () => {
       await page.setViewportSize(viewport);
       await expect.poll(() => page.evaluate(() => window.innerWidth), { message: `resized to ${viewport.width}px` }).toBe(viewport.width);
-      await expect.poll(async () => canon(await dividerNames(page)), { message: `dividers at ${viewport.width}px` }).toEqual([...tool.starts, exportStart]);
+      await expect.poll(async () => canon(await dividerNames(page)), { message: `dividers at ${viewport.width}px` }).toEqual([...tool.starts, tool.exportStart ?? exportStart]);
     });
   }
 }
@@ -65,7 +67,7 @@ for (const tool of tools) {
     await expectDividersAtEachViewport(page, tool, 'Share');
   });
 
-  test(`${tool.name} without Share: the export group starts at Download`, async ({ page }) => {
+  test(`${tool.name} without Share: the export group starts at ${tool.exportStart ?? 'Download'}`, async ({ page }) => {
     await expectDividersAtEachViewport(page, tool, 'Download');
   });
 }
@@ -228,6 +230,7 @@ async function frame(locator) {
 const OUTLINE_TOOLS = [
   { name: 'Sign', path: '/sign/?next=0', start: 'left', end: 'right' },
   { name: 'Redact', path: '/redact', start: 'left', end: 'right' },
+  { name: 'Highlight', path: '/highlight-pdf/', start: 'left', end: 'right' },
   { name: 'Sign right to left', path: '/he/sign/?next=0', start: 'right', end: 'left' },
 ];
 

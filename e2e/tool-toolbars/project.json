@@ -10,6 +10,7 @@
     "site",
     "shell",
     "tool-sign",
-    "tool-redact"
+    "tool-redact",
+    "tool-highlight"
   ]
 }

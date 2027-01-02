@@ -84,6 +84,8 @@ const MAX_DOWNLOAD_SHARE = 0.4;
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-desktop-one-line.pdf', floor: 648 },
   { name: 'Redact', path: '/redact', fixture: 'redact-desktop-one-line.pdf', floor: 920 },
+  // Eight controls: icons from just above the phone width, words from 920px.
+  { name: 'Highlight', path: '/highlight-pdf/', fixture: 'highlight-desktop-one-line.pdf', floor: 481 },
 ];
 
 for (const tool of tools) {

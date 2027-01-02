@@ -112,7 +112,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
   const { requestReplace, messages: shellMessages = shellT } = useToolShell();
   const moreItems = [{ label: shellMessages.replaceLabel, onSelect: requestReplace }];
   const print = useWorkspacePrint({ pdfDocument, elements: marks.state.elements, pageTurns: marks.pageTurns, workspaceRef, printLabel: t.capsule.print });
-  const { withComments, printNow, menu: printMenu } = print;
+  const { menu: printMenu } = print;
   // One menu at a time: it belongs to the row or to the capsule, so changing view puts it away.
   const toggleView = () => { print.setOpen(false); onToggleFullscreen(); };
   const touch = useMarkerArming();
@@ -137,7 +137,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
         been on, the row fades back in as it shows again (READ-29); on the tool's first showing it does not. */}
     <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-fullscreen-site data-fullscreen-returned={fullscreenSeen || undefined}>
       <TileRow
-        marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }} withComments={withComments}
+        marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }}
         onPrintOpenChange={print.setOpen} onToggleView={toggleView} onDownload={onDownload} downloadFailed={downloadFailed} downloadFailure={downloadFailure} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
       />
       <StillOpenNote line={stillOpenLine} />
@@ -154,7 +154,7 @@ export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, 
             zoomSlot={menu}
             markerSlot={(onOpenChange) => <MarkerButton marker={marks.marker} armed={touch.armed} onTap={touch.arm} onDisarm={touch.disarm} mark={mark} onOpenChange={onOpenChange} />}
             onUndo={undo} onRedo={redo} canUndo={marks.canUndo} canRedo={marks.canRedo}
-            onPrint={withComments ? print.openUnderButton : printNow}
+            onPrint={print.openUnderButton}
             onDownload={onDownload} moreItems={moreItems} onExit={toggleView}
             scrollEvents={scrollEvents} pagePressEvents={pagePressEvents} labels={t.capsule}
           />

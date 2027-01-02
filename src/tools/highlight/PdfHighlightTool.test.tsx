@@ -47,7 +47,7 @@ async function openPdf(name: string): Promise<void> {
   act(() => render(<PdfHighlightTool />, container!));
   const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
   await act(async () => { setInputFiles(input, [file]); });
-  await waitUntil(() => expect(container!.querySelector('[data-fullscreen-toggle]')).not.toBeNull(), { timeout: 4000 });
+  await waitUntil(() => expect(container!.querySelector('[data-fullscreen-button]')).not.toBeNull(), { timeout: 4000 });
 }
 
 describe('PdfHighlightTool', () => {

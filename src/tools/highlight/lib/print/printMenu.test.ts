@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import { hasComments, printMenuItems } from './printMenu.ts';
 
-const labels = { printPlain: 'Print', printWithNotes: 'Print with my notes', printNotesAtEnd: 'Print with notes at the end' };
+const labels = {
+  noComments: 'Comment first.',
+  beside: { name: 'In the margin', detail: 'Beside' },
+  end: { name: 'At the end', detail: 'After' },
+  plain: { name: 'Pages only', detail: 'Alone' },
+};
 
 const highlight = { id: 'h1', type: 'highlight', pageIndex: 0, left: 10, top: 10, width: 20, height: 5, bands: [], color: '#FFF34D' } as unknown as EditorElement;
 const comment = { id: 'c1', type: 'comment', pageIndex: 0, left: 10, top: 10, width: 5, height: 5, comment: 'Look again', anchor: { kind: 'element', elementId: 'h1' } } as unknown as EditorElement;
@@ -19,15 +24,18 @@ describe('hasComments', () => {
 });
 
 describe('printMenuItems', () => {
-  it('offers Print alone when there are no comments', () => {
-    expect(printMenuItems(false, labels)).toEqual([{ id: 'plain', label: 'Print', notes: 'none' }]);
+  it('leads with the notes, which is what a downloaded file does not print', () => {
+    expect(printMenuItems(true, labels)).toEqual([
+      { notes: 'beside', name: 'In the margin', detail: 'Beside', ready: true },
+      { notes: 'end', name: 'At the end', detail: 'After', ready: true },
+      { notes: 'none', name: 'Pages only', detail: 'Alone', ready: true },
+    ]);
   });
 
-  it('adds the two ways to print the notes when the document has a comment', () => {
-    expect(printMenuItems(true, labels)).toEqual([
-      { id: 'plain', label: 'Print', notes: 'none' },
-      { id: 'beside', label: 'Print with my notes', notes: 'beside' },
-      { id: 'end', label: 'Print with notes at the end', notes: 'end' },
+  it('with no comment the margin layout stays, not ready, and says what it needs', () => {
+    expect(printMenuItems(false, labels)).toEqual([
+      { notes: 'beside', name: 'In the margin', detail: 'Comment first.', ready: false },
+      { notes: 'none', name: 'Pages only', detail: 'Alone', ready: true },
     ]);
   });
 });

@@ -25,16 +25,29 @@
    keyboard leaves too little room to share. The column glides the passage up into it (glideToPassage). */
 .site:has(~ .workspace [data-note-writer][open]) > *, .workspace:has([data-note-writer][open]) > .floating, :global(body:has([data-note-writer][open]) [data-app-bar]) { opacity: 0; }
 
-/* READ-04: the tool row is six controls in one row (Full screen is the chip at the end of the file line, READ-29). Sign's phone label size reads --controls-per-row, which falls back to 4 below nine children. The doubled class with the attribute outranks the :has() count rules. */
+/* Full screen is how a paper is read, so it is the one filled control at rest: Paper, the page's own warm surface, apart
+   from teal (armed) and the outline (Download). Clay corners: a graphic at 3.5:1 on paper, never text. The repeated class
+   outranks the strip's ghost and its hover, whatever order the sheets load in. */
+.toolRow.toolRow.toolRow[data-editor-toolbar] > [data-fullscreen-button] { background: var(--color-paper); border-color: var(--color-paper-edge); }
+.toolRow.toolRow.toolRow[data-editor-toolbar] > [data-fullscreen-button]:hover:not(:disabled) { background: var(--color-paper); border-color: var(--color-clay); }
+.toolRow > [data-fullscreen-button] svg { color: var(--color-clay); }
+/* Sign's phone label size reads --controls-per-row, which falls back to 4 below nine children. On a phone the row is six
+   controls, or seven where the browser has Share; Print is a child but not shown there. The doubled class with the
+   attribute outranks the :has() count rules. */
 .toolRow.toolRow[data-editor-toolbar] { --controls-per-row: 6; }
-/* Share is a seventh tile where the browser has it, and Download keeps its place beside it. */
-.toolRow.toolRow[data-editor-toolbar]:has(> :nth-child(7)) { --controls-per-row: 7; }
+.toolRow.toolRow[data-editor-toolbar]:has(> :nth-child(8 of :not([data-drive-arrow]))) { --controls-per-row: 7; }
+/* A phone's row has no room for Print: full screen's bar keeps it, and Full screen takes its place. */
+@media (max-width: 480px) { .toolRow.toolRow > [data-print] { display: none; } }
 /* Six controls share one phone row; Sign's formula gives too small a label; 8px fits Download down to 375px.
    The tiles drop their side padding, since Safari sets the label wider than Chromium. A menu's items and the mark panel,
    which sits inside the row on touch, keep their own sizes. */
 @media (max-width: 480px) {
   .toolRow.toolRow[data-editor-toolbar] button:not([role="menuitem"], [data-marker-row] *) { font-size: 0.5rem; padding-inline: 0; }
+  /* The icons keep one line across the row when "Full screen" breaks in two under its own. */
+  .toolRow.toolRow[data-editor-toolbar] > button, .toolRow.toolRow[data-editor-toolbar] > [data-marker-button] > button { justify-content: flex-start; gap: 2px; padding-block: .6rem .4rem; }
 }
+/* Print stands with Replace and Share, a step under the tools. */
+@media (min-width: 920px) { .toolRow.toolRow[data-editor-toolbar] > [data-print] > button { min-height: 40px; height: 40px; } }
 /* Feedback stands down on a phone, whose file line has no room for it: the pen hint would lose its words. */
 .feedback { display: contents; }
 @media (max-width: 480px) { .feedback { display: none; } }

@@ -96,4 +96,3 @@
 .wrap[data-tile] .dot,
 .wrap[data-tile] .glyph,
 .wrap[data-tile] .hatch { bottom: 1px; }
-.wrap[data-tile] > button[data-armed] { background: var(--color-primary); color: var(--color-surface); border-color: var(--color-primary); }

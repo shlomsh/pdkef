@@ -17,7 +17,8 @@ paths:
   - "e2e/tool-toolbars/**"
   - "src/tools/sign/e2e/*toolbar*"
   - "src/tools/redact/e2e/*toolbar*"
-  - "src/tools/highlight/e2e/tool-row-phone.spec.js"
+  - "src/tools/highlight/components/TileRow.tsx"
+  - "src/tools/highlight/e2e/tool-row-*.spec.js"
 ---
 
 # Sign/Redact main toolbar layout
@@ -68,8 +69,9 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   are inert now; keep them as the ladder for a toolbar that grows. Guard:
   `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
   control.
-  Highlight's row is one line at every width: Marker, Undo, Redo, Replace, Print, Share where the browser has it,
-  Download. Guard: `src/tools/highlight/e2e/tool-row-phone.spec.js`. Feedback on Redact and Highlight is
+  Highlight's row is one line at every width: Marker, Undo, Redo, Full screen, Replace, Print, Share where the
+  browser has it, Download. At 480px and below Print stands down (full screen's menu keeps it). Guards:
+  `src/tools/highlight/e2e/tool-row-phone.spec.js` and `tool-row-desktop.spec.js`. Feedback on Redact and Highlight is
   `FeedbackButton` in the file line's `aside`, the bug alone, because the rows are full; Highlight's goes at 480px and
   below, where the pen hint needs the room.
 - **On a phone (480px and down) both toolbars show a word under every control**, Undo and Redo
@@ -79,14 +81,11 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   because its tripled `.bar` rule would otherwise outrank the shared size.
 - Redact's controls stay two rows on a phone (the card-height guard, `toolbar-phone-row.spec.js`), so at 390px a control is 44.9px wide; Redact's phone label size is `min(0.66rem, (control width - 8px) / 5.2)` (RedactToolbar.module.css, RED-61, Shlomi's call 2026-10-08), 7.1px at 390px, guarded by `redact-toolbar-labels-fit.spec.js`. A four-per-row step was tried and broke the card guard, and its `:nth-child(11 of ...)` selector also caught Sign's eleven or twelve.
 - **Redact keeps the file's details unless the person changes them (RED-59).** The engine's `applyDetailEdits` (`src/tools/redact/lib/documentTraces.js`) takes per-id edits (`title`, `author`, `made`, `attachment:<page>:<name>`, `scripts`, `hidden`...), always drops `/Thumb`, XMP thumbnails and `/PieceInfo` (each can show what a mark covers), and on the flattened path never copies a value that reaches a page (`reachesPage`); the footer line and Review sheet live in `src/tools/redact/components/details/`. Copy that says a download "leaves out" details is wrong; `docs/redact-content-removal.md` has the per-id table.
-- Two anchors, desktop and iPhone, one step between (SIGN-29, 2026-09-18). Highlight: from
-  1300px the row is one line with labels, set 4px apart; the toolbar box plateaus at 1172px of content
-  (a 1280px window), so a classic scrollbar at 1300px no longer eats into it. Below 1300px every
-  control is icon-only on one line, until the row's 44px targets stop fitting, and from there down the
-  phone grid above. Measured 2026-09-20 in headless Chromium on Linux (the wide DejaVu face CI lands
-  on), the old twelve-control Sign row was 1139.7px against the 1172px box; keep the gap at 4px while a
-  margin is that thin. No label may ever truncate: `flex-shrink: 0`, and if the labelled row ever
-  outgrows the box it wraps whole, which `e2e/tool-toolbars/toolbar-desktop-one-line.spec.js` catches.
+- Two anchors, desktop and iPhone, one step between (SIGN-29, 2026-09-18). Highlight's row is
+  short, so `data-labels="beside"` keeps its words from 920px up; Replace and Share go to icons below 910px of toolbar.
+  A toolbar with no `data-labels` shows them from 1300px, 4px apart (the box plateaus at 1172px of content).
+  No label may ever truncate: `flex-shrink: 0`, and a labelled row that outgrows the box wraps whole, which
+  `e2e/tool-toolbars/toolbar-desktop-one-line.spec.js` catches.
   **Sign's labels follow the toolbar's own width instead**: one container tier,
   `@container toolbar (min-width: 1160px)` inside `@media (min-width: 920px)` (the finish block in
   `SignToolbar.module.css`, scoped by `data-finish="strip"`). Measured on macOS Chromium 2026-11-12 the
@@ -112,10 +111,11 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   labelled), then export at the far edge (Share, Download). Groups are divided by a `::before` on the
   group's first control (`data-group-start`: More's root, Undo), never a toolbar child. Redact's
   groups: Blur, Blackout, Whiteout, Delete | Find, Peek (they look, they mark nothing) | Undo, Redo |
-  Replace, Clear ... Full screen | Share, Download.
-- **The row is quiet**: tools, Replace and Share are ghost controls (Sign, Redact; Highlight, a reading
-  tool, keeps its framed tiles under `data-finish="tile"` and takes only the strip's soft hover and
-  outlined Download, READ-28), and Download is the one outlined control, joined in one outline with the
+  Replace, Clear ... Full screen | Share, Download. Highlight's: Marker | Undo, Redo ... Full screen, Replace |
+  Print, Share, Download.
+- **The row is quiet**: tools, Replace and Share are ghost controls in all three tools (Highlight's own
+  framed tiles went 2027-01-02: build on the strip, never a finish per tool). Highlight's Full screen is the one
+  filled control at rest, in paper, since reading is that tool's job; and Download is the one outlined control, joined in one outline with the
   Drive arrow when Drive is connected. Its 1.5px frame is a 1px border plus a 0.5px inset ring, each
   half of the Download/arrow pair ringing only its outer sides: Chromium floors a border's width to whole
   CSS pixels (SIGN-51, READ-28; guard `e2e/tool-toolbars/toolbar-finish-groups.spec.js`). Teal fill on a toolbar button means one thing, an armed tool:
