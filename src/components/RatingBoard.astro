@@ -27,7 +27,6 @@ const sprite = flagSpriteFor(notesOnBoards(allNotes));
 <section class:list={['board', { card, 'card-reveal': card }]} aria-labelledby="rating-board-heading">
   <div class="panel">
     <h2 id="rating-board-heading" class="type-section">{messages.notesHeading}</h2>
-    <p class="intro">{messages.notesIntro}</p>
     {rating && (
       <div data-rating>
         <div class="row">
@@ -50,8 +49,7 @@ const sprite = flagSpriteFor(notesOnBoards(allNotes));
     padding-block: clamp(4rem, 8vw, 6.5rem);
   }
   .panel { max-width: 34rem; margin-inline: auto; text-align: center; }
-  .panel h2 { scroll-margin-top: 7rem; margin: 0 0 1rem; color: var(--color-text); text-wrap: balance; }
-  .intro { margin: 0 0 2rem; color: var(--color-muted); }
+  .panel h2 { scroll-margin-top: 7rem; margin: 0 0 1.5rem; color: var(--color-text); text-wrap: balance; }
   .panel .row { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
   .panel .average { font-size: 2.5rem; font-weight: 700; line-height: 1; color: var(--color-text); }
   .panel .stars { width: 10.5rem; height: 2.1rem; }

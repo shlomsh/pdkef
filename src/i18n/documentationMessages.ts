@@ -78,7 +78,6 @@ export interface DocumentationShellMessages {
   /** SEO-46/58: the visible line for PDkef's one rating, on the home and tool pages. `{average}` and `{count}` are filled with the same numbers the JSON-LD carries; the numbers are never translated. */
   /** SEO-57: the pinned notes section. `notesBy` takes `{tool}` and `{place}`. */
   notesHeading: string;
-  notesIntro: string;
   notesBy: string;
   /** The fold on a long note: opens it, closes it. */
   notesMore: string;
@@ -161,8 +160,7 @@ const englishMessages = {
   inEnglish: 'in English',
   lastUpdated: 'Last updated',
   airplaneModeNotice: 'Turn on airplane mode and give it a try. It still works.',
-  notesHeading: 'Free PDF tools, rated by the people who use them',
-  notesIntro: 'After a download I ask how it went. This is what people said.',
+  notesHeading: 'What our users think',
   notesBy: '{tool} {place}',
   notesMore: 'Read more',
   notesLess: 'Show less',
@@ -221,8 +219,7 @@ const hebrewMessages = {
   lastUpdated: 'עודכן לאחרונה',
   airplaneModeNotice: 'הפעילו מצב טיסה ונסו. זה עדיין עובד.',
   heroPhoneLine: 'חינם, ללא הרשמה, ישר בדפדפן.',
-  notesHeading: 'כלי PDF חינמיים, בדירוג של מי שמשתמש בהם',
-  notesIntro: 'אחרי הורדה אני שואל איך היה. זה מה שאנשים ענו.',
+  notesHeading: 'מה משתמשים חושבים עלינו',
   notesBy: '{tool} {place}',
   notesMore: 'להמשך',
   notesLess: 'פחות',
@@ -283,8 +280,7 @@ const indonesianMessages = {
   lastUpdated: 'Terakhir diperbarui',
   airplaneModeNotice: 'Aktifkan mode pesawat dan coba sendiri. Tetap berfungsi.',
   heroPhoneLine: 'Gratis, privat, langsung di browser Anda.',
-  notesHeading: 'Alat PDF gratis, dinilai oleh orang yang memakainya',
-  notesIntro: 'Setelah mengunduh, saya bertanya bagaimana hasilnya. Inilah kata mereka.',
+  notesHeading: 'Apa kata pengguna kami',
   notesBy: '{tool} {place}',
   notesMore: 'Baca selengkapnya',
   notesLess: 'Tampilkan lebih sedikit',
