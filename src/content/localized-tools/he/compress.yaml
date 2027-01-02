@@ -27,7 +27,7 @@ reviewNotes: >-
 # 12-08 (PDK-128), the same as /he/merge/ and before Google showed that tail: it becomes אין גרסה בתשלום; the description says מוצר ישראלי and ends בלי הרשמה ובלי אותיות קטנות (Shlomi). The דחיסת/הקטנת clause leaves the description to keep it under Google's ~160 characters; הקטנת is in the title.
 # 12-22 (PDK-128): tail becomes כחול-לבן ובלי הרשמה, the same as /he/merge/, Shlomi's pick; the lead stays word for word.
 # 2027-01-02: demand read (Israel: Trends 12 months, autocomplete). None of 49 Hebrew PDF suggestions has a size, and דחיסת had left the page. h1, h1Name, subhead,
-# seoDescription and aboutLead drop the 100KB lead and carry כיווץ, הקטנת and דחיסת; 100KB stays in the steps and FAQ. seoTitle untouched (its CTR read is 2027-01-19). AI draft, awaiting Shlomi.
+# seoDescription and aboutLead drop the 100KB lead and carry כיווץ, הקטנת and דחיסת; 100KB stays in the steps and FAQ. seoTitle untouched (its CTR read is 2027-01-19). Published on Shlomi's go.
 sourceHash: 'fnv1a64:66aae5f84d0a1a8e'
 seoTitle: 'כיווץ והקטנת קובץ PDF בחינם, כחול-לבן ובלי הרשמה | PDkef'
 seoDescription: >-
