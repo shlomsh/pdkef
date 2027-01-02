@@ -428,7 +428,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
 
     for (const { route, addName, clearName } of [
       { route: '/merge/', addName: 'Add files', clearName: 'Clear all files' },
-      { route: '/he/merge/', addName: 'הוספת קבצים', clearName: 'ניקוי כל הקבצים' },
+      { route: '/he/merge/', addName: 'הוספת קבצים', clearName: 'הסרת כל הקבצים' },
     ]) {
       test(`visible mobile file controls fit in ${route} and leave the desktop controls in place`, async ({ page }) => {
         // The narrowest phone first: the sort menu is opened and used here.

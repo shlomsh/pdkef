@@ -306,7 +306,7 @@ export const hebrewMergeMessages: MergeMessages = {
   pagesRearranged: 'העמודים סודרו מחדש בין הקבצים, אז הקבצים כבר לא זזים כיחידה אחת.',
   resetOrder: 'איפוס הסדר',
   addShort: 'הוספה',
-  clearShort: 'ניקוי',
+  clearShort: 'הסרה',
   stripHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על חץ שמאלה או ימינה כדי להזיז אותו, R כדי לסובב, Delete כדי לדלג עליו.',
   touchDragHint: 'לחצו והחזיקו קובץ או עמוד, ואז גררו כדי לשנות את הסדר.',
   pageItemLabel: 'עמוד {number} מתוך {total}, מתוך {file}{state}',
