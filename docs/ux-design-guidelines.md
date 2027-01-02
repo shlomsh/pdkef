@@ -148,6 +148,11 @@ Reversible actions get an Undo chip for five seconds ("Moved page 3 · Undo", "R
 never a dialog. Only destructive, non-recoverable actions confirm (Clear all, replacing a saved
 draft). Every keyboard action announces through a live region.
 
+Undo and Redo follow the reading direction. Undo comes first, Redo after it. On a right-to-left page
+Undo is the right-hand button with its arrow curving right, and Redo is to its left with its arrow
+curving left, the mirror of the English pair. In Hebrew the word "ביטול" alone reads as Cancel, so the
+buttons are arrows and the words, where shown, name the action ("ביטול הפעולה האחרונה"). (Shlomi, 2027-01-02)
+
 ## 7. Labels, not hints
 
 Files are identified by a small tag (colour dot plus name) above the first page of their run, and by a
