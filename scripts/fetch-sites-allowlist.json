@@ -6,7 +6,7 @@
   },
   {
     "file": "src/components/tool-page/RedactStory.astro",
-    "includes": "await fetch(picture.dataset.clip!)",
+    "includes": "await fetch(clip.dataset.clip!)",
     "reason": "GET of the site's own short clip, so it plays from memory once the visitor goes offline. No request body; nothing leaves the device."
   },
   {

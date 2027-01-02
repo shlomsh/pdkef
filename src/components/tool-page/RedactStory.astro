@@ -116,8 +116,9 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
               <span class="rs-stitch" aria-hidden="true"></span>
               <span class="rs-cloth" aria-hidden="true"><img src={logo.src} alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
               <div class="rs-screen" data-tool-video>
-                <div class="rs-picture" data-clip={video.clip}>
+                <div class="rs-picture">
                   <img class="rs-poster" src={video.poster} alt="" width="1280" height="720" loading="lazy" decoding="async" />
+                  <template><video class="rs-clip" data-clip={video.clip} muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" aria-hidden="true"></video></template>
                   <span class="rs-disc" aria-hidden="true"><span><i></i><svg viewBox="0 0 24 24"><path d={play} /></svg></span></span>
                 </div>
                 <div class="rs-below" aria-hidden="true">
@@ -241,10 +242,11 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');
     const watch = find<HTMLButtonElement>('.rs-watch');
-    // Made here and put on the page only once someone has scrolled: Google renders a very tall window without
-    // scrolling, and reports any video it finds there as one that is not on a watch page.
-    const clip = Object.assign(document.createElement('video'), { className: 'rs-clip', muted: true, loop: true, playsInline: true, disablePictureInPicture: true, preload: 'none', tabIndex: -1, ariaHidden: 'true' });
-    clip.setAttribute('playsinline', '');
+    // Kept in a template until someone scrolls: Google renders a very tall window without scrolling, and reports
+    // any video it finds there as one that is not on a watch page.
+    const slot = find<HTMLTemplateElement>('template');
+    const clip = document.importNode(slot.content, true).firstElementChild as HTMLVideoElement;
+    clip.muted = true;
     const progress = find<HTMLElement>('.rs-bar i');
     const from = Number(watch.dataset.from);
     const to = Number(watch.dataset.to);
@@ -313,11 +315,11 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
     const load = async () => {
       asked = true;
       try {
-        const response = await fetch(picture.dataset.clip!);
+        const response = await fetch(clip.dataset.clip!);
         if (!response.ok) return;
         const file = await response.blob();
         if (story.hasAttribute('data-watching')) return;
-        find('.rs-disc').before(clip);
+        slot.before(clip);
         clip.src = URL.createObjectURL(file);
         clip.preload = 'auto';
         run();
