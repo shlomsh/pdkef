@@ -96,6 +96,9 @@
   width: calc(70 * var(--u));
   height: calc(14 * var(--u));
   overflow: hidden;
+  /* In RTL the mirrored box already puts the line's start on the right; an inherited rtl would pin the
+     line to its end instead, so the last letters would show first. */
+  direction: ltr;
 }
 
 .typed {
