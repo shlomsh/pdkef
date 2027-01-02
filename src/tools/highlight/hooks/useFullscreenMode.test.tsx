@@ -60,7 +60,7 @@ describe('useFullscreenMode', () => {
     act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
     expect(api.fullscreen).toBe(false);
   });
-  it('after a keyboard way out, focus that fell to the page goes back to the Full screen chip (READ-29)', () => {
+  it('after a keyboard way out, focus that fell to the page goes back to the Full screen button (READ-29)', () => {
     const root = document.createElement('div');
     const chip = document.createElement('button');
     chip.setAttribute('data-fullscreen-button', '');

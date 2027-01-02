@@ -83,7 +83,6 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
 - **Redact keeps the file's details unless the person changes them (RED-59).** The engine's `applyDetailEdits` (`src/tools/redact/lib/documentTraces.js`) takes per-id edits (`title`, `author`, `made`, `attachment:<page>:<name>`, `scripts`, `hidden`...), always drops `/Thumb`, XMP thumbnails and `/PieceInfo` (each can show what a mark covers), and on the flattened path never copies a value that reaches a page (`reachesPage`); the footer line and Review sheet live in `src/tools/redact/components/details/`. Copy that says a download "leaves out" details is wrong; `docs/redact-content-removal.md` has the per-id table.
 - Two anchors, desktop and iPhone, one step between (SIGN-29, 2026-09-18). Highlight's row is
   short, so `data-labels="beside"` keeps its words from 920px up; Replace and Share go to icons below 910px of toolbar.
-  A toolbar with no `data-labels` shows them from 1300px, 4px apart (the box plateaus at 1172px of content).
   No label may ever truncate: `flex-shrink: 0`, and a labelled row that outgrows the box wraps whole, which
   `e2e/tool-toolbars/toolbar-desktop-one-line.spec.js` catches.
   **Sign's labels follow the toolbar's own width instead**: one container tier,

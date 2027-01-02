@@ -6,7 +6,7 @@
 .rowMenu.rowMenu { width: max-content; max-width: calc(100vw - 32px); border-radius: 12px; padding: .25rem; }
 /* Doubled: these go over the shared menu's own classes, whichever sheet the bundler puts last. */
 .list.list { max-height: none; }
-.item.item { min-height: 2.75rem; align-items: flex-start; gap: .6rem; padding-block: .5rem; line-height: 1.35; }
+.item.item.item { min-height: 2.75rem; align-items: flex-start; gap: .6rem; padding-block: .5rem; line-height: 1.35; }
 .item.item > svg { flex: none; margin-block-start: .15rem; color: var(--color-primary); }
 /* A layout that still needs a comment: it reads as a tip, not as a choice. */
 .item.item[aria-disabled='true'] { cursor: default; color: var(--color-muted); }

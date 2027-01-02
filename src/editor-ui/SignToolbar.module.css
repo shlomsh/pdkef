@@ -128,8 +128,8 @@
 .label-swap-word { grid-area: 1 / 1; }
 .label-swap-word[data-inactive] { visibility: hidden; }
 /* The More button's menu chevron (Sign), a sibling of the label rather than inside it, so
-   it stays visible where the label is hidden (the 1299px block, Redact and
-   Highlight; Sign's finish block below sets its own). */
+   it stays visible where the label is hidden (the 1299px block; the finish block
+   below sets its own). */
 .chevron { flex-shrink: 0; margin-inline-start: -2px; }
 .help { margin: 0; color: var(--color-muted); font-size: var(--type-ui); display: flex; align-items: center; }
 /* The idle tip and every tool's armed row (icon+sentence+pill+hint) are all
@@ -672,10 +672,10 @@
 /* Two anchors, desktop and iPhone, and one honest step between (Shlomi, 2026-09-18,
    after two rounds of drifting label thresholds).
 
-   Which toolbar this serves: Redact and Highlight, which keep the 1300px
-   viewport step below. Sign overrides it with its own finish block near the
-   end of this file (`data-finish="strip"`, labels at a 1160px toolbar width,
-   inside 920px and up); the 2026 measurements below were taken on Sign's
+   Which toolbar this serves: one with no finish, and every toolbar between 481px
+   and 919px. From 920px up the finish block near the end of this file
+   (`data-finish="strip"`) decides, for Sign at a 1160px toolbar width and for
+   Redact and Highlight through `data-labels`; the 2026 measurements below were taken on Sign's
    earlier twelve-to-thirteen-control row and stay as the record of why the
    gap is 4px and nothing shrinks.
 
@@ -747,9 +747,7 @@
    full 1172px even with a scrollbar (the `main` cap is reached at a 1280px
    window), so a wide font still has room to spare. The gap went 6px -> 4px on
    2026-09-20 to pay for Redo and History, and it stays at 4px now that History
-   has gone: Redact's and Highlight's gaps stay at 4px for the same margin
-   reason (see the block above for the measurements); Sign's own labelled row
-   is the finish block's, not this one's. */
+   has gone. The strip's own gap is the finish block's, not this one's. */
 @media (min-width: 1300px) {
   .toolbar { --toolbar-gap: .25rem; --btn-padding: .6rem .5rem; }
 }

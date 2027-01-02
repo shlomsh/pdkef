@@ -175,3 +175,61 @@ describe('PrintDropdown hover', () => {
     expect(menu()).toBeNull();
   });
 });
+
+describe('PrintDropdown from the keyboard', () => {
+  const press = (key: string) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+  const rowItems = () => [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+  const trigger = () => container!.querySelector('button')!;
+  /** A key press on a button reaches it as a click with no detail; a pointer's click counts its presses. */
+  function open(detail: number) {
+    setScreen({ pointer: 'fine' });
+    const onChoose = vi.fn();
+    const Row = () => {
+      const [isOpen, setOpen] = useState(false);
+      return <PrintDropdown open={isOpen} onOpenChange={setOpen} withComments onChoose={onChoose} />;
+    };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => render(<Row />, container!));
+    trigger().focus();
+    act(() => { trigger().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })); });
+    return onChoose;
+  }
+
+  it('opens on its first choice, and the arrows walk them', () => {
+    open(0);
+    expect(document.activeElement).toBe(rowItems()[0]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(rowItems()[1]);
+    press('ArrowUp');
+    press('ArrowUp');
+    expect(document.activeElement).toBe(rowItems()[2]);
+  });
+
+  it('Escape closes it and hands focus back to the button', () => {
+    open(0);
+    press('Escape');
+    expect(rowItems()).toEqual([]);
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('Tab closes it from the button, so the browser goes on to the next control and not to the end of the page', () => {
+    open(0);
+    press('Tab');
+    expect(rowItems()).toEqual([]);
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('a choice hands focus back to the button too', () => {
+    const onChoose = open(0);
+    act(() => { rowItems()[1].click(); });
+    expect(onChoose).toHaveBeenCalledWith('end');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('a pointer click leaves focus where it was', () => {
+    open(1);
+    expect(rowItems()).toHaveLength(3);
+    expect(document.activeElement).toBe(trigger());
+  });
+});

@@ -3,6 +3,7 @@ import Popover from '#shell/Popover.tsx';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import { menuLeft } from '../lib/print/menuPlacement.ts';
 import { printMenuItems, type PrintNotes } from '../lib/print/printMenu.ts';
+import { useMenuKeys, walkItems } from '../hooks/useMenuKeys.ts';
 import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import { PrintIcon } from './capsule/ReadingCapsule.tsx';
 import controls from '#editor-ui/EditorControls.module.css';
@@ -20,7 +21,7 @@ const ITEM_ICONS: Record<PrintNotes, preact.JSX.Element> = {
 function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
   const t = useHighlightMessages();
   return (
-    <div className={`${controls['dropdown-list']} ${controls.clean} ${styles.list}`}>
+    <div className={`${controls['dropdown-list']} ${controls.clean} ${styles.list}`} onKeyDown={walkItems}>
       {printMenuItems(withComments, t.print).map((item) => (
         <button
           key={item.notes} type="button" role="menuitem" class={`${controls['menu-item']} ${styles.item}`}
@@ -56,20 +57,23 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
   // Popover reports a trigger click and an outside press alike as onOpenChange(false). The trigger's capture-phase click
   // handler runs before Popover's toggle, so it marks the click and the toggle's close is dropped on a fine pointer.
   const triggerClick = useRef(false);
+  const { rootRef, menuRef, noteClick, giveBackFocus } = useMenuKeys(open);
+  const close = () => { giveBackFocus(); onOpenChange(false); };
   const popoverOpenChange = (next: boolean) => {
     if (!next && triggerClick.current && !coarse && open) return;
-    onOpenChange(next);
+    if (next) onOpenChange(true);
+    else close();
   };
-  const markTriggerClick = (e: MouseEvent) => { if (e.detail > 0) triggerClick.current = true; setTimeout(() => { triggerClick.current = false; }, 0); };
+  const markTriggerClick = (e: MouseEvent) => { noteClick(e); if (e.detail > 0) triggerClick.current = true; setTimeout(() => { triggerClick.current = false; }, 0); };
   const label = (
     <>
       <PrintIcon />
       <span className={toolbarStyles.label}>{t.capsule.print}</span>
     </>
   );
-  const choose = (notes: PrintNotes) => { onOpenChange(false); onChoose(notes); };
+  const choose = (notes: PrintNotes) => { close(); onChoose(notes); };
   return (
-    <div className={toolbarStyles.dropdown} data-group-start data-print onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
+    <div ref={rootRef} className={toolbarStyles.dropdown} data-group-start data-print onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
       <Popover
         open={open}
         onOpenChange={popoverOpenChange}
@@ -83,7 +87,7 @@ export function PrintDropdown({ open, onOpenChange, withComments, onChoose }: {
           </button>
         }
         content={
-          <div className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
+          <div ref={menuRef} className={`${controls.popover} ${styles.rowMenu}`} role="menu" aria-label={t.capsule.print} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Tab') close(); }} onMouseEnter={coarse ? undefined : hoverOpen} onMouseLeave={coarse ? undefined : scheduleClose}>
             <PrintMenuList withComments={withComments} onChoose={choose} />
           </div>
         }
@@ -132,17 +136,9 @@ export default function PrintMenu({ open, withComments, onChoose, onClose, ancho
   }, [open]);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    const buttons = [...(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (!step || buttons.length === 0) return;
-    e.preventDefault();
-    buttons[(buttons.indexOf(e.target as HTMLElement) + step + buttons.length) % buttons.length].focus();
+    if (!open || e.key !== 'Escape') return;
+    e.stopPropagation();
+    onClose();
   };
 
   return (

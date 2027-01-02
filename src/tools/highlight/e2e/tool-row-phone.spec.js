@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
+import { addDriveArrow } from '../../../../e2e/support/driveArrow.js';
 
 /* READ-04: Highlight's phone row is six controls on one line (seven with Share), Full screen among them and Print left to full
    screen. Sign's phone rule sizes the label font from --controls-per-row, which defaulted to 4 here: labels wrapped badly and
@@ -71,4 +72,35 @@ test('just above the phone width Feedback is on the file line, and one row, ever
     .map((b) => Math.round(b.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   await expectControlsSized(bar, { selector: ':scope > *', minWidth: 44, minHeight: 44 });
+});
+
+/* Seven controls at 44 px and Drive's arrow need 354 px, and a 390 px phone's row has 340: the arrow fell to a line of its
+   own, away from Download. With Drive connected the others give up a few pixels and keep their height. */
+test('with Share and Drive the arrow stays beside Download, in one row', async ({ page }) => {
+  await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
+  await page.setViewportSize({ width: 360, height: 780 });
+  const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text', y: 700 }] });
+  await openTool(page, '/highlight-pdf/', { file: { name: 'row.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
+  await addDriveArrow(page);
+
+  for (const width of [360, 390, 440, 481]) {
+    await page.setViewportSize({ width, height: 780 });
+    const row = await page.evaluate(() => {
+      const bar = document.querySelector('[data-editor-toolbar]');
+      const shown = [...bar.children].filter((el) => el.getClientRects().length);
+      const boxes = shown.map((el) => el.getBoundingClientRect());
+      const tiles = shown.filter((el) => !el.matches('[data-drive-arrow]'));
+      const download = tiles.at(-1);
+      return {
+        tops: new Set(boxes.map((r) => Math.round(r.top + r.height / 2))).size,
+        inside: boxes.at(-1).right <= bar.getBoundingClientRect().right,
+        narrowest: Math.min(...tiles.map((el) => el.getBoundingClientRect().width)),
+        shortest: Math.min(...boxes.map((r) => r.height)),
+        cut: download.scrollWidth > download.clientWidth,
+      };
+    });
+    expect(row, `at ${width}px`).toMatchObject({ tops: 1, inside: true, cut: false });
+    expect(row.narrowest, `narrowest at ${width}px`).toBeGreaterThanOrEqual(38);
+    expect(row.shortest, `shortest at ${width}px`).toBeGreaterThanOrEqual(44);
+  }
 });

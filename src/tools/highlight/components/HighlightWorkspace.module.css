@@ -46,6 +46,13 @@
   /* The icons keep one line across the row when "Full screen" breaks in two under its own. */
   .toolRow.toolRow[data-editor-toolbar] > button, .toolRow.toolRow[data-editor-toolbar] > [data-marker-button] > button { justify-content: flex-start; gap: 2px; padding-block: .6rem .4rem; }
 }
+/* With Drive connected its arrow stays beside Download. Seven 44 px controls and the arrow need 354 px and a 390 px phone's row
+   has 340, so the others give up a few pixels of width, never height, and Download keeps its 44 for its word. */
+@media (max-width: 519px) {
+  .toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) { flex-wrap: nowrap; }
+  .toolRow.toolRow[data-editor-toolbar]:has(> [data-drive-arrow]) > :not([data-drive-arrow]) { flex: 1 1 var(--btn-min-size); min-width: 0; }
+  .toolRow.toolRow[data-editor-toolbar] > :has(+ [data-drive-arrow]):not([data-drive-arrow]) { min-width: 44px; }
+}
 /* Print stands with Replace and Share, a step under the tools. */
 @media (min-width: 920px) { .toolRow.toolRow[data-editor-toolbar] > [data-print] > button { min-height: 40px; height: 40px; } }
 /* Feedback stands down on a phone, whose file line has no room for it: the pen hint would lose its words. */

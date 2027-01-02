@@ -81,7 +81,7 @@
   line-height: 1.35;
 }
 
-/* A tool's own item at the end of the file line (Feedback, and Highlight's Full screen): pinned to the trailing edge, after the hint. */
+/* A tool's own item at the end of the file line (Feedback): pinned to the trailing edge, after the hint. */
 .aside {
   flex: none;
   display: flex;
