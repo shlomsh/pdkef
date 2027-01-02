@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
+import ReviewWindow from '#shell/ReviewWindow.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import { editorLoadLines, englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
@@ -147,7 +148,7 @@ function PdfHighlightToolInner({ practice, shellMessages, t, editorT, shell }: P
       empty={{ art: <HighlightVerb />, message: t.emptyMessage, practice, band: practice && <VerbBand reaching><HighlightVerb /></VerbBand> }}
       draft={{ saveState: session.draftSaveState, checking: session.isRestoring }}
       analytics={{ tool: 'highlight-pdf' }}
-      owns={{ shell: true }}
+      owns={{ shell: true, review: ReviewWindow }}
       shellMessages={shellMessages}
     >
       <div className="sr-only" role="status" aria-live="polite" data-scan-check={checked ?? undefined}>{announcement}</div>
