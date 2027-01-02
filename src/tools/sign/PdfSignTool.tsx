@@ -274,8 +274,7 @@ function PdfSignToolInner({ shellMessages, messages, practice }: PdfSignToolProp
       }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'sign' }}
-      owns={{ shell: true }}
-      review={ReviewWindow}
+      owns={{ shell: true, review: ReviewWindow }}
       shellMessages={shellMessages}
     >
       {needsUnlock && (

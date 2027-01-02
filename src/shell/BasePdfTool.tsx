@@ -137,9 +137,9 @@ interface BasePdfToolProps {
     shell?: boolean;
     /** RED-66: the tool mounts its own RatingPrompt beside its done state, so the shell mounts none. */
     rating?: boolean;
+    /** The tool brings the review window (PDK-303) for the rating the shell asks for, so no other page carries it. */
+    review?: typeof ReviewWindow;
   };
-  /** The review window (PDK-303), for a tool whose rating the shell asks for. Handed in, so no other page carries it. */
-  review?: typeof ReviewWindow;
   /** The shell's own strings (dropzone, file actions, confirmations) for a
    * localized page; every key not given keeps its English default. */
   shellMessages?: Partial<ShellMessages>;
@@ -169,7 +169,6 @@ function BasePdfTool({
   clearAll,
   analytics,
   owns,
-  review,
   shellMessages,
 }: BasePdfToolProps) {
   const { multiple = true, pickMany = false, accept = 'application/pdf', dropAnywhere = true, needsPdfjs = true } = intake ?? {};
@@ -192,7 +191,7 @@ function BasePdfTool({
      full screen - a toolbar rendered out here would disappear the moment full
      screen started. They still take every other decision from this component
      through the context below. */
-  const { shell: ownsShell = false, rating: ownsRating = false } = owns ?? {};
+  const { shell: ownsShell = false, rating: ownsRating = false, review } = owns ?? {};
   const downloaded = useDownloaded();
   const sm: ShellMessages = { ...englishShellMessages, ...shellMessages };
   const [isDraggingOverWorkspace, setIsDraggingOverWorkspace] = useState(false);

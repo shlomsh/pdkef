@@ -23,7 +23,7 @@ const GROUPS = {
   empty: { emptyStateMessage: 'message', emptyArt: 'art', emptyHeading: 'heading', emptyBody: 'body', emptyAction: 'action', showIosFilesHint: 'iosFilesHint', showCloudDriveHint: 'cloudDriveHint' },
   draft: { draftSaveState: 'saveState', checkingDraft: 'checking' },
   analytics: { analyticsTool: 'tool', analyticsStatus: 'status', pageTool: 'pageTool' },
-  owns: { ownsShell: 'shell', ownsRating: 'rating' },
+  owns: { ownsShell: 'shell', ownsRating: 'rating', review: 'review' },
 };
 function nest(flat) {
   const out = {};
