@@ -526,8 +526,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         await expect(rating).toBeVisible({ timeout: 5000 });
         await expect(rating).toHaveCount(1);
 
-        // Not now leaves the dialog without rating; the page underneath is usable again.
-        await rating.getByRole('button', { name: 'Not now' }).click();
+        // Closing leaves the window without rating; the page underneath is usable again.
+        await rating.getByRole('button', { name: 'Close' }).click();
         await expect(rating).toHaveCount(0);
 
         // The done strip hangs under the pinned name line and chips.
