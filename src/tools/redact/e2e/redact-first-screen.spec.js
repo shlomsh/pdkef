@@ -40,3 +40,14 @@ for (const [name, viewport] of [['computer', { width: 1366, height: 640 }], ['ph
     expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
   });
 }
+
+// On a phone the letter drawing is the largest paint. Unasked for early, it waits behind the stylesheets and
+// lands a beat after the words.
+for (const path of ['/redact/', '/he/redact/']) {
+  test(`${path} asks for the letter drawing ahead of the stylesheets`, async ({ page }) => {
+    await page.goto(path);
+    const src = await page.locator('[data-letter-paper] img').first().getAttribute('src');
+    const preload = page.locator(`head link[rel="preload"][as="image"][href="${src}"]`);
+    await expect(preload).toHaveAttribute('fetchpriority', 'high');
+  });
+}

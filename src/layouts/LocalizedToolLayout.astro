@@ -28,5 +28,6 @@ const { context, tool, messages, stale, islandLocalized, handoffHrefs } = page;
   previewNotice={stale ? messages.stalePreviewNotice : messages.previewNotice}
   toolControlsEnglish={context.effectiveLocale !== 'en' && !islandLocalized}
 >
+  <slot name="head" slot="head" />
   <slot />
 </ToolPageLayout>

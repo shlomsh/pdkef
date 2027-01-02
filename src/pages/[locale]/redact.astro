@@ -16,5 +16,6 @@ const practice = page.practice && { ...page.practice, ...letterPictureFor(page.c
 ---
 
 <LocalizedToolLayout page={page}>
+  {practice && <link slot="head" rel="preload" as="image" href={practice.picture} fetchpriority="high" />}
   <PdfRedactTool client:load messages={page.toolMessages} editorMessages={editorMessages} shellMessages={page.shellMessages} practice={practice} />
 </LocalizedToolLayout>

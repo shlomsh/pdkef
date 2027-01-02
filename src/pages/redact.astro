@@ -19,6 +19,8 @@ registerInlineStyle(Astro.csp, deviceFirstScreenStyle);
 ---
 
 <ToolPageLayout tool={tool}>
+  {/* The largest paint on a phone: unasked for early, it waits behind the stylesheets. */}
+  <link slot="head" rel="preload" as="image" href={practice.picture} fetchpriority="high" />
   <script slot="head" is:inline set:html={firstScreenScript} />
   <PdfRedactTool client:load video={toolVideos.redact} practice={practice} deviceLogo={{ src: logo.src, name: 'PDkef' }} />
   <DeviceFirstScreen slot="hero-demo" />
